@@ -283,12 +283,20 @@ describe('DamageDone', () => {
   });
 
   it.each([
-    ['a pet whose owner is unknown', imp],
-    ['somebody who is not in the raid', unit(MAGE, '0x518')],
-  ])('shows the damage of %s', async (_, source) => {
-    const page = await render('', [at(120, hit(source, boss))]);
-    expect(page.rows()).toEqual([['Unknown player', '100']]);
-    expect(page.links()).not.toContain('Unknown player');
+    ['a pet whose owner is unknown', 'Unknown player', [hit(imp, boss)]],
+    ['somebody who is not in the raid', 'Unknown player', [hit(unit(MAGE, '0x518'), boss)]],
+    [
+      'a player whose name is unknown',
+      'Unknown player Warlock',
+      [combatantInfo(WARLOCK, 1490), hit(boss, imp, { owner: WARLOCK }), hit(imp, boss)],
+    ],
+  ])('shows the damage of %s, without a link', async (_, name, events) => {
+    const page = await render(
+      '',
+      events.map((fields) => at(120, fields)),
+    );
+    expect(page.rows()).toEqual([[name, '100']]);
+    expect(page.links()).toEqual(['Player', 'Ability', 'Target']);
   });
 
   it.each([

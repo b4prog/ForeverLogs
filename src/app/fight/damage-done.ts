@@ -311,12 +311,14 @@ export class DamageDone {
     };
   }
 
-  /** What shows more of a group. There is none for an ability or for an unknown player. */
+  /** What shows more of a group. There is none for an ability, or for a player without a name. */
   private linkTo({ id }: HitGroup): Params | undefined {
     const grouping = this.grouping();
     switch (grouping) {
       case 'player':
-        return this.players().has(id) ? this.choosePlayer(id) : undefined;
+        return this.playerOptions().some((option) => option.id === id)
+          ? this.choosePlayer(id)
+          : undefined;
       case 'ability':
         return undefined;
       case 'target':
