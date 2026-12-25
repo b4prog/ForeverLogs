@@ -91,7 +91,9 @@ describe('DeathList', () => {
         [...page.querySelectorAll('.change')].map(({ classList }) => [...classList].slice(1)),
       bars: () =>
         [...page.querySelectorAll('.bar')].map((bar) =>
-          [...bar.querySelectorAll('span')].map((part) => part.style.width),
+          [...bar.querySelectorAll('span')].map(({ style, className }) =>
+            `${style.width} ${className}`.trim(),
+          ),
         ),
       note: () => texts(page, 'app-death-recap p'),
       range: () => texts(page, '.range'),
@@ -174,10 +176,10 @@ describe('DeathList', () => {
     ]);
     expect(page.trends()).toEqual([['loss'], ['gain'], [], ['loss']]);
     expect(page.bars()).toEqual([
-      ['50%', '50%'],
-      ['50%', '24%'],
+      ['50%', '50% loss'],
+      ['50%', '24% gain'],
       ['74%', '0%'],
-      ['0%', '74%'],
+      ['0%', '74% loss'],
     ]);
     expect(page.note()).toEqual([]);
   });
@@ -269,7 +271,7 @@ describe('DeathList', () => {
       ['0:12', 'Morthan Duskweaver', 'Unknown cause'],
     ]);
     expect(page.recap()).toEqual([
-      ['1.0 s', 'Blizzard from Frost Warden 200 absorbed', '', ''],
+      ['1.0 s', 'Blizzard from Frost Warden 200 absorbed', '0', ''],
       ['0.0 s', 'Unknown', '', ''],
     ]);
   });

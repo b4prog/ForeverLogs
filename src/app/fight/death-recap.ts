@@ -42,11 +42,11 @@ const TRENDS = new Map([
               @if (health) {
                 <span class="bar">
                   <span [style.width.%]="health.same"></span>
-                  <span [class]="health.trend" [style.width.%]="health.changed"></span>
+                  <span [class]="row.trend" [style.width.%]="health.changed"></span>
                 </span>
               }
             </td>
-            <td class="change" [class]="health?.trend">{{ health?.change }}</td>
+            <td class="change" [class]="row.trend">{{ row.change }}</td>
             <td>
               {{ health?.after }} <span class="detail percentage">{{ health?.percentage }}</span>
             </td>
@@ -180,25 +180,34 @@ export class DeathRecap {
 
   private describe(change: HealthChange, end: number) {
     const { time, health } = change;
+    const difference = measureChange(change);
     return {
       seconds: formatDecimal((end - time) / 1000),
       name: nameChange(change, this.players()),
       source: nameSource(change, this.players()),
       details: listDetails(change).join(', '),
+      change: difference === undefined ? '' : formatChange(difference),
+      trend: TRENDS.get(Math.sign(difference ?? 0)),
       health: health && describeHealth(health),
     };
   }
 }
 
+/** How much health the player gained, or lost if it is below 0. Missing if the log does not tell. */
+function measureChange({ kind, amount, absorbed, health }: HealthChange): number | undefined {
+  if (health) {
+    return health.after - health.before;
+  }
+  const isAbsorbed = kind === 'damage' && amount === absorbed;
+  return isAbsorbed ? 0 : undefined;
+}
+
 function describeHealth({ before, after, max }: Health) {
-  const change = after - before;
   return {
-    change: formatChange(change),
-    trend: TRENDS.get(Math.sign(change)),
     after: formatWhole(after),
     percentage: formatPercentage(after / max),
     /** For the bar, in percent of the maximum: what stayed the same, and then the change. */
     same: (100 * Math.min(before, after)) / max,
-    changed: (100 * Math.abs(change)) / max,
+    changed: (100 * Math.abs(after - before)) / max,
   };
 }
