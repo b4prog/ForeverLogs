@@ -104,6 +104,10 @@ describe('DamageDone', () => {
     };
   }
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the damage of each player, with that of their pets', async () => {
     const page = await render();
     expect(page.titles()).toEqual([
@@ -204,15 +208,24 @@ describe('DamageDone', () => {
 
   it('only shows the part of the fight that the visitor chooses', async () => {
     const page = await render();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     await page.slide('Start', 20);
     await page.slide('End', 50);
     expect(page.rows(4)).toEqual([['Morthan Duskweaver Warlock', '300', '100.0%', '10.0']]);
-    // The address follows a little later, so that it does not change all the time.
-    expect(page.address()).toBe('/');
     await vi.waitFor(() => {
       expect(page.address()).toBe('/?from=20&to=50');
     });
+  });
+
+  it('only changes the address once the part of the fight stays the same for a while', async () => {
+    const page = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    vi.useFakeTimers();
+    for (const second of [10, 15, 20]) {
+      void page.slide('Start', second);
+      await vi.advanceTimersByTimeAsync(290);
+    }
+    expect(navigate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20);
     expect(navigate).toHaveBeenCalledOnce();
   });
 
@@ -240,6 +253,19 @@ describe('DamageDone', () => {
     await vi.waitFor(() => {
       expect(page.address()).toBe('/?by=target&from=20');
     });
+  });
+
+  it('forgets a part of the fight that is not in the address yet when the visitor goes back', async () => {
+    const page = await render();
+    await page.follow('Target');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await page.slide('Start', 20);
+    await page.goBack();
+    expect(page.total().slice(0, 2)).toEqual(['Total', '950']);
+    // Long enough to save it.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.address()).toBe('/');
   });
 
   it('opens what the address has', async () => {

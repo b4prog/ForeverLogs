@@ -48,6 +48,7 @@ const SAVE_DELAY = 300;
 @Component({
   selector: 'app-damage-done',
   imports: [FilterSelect, MeterTable, RouterLink, TimeChart],
+  host: { '(window:popstate)': 'forgetRange()' },
   template: `
     <h2>Damage done</h2>
     @if (allHits().length > 0) {
@@ -247,17 +248,27 @@ export class DamageDone {
   });
 
   constructor() {
+    // Each change of the range starts the delay again.
     effect((onCleanup) => {
-      const range = this.range();
-      if (!isSameRange(range, this.savedRange())) {
-        const timer = setTimeout(() => {
-          this.open(writeRange(range, this.duration()), { replaceUrl: true });
-        }, SAVE_DELAY);
-        onCleanup(() => {
-          clearTimeout(timer);
-        });
-      }
+      this.range();
+      const timer = setTimeout(() => {
+        this.saveRange();
+      }, SAVE_DELAY);
+      onCleanup(() => {
+        clearTimeout(timer);
+      });
     });
+  }
+
+  /** The back button opens another address. A range that is not saved yet must not follow there. */
+  protected forgetRange(): void {
+    this.range.set(this.savedRange());
+  }
+
+  private saveRange(): void {
+    if (!isSameRange(this.range(), this.savedRange())) {
+      this.open(writeRange(this.range(), this.duration()), { replaceUrl: true });
+    }
   }
 
   /** Changes the address of the page. */
