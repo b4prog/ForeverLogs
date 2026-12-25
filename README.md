@@ -20,7 +20,7 @@ Planned:
 
 ## Development
 
-You need [Node.js](https://nodejs.org/) 24 and Make.
+You need [Node.js](https://nodejs.org/) 24 and Make. The browser tests also need Google Chrome.
 
 ```bash
 git clone https://github.com/b4prog/ForeverLogs.git
@@ -38,6 +38,7 @@ make start
 | `make build`        | Build the site into `dist/`                         |
 | `make test`         | Run the unit tests once                             |
 | `make test-watch`   | Run the unit tests again on every change            |
+| `make test-browser` | Test the built site in Google Chrome                |
 | `make lint`         | Report code problems                                |
 | `make lint-fix`     | Fix the code problems that ESLint can fix           |
 | `make format`       | Format every file                                   |

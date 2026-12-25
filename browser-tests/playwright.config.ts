@@ -1,0 +1,16 @@
+import { defineConfig } from '@playwright/test';
+
+/** The site has the same path as on GitHub Pages. */
+const SITE = 'http://localhost:4300/ForeverLogs/';
+
+/** Tests what `make build` wrote, in the Chrome of this computer. */
+export default defineConfig({
+  forbidOnly: 'CI' in process.env,
+  use: { baseURL: SITE, channel: 'chrome', timezoneId: 'UTC' },
+  webServer: {
+    // Vite comes with Vitest.
+    command: 'npx vite preview --base /ForeverLogs/ --port 4300 --strictPort',
+    cwd: '..',
+    url: SITE,
+  },
+});

@@ -13,6 +13,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - Every task goes through the `Makefile`. Run `make` to list them.
 - Run `make check` before you call a change done. CI runs the same command.
+- `make check` also tests the built site in Google Chrome. Put a test in `browser-tests/` only if jsdom cannot run it, such as one that needs a worker, a dialog or logs that stay after a reload. Write a unit test for everything else.
 - After a change to `src/app/combat-log/`, also run `make check-logs`. It reads the local logs, which CI does not have. In a git worktree, add `LOGS=` and the path of the folder that has them.
 - `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
 - Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
