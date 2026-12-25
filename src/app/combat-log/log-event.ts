@@ -1,6 +1,9 @@
 /** A player, a pet, a creature or an object. */
 export interface Unit {
-  /** Identifies the unit. It starts with `Player`, `Pet`, `Creature`, `Vehicle` or `GameObject`. */
+  /**
+   * Identifies the unit. It starts with `Player`, `Pet`, `Creature`, `Vehicle`, `GameObject` or
+   * `Corpse`.
+   */
   guid: string;
   /** In the language of the game, except for players: `Name-Surname-Ruleset-Region`. */
   name: string;
@@ -100,7 +103,10 @@ export interface DamageEvent extends Damage {
   state: UnitState;
   /** Only for `ENVIRONMENTAL_DAMAGE`. */
   environment?: Environment;
-  /** Whether the spell can hit several targets at once. */
+  /**
+   * Whether the game calls the spell an area effect, such as Consecration. Some other spells hit
+   * several targets too, such as Cleave.
+   */
   area?: boolean;
 }
 
@@ -160,7 +166,7 @@ export interface MissEvent extends UnitEvent {
   missType: MissType;
   /** The damage that was absorbed, blocked or resisted. It is 0 for the other types. */
   amount: number;
-  /** Whether the spell can hit several targets at once. */
+  /** As in `DamageEvent`. */
   area?: boolean;
 }
 
@@ -208,7 +214,7 @@ export interface CastEvent extends TimedEvent {
   /** Missing for a spell without a target. */
   target?: Unit;
   spell: Spell;
-  /** The source. */
+  /** The source, even when `source` is missing. */
   state: UnitState;
 }
 
@@ -249,7 +255,11 @@ export interface AuraBrokenEvent extends UnitEvent {
   auraType: AuraType;
 }
 
-/** The source removed an aura from the target. The aura also has its own `SPELL_AURA_REMOVED`. */
+/**
+ * The source removed an aura from the target, or one of its stacks.
+ *
+ * The aura also has its own `SPELL_AURA_REMOVED` or `SPELL_AURA_REMOVED_DOSE`.
+ */
 export interface DispelEvent extends SpellEvent {
   kind: 'dispel';
   type: 'SPELL_DISPEL';
@@ -287,7 +297,7 @@ export interface ExtraAttacksEvent extends SpellEvent {
   count: number;
 }
 
-/** An item of the target got a temporary enchantment, such as a poison, or lost it. */
+/** An item of the target got a temporary enchantment, such as an oil, or lost it. */
 export interface EnchantEvent extends UnitEvent {
   kind: 'enchant';
   type: 'ENCHANT_APPLIED' | 'ENCHANT_REMOVED';
@@ -354,13 +364,15 @@ export interface EncounterEndEvent extends TimedEvent, Encounter {
   duration: number;
 }
 
-/** The player who recorded the log entered an instance or left it. */
+/** The player who recorded the log entered another zone. A raid can have several. */
 export interface ZoneChangeEvent extends TimedEvent {
   kind: 'zoneChange';
   type: 'ZONE_CHANGE';
+  /** The raid, or the continent outside of one. */
   instanceId: number;
-  /** In the language of the game. */
+  /** The zone, which is not always the raid. In the language of the game. */
   name: string;
+  /** 0 outside of a raid. */
   difficultyId: number;
 }
 
