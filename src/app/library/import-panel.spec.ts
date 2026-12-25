@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ImportPanel } from './import-panel';
 import type { ImportState } from './import-state';
+import { LogLibrary } from './log-library';
 import type { StoredLog } from './stored-log';
 
 /** Stands for the worker, which the tests make answer. */
@@ -158,12 +159,15 @@ describe('ImportPanel', () => {
   it('stops the import that the visitor cancels, and goes on with the next file', async () => {
     const panel = await render();
     await panel.choose(monday, tuesday);
+    const reload = vi.spyOn(TestBed.inject(LogLibrary), 'reload');
     await panel.cancel(monday);
     expect(panel.messages()).toEqual(['tuesday.txt Reading']);
     expect(workers).toMatchObject([
       { files: [monday], isStopped: true },
       { files: [tuesday], isStopped: false },
     ]);
+    // The worker may have stored the log before its last message arrived.
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('forgets a file that the visitor cancels before its turn', async () => {

@@ -25,12 +25,8 @@ export async function importLog(
 ): Promise<ImportResult> {
   try {
     const startTime = await findStart(file);
-    const known = await findLog(startTime);
-    // The visitor may have imported the file before the end of the raid.
-    if (known && known.fileSize >= file.size) {
-      return { kind: 'known', log: known };
-    }
-    return await storeFights(file, startTime, report);
+    const known = await findLog(startTime, file.size);
+    return known ? { kind: 'known', log: known } : await storeFights(file, startTime, report);
   } catch (error) {
     return { kind: 'failed', problem: findProblem(error) };
   }
@@ -41,9 +37,8 @@ async function findStart(file: File): Promise<number> {
   const reader = new LogReader();
   for await (const lines of readLines(file.slice(0, PIECE_SIZE))) {
     for (const line of lines) {
-      const event = reader.read(line);
+      const event = readEvent(reader, line);
       if (event) {
-        checkGame(event);
         return event.time;
       }
     }
@@ -55,10 +50,13 @@ async function findStart(file: File): Promise<number> {
   throw new ImportError('notALog');
 }
 
-function checkGame(event: LogEvent): void {
-  if (event.kind === 'header' && event.projectId !== FOREVER) {
+/** Refuses the log of another World of Warcraft, which each start of a recording tells. */
+function readEvent(reader: LogReader, line: string): LogEvent | undefined {
+  const event = reader.read(line);
+  if (event?.kind === 'header' && event.projectId !== FOREVER) {
     throw new ImportError('notALog');
   }
+  return event;
 }
 
 async function storeFights(
@@ -84,8 +82,8 @@ async function storeFights(
     storedSize: fights.reduce((size, fight) => size + fight.byteLength, 0),
     fights: summaries,
   };
-  await saveLog(log, fights);
-  return { kind: 'stored', log, skippedFights };
+  const known = await saveLog(log, fights);
+  return known ? { kind: 'known', log: known } : { kind: 'stored', log, skippedFights };
 }
 
 async function* findFights(
@@ -97,7 +95,7 @@ async function* findFights(
   let size = 0;
   for await (const lines of readLines(file, PIECE_SIZE)) {
     for (const line of lines) {
-      const found = finder.add(line, reader.read(line));
+      const found = finder.add(line, readEvent(reader, line));
       if (found) {
         yield found;
       }

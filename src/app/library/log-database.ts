@@ -20,22 +20,49 @@ export function listLogs(): Promise<StoredLog[]> {
   );
 }
 
-export function findLog(startTime: number): Promise<StoredLog | undefined> {
-  return access(
-    'readonly',
-    (stores) => stores.objectStore(LOGS).get(startTime) as IDBRequest<StoredLog | undefined>,
-  );
+/** Gives the log of a recording, if this browser has everything of a file with this size. */
+export async function findLog(startTime: number, fileSize: number): Promise<StoredLog | undefined> {
+  const log = await access('readonly', (stores) => getLog(stores, startTime));
+  return hasAll(log, fileSize) ? log : undefined;
 }
 
-/** Stores a log and its packed fights instead of what the browser had of it. */
-export async function saveLog(log: StoredLog, fights: ArrayBuffer[]): Promise<void> {
-  await access('readwrite', (stores) => {
-    const fightStore = stores.objectStore(FIGHTS);
-    // An array comes after every number.
-    fightStore.delete(IDBKeyRange.bound([log.startTime], [log.startTime, []]));
-    fights.forEach((fight, position) => fightStore.put(fight, [log.startTime, position]));
-    return stores.objectStore(LOGS).put(log);
+/**
+ * Stores a log and its packed fights instead of what the browser had of the recording.
+ *
+ * If it already has everything of the file, because another tab was faster, it keeps that log and gives
+ * it back.
+ */
+export async function saveLog(
+  log: StoredLog,
+  fights: ArrayBuffer[],
+): Promise<StoredLog | undefined> {
+  const known = await access('readwrite', (stores) => {
+    const request = getLog(stores, log.startTime);
+    request.onsuccess = () => {
+      if (!hasAll(request.result, log.fileSize)) {
+        replaceLog(stores, log, fights);
+      }
+    };
+    return request;
   });
+  return hasAll(known, log.fileSize) ? known : undefined;
+}
+
+/** The file of a recording grows until its end, so the visitor may have imported less of it before. */
+function hasAll(log: StoredLog | undefined, fileSize: number): boolean {
+  return log !== undefined && log.fileSize >= fileSize;
+}
+
+function getLog(stores: IDBTransaction, startTime: number): IDBRequest<StoredLog | undefined> {
+  return stores.objectStore(LOGS).get(startTime) as IDBRequest<StoredLog | undefined>;
+}
+
+function replaceLog(stores: IDBTransaction, log: StoredLog, fights: ArrayBuffer[]): void {
+  const fightStore = stores.objectStore(FIGHTS);
+  // An array comes after every number.
+  fightStore.delete(IDBKeyRange.bound([log.startTime], [log.startTime, []]));
+  fights.forEach((fight, position) => fightStore.put(fight, [log.startTime, position]));
+  stores.objectStore(LOGS).put(log);
 }
 
 /** Reads a fight of a stored log. The position is the one in `StoredLog.fights`. */
@@ -52,7 +79,8 @@ export async function openFight(startTime: number, position: number): Promise<Fi
 }
 
 /**
- * Runs requests in a transaction, which stores everything or nothing, and gives the result of the last.
+ * Runs requests in a transaction, which stores everything or nothing, and gives the result of the one
+ * that the function returns.
  *
  * The database is only open for that time. Otherwise, a tab that the visitor forgot would prevent a
  * later version of the site from changing the database.
@@ -65,9 +93,9 @@ async function access<T>(
     const database = await openDatabase();
     try {
       const transaction = database.transaction([LOGS, FIGHTS], mode);
-      const lastRequest = request(transaction);
+      const returned = request(transaction);
       await finish(transaction);
-      return lastRequest.result;
+      return returned.result;
     } finally {
       database.close();
     }

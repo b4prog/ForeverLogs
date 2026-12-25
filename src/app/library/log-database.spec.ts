@@ -46,14 +46,20 @@ describe('log database', () => {
 
   it('starts without any log', async () => {
     expect(await listLogs()).toEqual([]);
-    expect(await findLog(monday)).toBeUndefined();
+    expect(await findLog(monday, 0)).toBeUndefined();
   });
 
   it('lists the stored logs, the oldest first', async () => {
     await saveLog(storedLog(tuesday), []);
     await saveLog(storedLog(monday), []);
     expect(await listLogs()).toEqual([storedLog(monday), storedLog(tuesday)]);
-    expect(await findLog(tuesday)).toEqual(storedLog(tuesday));
+  });
+
+  it('finds a log that has everything of a file', async () => {
+    await saveLog(storedLog(monday, 1000), []);
+    expect(await findLog(monday, 1000)).toEqual(storedLog(monday, 1000));
+    expect(await findLog(monday, 1001)).toBeUndefined();
+    expect(await findLog(tuesday, 1000)).toBeUndefined();
   });
 
   it('opens each fight of a log', async () => {
@@ -78,6 +84,15 @@ describe('log database', () => {
     expect(await openFight(monday, 0)).toMatchObject({ result: 'kill' });
     await expect(openFight(monday, 1)).rejects.toThrow('does not have this fight');
     expect(await openFight(tuesday, 0)).toMatchObject({ result: 'wipe' });
+  });
+
+  it.each([1000, 2000])('keeps a log of 2000 bytes instead of one of %i', async (fileSize) => {
+    const kill = await pack(at(100, START), at(160, KILL));
+    expect(await saveLog(storedLog(monday, 2000), [kill])).toBeUndefined();
+    const wipe = await pack(at(10, START), at(40, WIPE));
+    expect(await saveLog(storedLog(monday, fileSize), [wipe])).toEqual(storedLog(monday, 2000));
+    expect(await listLogs()).toEqual([storedLog(monday, 2000)]);
+    expect(await openFight(monday, 0)).toMatchObject({ result: 'kill' });
   });
 
   it('keeps what it had when there is not enough space for the new version of a log', async () => {

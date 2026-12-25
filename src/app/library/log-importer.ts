@@ -62,7 +62,6 @@ export class LogImporter {
     );
     if (isOver(state)) {
       this.stop();
-      this.library.reload();
       this.startNext();
     }
   }
@@ -70,6 +69,8 @@ export class LogImporter {
   private stop(): void {
     this.running?.worker.terminate();
     this.running = undefined;
+    // Even an import that the visitor cancels may just have stored its log.
+    this.library.reload();
   }
 
   /**

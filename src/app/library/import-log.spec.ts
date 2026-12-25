@@ -113,6 +113,25 @@ describe('importLog', () => {
       expect(await listLogs()).toMatchObject([{ fights: [{}, {}] }]);
     });
 
+    it('keeps the longer file that another tab imports at the same time', async () => {
+      const file = logFile(log);
+      const pieces = [file.slice(), file.slice()];
+      vi.spyOn(file, 'slice').mockImplementation(() => {
+        const piece = pieces.pop() ?? new Blob();
+        const arrayBuffer = async () => {
+          if (pieces.length === 0) {
+            await run(logFile([...log, ...kill]));
+          }
+          return piece.arrayBuffer();
+        };
+        return { size: piece.size, slice: () => ({ arrayBuffer }), arrayBuffer } as unknown as Blob;
+      });
+      const result = await run(file);
+      const logs = await listLogs();
+      expect(logs).toMatchObject([{ fights: [{}, {}] }]);
+      expect(result).toEqual({ kind: 'known', log: logs[0] });
+    });
+
     it('stores another recording of the same raid', async () => {
       await run(logFile(log));
       await run(logFile([at(1, header()), ...wipe]));
@@ -135,6 +154,7 @@ describe('importLog', () => {
       ['an empty file', []],
       ['another text', ['Dear diary,', 'today we wiped 12 times.']],
       ['the log of another World of Warcraft', [at(0, header({ projectId: 1 })), ...wipe]],
+      ['such a log without its start', [at(0, WIPE), at(1, header({ projectId: 1 })), ...wipe]],
     ])('refuses %s', async (_, lines) => {
       await expectProblem(logFile(lines), 'notALog');
     });
