@@ -142,12 +142,12 @@ export class TimeStrip {
   });
 
   /** Where the pointer is, in percent. */
-  protected readonly place = computed(() => this.toPercent(this.second() ?? 0));
+  protected readonly place = computed(() => (100_000 * (this.second() ?? 0)) / this.duration());
 
-  /** Such as `3 active from 0:32 to 1:10`. */
+  /** Such as `3 active from 0:32 to 1:10`. The last period also has the very end. */
   protected readonly reading = computed(() => {
-    const time = 1000 * (this.second() ?? 0);
-    const period = this.isPointed() && this.periods().find(({ to }) => time <= to);
+    const [time, periods] = [1000 * (this.second() ?? 0), this.periods()];
+    const period = this.isPointed() && (periods.find(({ to }) => time < to) ?? periods.at(-1));
     return period
       ? {
           count: formatWhole(period.count),

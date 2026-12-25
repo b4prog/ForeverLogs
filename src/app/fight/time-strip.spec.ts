@@ -116,6 +116,8 @@ describe('TimeStrip', () => {
   it.each([
     ['active', 5, '0 active from 0:00 to 0:10'],
     ['active', 25, '4 active from 0:20 to 0:30'],
+    // A new period starts here.
+    ['active', 30, '0 active from 0:30 to 1:00'],
     ['active', 100, '0 active from 1:15 to 1:40'],
     ['stacks', 25, '4 stacks from 0:20 to 0:30'],
     ['stacks', 15, '1 stack from 0:10 to 0:20'],
@@ -123,6 +125,14 @@ describe('TimeStrip', () => {
     const { reading, pointer } = await render({ unit }, { second, isPointed: true });
     expect(reading).toBe(text);
     expect(pointer).toBe(`${second.toString()}%`);
+  });
+
+  it('marks the exact time, even in the last second', async () => {
+    const { pointer } = await render({ duration: 125_000 }, { second: 124.5 });
+    expect(pointer).toBe('99.6%');
+    // The chosen part of the fight goes on to its end here, but not the visitor.
+    const { pointer: last } = await render({ duration: 100_800 }, { second: 100 });
+    expect(parseFloat(last ?? '')).toBeCloseTo(99.21, 2);
   });
 
   it('only marks the time if the pointer is on another strip', async () => {
