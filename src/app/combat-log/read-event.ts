@@ -332,7 +332,7 @@ function readSpellUse(fields: LogFields) {
 }
 
 function readState(fields: LogFields): UnitState {
-  const state = {
+  return {
     guid: fields.next(),
     ownerGuid: readGuid(fields),
     health: fields.number(),
@@ -344,10 +344,8 @@ function readState(fields: LogFields): UnitState {
     y: fields.number(),
     // The map, which is always 0 in a raid.
     facing: fields.skip(1).number(),
+    level: fields.number(),
   };
-  // The level.
-  fields.skip(1);
-  return state;
 }
 
 function readGuid(fields: LogFields): string | undefined {

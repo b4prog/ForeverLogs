@@ -36,6 +36,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - `src/app/combat-log/` has to work in a web worker and in Node, so it must not use Angular or the DOM.
 - `log-event.ts` documents what the log means. Check a new statement against real logs before you add it there.
+- `fight.ts` documents what the site keeps of a log: the fights, and nothing else. If the analysis needs something from outside of a fight, add it to `Fight`.
 - Compare spells, creatures, encounters and places by ID. Their names are in the language of the game.
 
 ## Angular

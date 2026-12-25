@@ -55,7 +55,7 @@ format-check: $(MODULES) ## Report files that are not formatted
 check: format-check lint test build ## Run everything that CI runs
 
 .PHONY: check-logs
-check-logs: ## Read your own combat logs and report problems
+check-logs: ## List the tries in your own logs and report problems
 	node tools/check-logs.mjs "$(LOGS)"
 
 .PHONY: clean

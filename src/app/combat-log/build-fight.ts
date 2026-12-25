@@ -1,0 +1,149 @@
+import type { Boss, Fight, FightResult, Player, PlayerClass } from './fight';
+import type {
+  AuraEvent,
+  EncounterEndEvent,
+  EncounterStartEvent,
+  LogEvent,
+  UnitState,
+  WorldMarkerPlacedEvent,
+} from './log-event';
+import type { LogHistory } from './log-history';
+import { isControlledByPlayer, isCreature, namedUnits } from './unit';
+
+/** The class of each specialization. There is no 1483 in any known log. */
+const CLASSES: ReadonlyMap<number, PlayerClass> = new Map([
+  [1482, 'Mage'],
+  [1484, 'Druid'],
+  [1485, 'Hunter'],
+  [1486, 'Paladin'],
+  [1487, 'Priest'],
+  [1488, 'Rogue'],
+  [1489, 'Shaman'],
+  [1490, 'Warlock'],
+  [1491, 'Warrior'],
+]);
+
+const BOSS_LEVEL = 63;
+
+/** What the log has of a fight. */
+export interface FightRecord {
+  start: EncounterStartEvent;
+  /** Missing if the log does not have it, or not yet. */
+  end?: EncounterEndEvent;
+  /** The auras that were active at the pull, on any unit. */
+  auras: AuraEvent[];
+  /** The raid markers that were placed at the pull, in any raid. */
+  markers: WorldMarkerPlacedEvent[];
+  events: LogEvent[];
+}
+
+/**
+ * Puts a fight together. The history has to include its events, which can tell the owner of a pet.
+ *
+ * Gives nothing if the log has neither the end of the fight nor a boss in it. Nothing tells then where
+ * the fight stops.
+ */
+export function buildFight(record: FightRecord, history: LogHistory): Fight | undefined {
+  const { start, end } = record;
+  const bosses = findBosses(record.events);
+  const events = end ? record.events : untilLastEventOf(bosses, record.events);
+  const lastEvent = events.at(-1);
+  if (!lastEvent) {
+    return undefined;
+  }
+  const units = new Set(events.flatMap(findUnits));
+  const auras = record.auras.filter((aura) => units.has(aura.target.guid));
+  return {
+    encounterId: start.encounterId,
+    name: start.name,
+    difficultyId: start.difficultyId,
+    groupSize: start.groupSize,
+    instanceId: start.instanceId,
+    startTime: start.time,
+    endTime: (end ?? lastEvent).time,
+    result: findResult(end),
+    players: findPlayers(events, history),
+    bosses,
+    // A totem may only be known as the source of one of the auras.
+    owners: findOwners([...units, ...auras.flatMap(findUnits)], history),
+    auras,
+    markers: record.markers.filter((marker) => marker.instanceId === start.instanceId),
+    events,
+  };
+}
+
+/**
+ * The events of a fight whose end is missing. The log can go on with anything after it, but no longer
+ * with the bosses. In the known logs, their last event is less than 6 seconds from the end of the fight.
+ */
+function untilLastEventOf(bosses: Boss[], events: LogEvent[]): LogEvent[] {
+  const guids = new Set(bosses.map((boss) => boss.guid));
+  let count = 0;
+  events.forEach((event, index) => {
+    if (findUnits(event).some((guid) => guids.has(guid))) {
+      count = index + 1;
+    }
+  });
+  return events.slice(0, count);
+}
+
+function findResult(end?: EncounterEndEvent): FightResult {
+  if (!end) {
+    return 'unfinished';
+  }
+  return end.kill ? 'kill' : 'wipe';
+}
+
+/** The GUIDs of the units that take part in the event. */
+function findUnits(event: LogEvent): string[] {
+  const guids = namedUnits(event).map((unit) => unit.guid);
+  if ('state' in event) {
+    guids.push(event.state.guid);
+  }
+  if ('playerGuid' in event) {
+    guids.push(event.playerGuid);
+  }
+  return guids;
+}
+
+function findPlayers(events: LogEvent[], history: LogHistory): Player[] {
+  return events
+    .filter((event) => event.kind === 'combatantInfo')
+    .map(({ playerGuid, specializationId }) => ({
+      guid: playerGuid,
+      name: history.playerName(playerGuid),
+      playerClass: CLASSES.get(specializationId),
+    }));
+}
+
+/** The level alone does not make a boss: the invisible creatures that help it have the same one. */
+function findBosses(events: LogEvent[]): Boss[] {
+  const hurtByRaid = new Map<string, string>();
+  const states = new Map<string, UnitState>();
+  for (const event of events) {
+    if ('state' in event) {
+      states.set(event.state.guid, event.state);
+    }
+    if (event.kind === 'damage' && event.source && isControlledByPlayer(event.source)) {
+      hurtByRaid.set(event.target.guid, event.target.name);
+    }
+  }
+  return [...hurtByRaid].flatMap(([guid, name]) => {
+    const state = states.get(guid);
+    if (!state || !isCreature(guid) || state.level < BOSS_LEVEL) {
+      return [];
+    }
+    return [{ guid, name, health: state.health, maxHealth: state.maxHealth }];
+  });
+}
+
+function findOwners(units: string[], history: LogHistory): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const guid of units) {
+    const owner = history.owner(guid);
+    if (owner !== undefined) {
+      owners.set(guid, owner);
+    }
+  }
+  return owners;
+}
