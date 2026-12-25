@@ -51,3 +51,4 @@ Every page must meet WCAG 2.2 AA: keyboard access, visible focus, sufficient con
 - Write commit subjects as `[type] Subject in the imperative`, for example `[feat] Split a log into encounters`.
 - Use exactly one type: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
 - Keep a pull request to one topic, and describe what it changes and why.
+- After opening a pull request, comment `@coderabbitai review` on it. The CodeRabbit review does not start by itself while the repository has fewer than 10 stars. Comment again after a push if CodeRabbit does not review the new commits.
