@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
-import { type FailedCast, findFailedCasts } from '../combat-log/find-casts';
+import type { FailedCast } from '../combat-log/find-casts';
 import { formatWhole } from './format-number';
 import { collect, type Grouping } from './group-hits';
 import type { MeterChoices } from './meter-choices';
@@ -48,15 +48,15 @@ type ReasonRow = MeterRow & { count: number };
 })
 export class FailedCasts {
   readonly fight = input.required<Fight>();
+  readonly casts = input.required<readonly FailedCast[]>();
   readonly choices = input.required<MeterChoices>();
 
   protected readonly columns: readonly MeterColumn<ReasonRow>[] = [
     { label: 'Failed casts', value: ({ count }) => count, format: formatWhole },
   ];
 
-  private readonly allCasts = computed(() => findFailedCasts(this.fight()));
   private readonly player = computed(() => {
-    const guid = this.allCasts()[0]?.source?.guid;
+    const guid = this.casts()[0]?.source?.guid;
     return this.fight().players.find((player) => player.guid === guid);
   });
   protected readonly name = computed(() => namePlayer(this.player()?.name));
@@ -67,7 +67,7 @@ export class FailedCasts {
       this.findChoice(grouping),
     );
     const isShown = !target && (!player || player === this.player()?.guid);
-    const casts = this.allCasts().filter(({ spell }) => !ability || ability === spell.name);
+    const casts = this.casts().filter(({ spell }) => !ability || ability === spell.name);
     return collect(isShown ? casts : [], ({ reason }) => ({ id: reason, name: reason })).map(
       ({ name, things }) => ({
         ...name,

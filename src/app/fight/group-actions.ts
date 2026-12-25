@@ -13,12 +13,15 @@ export interface ActionSums {
   averageTime: number;
 }
 
+/** What tells the group of an action. A cast that failed has it too. */
+export type Named = Pick<Action, 'player' | 'source' | 'target' | 'spell'>;
+
 /** What the visitor calls a cast without a target, such as one on the whole raid. */
 const NO_TARGET: GroupName = { id: 'none', name: 'No target' };
 
 /** Tells which group has the action. */
 export function nameAction(
-  action: Action,
+  action: Named,
   grouping: Grouping,
   { whom }: Pick<ActionSide, 'whom'>,
   players: Players,

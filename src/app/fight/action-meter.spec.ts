@@ -249,6 +249,20 @@ describe('ActionMeter', () => {
       ]);
     });
 
+    it('does not offer casts without a target because of what was not finished', async () => {
+      const events = [
+        ...RAID,
+        at(110, castStart(mage)),
+        at(111, castStart(mage, FIREBALL)),
+        at(113, cast(mage, {}, { spell: FIREBALL, target: boss })),
+      ];
+      const page = await render(CASTS, '', events);
+      expect(page.options().slice(1)).toEqual([
+        ['All abilities', 'Fireball', 'Frostbolt'],
+        ['All targets', 'Frost Warden'],
+      ]);
+    });
+
     it('only counts the part of the fight that the visitor chooses, and shows all the times', async () => {
       const page = await render(CASTS, '?from=30&to=50');
       expect(page.rows()).toEqual([['Morthan Duskweaver Warlock', '2', '6.0', '0']]);
@@ -281,6 +295,15 @@ describe('ActionMeter', () => {
       await page.follow('Ilvara Dawnwhisper');
       expect(page.titles()).toEqual(['Ability', 'Interrupts']);
       expect(page.timelines()).toEqual(['Frostbolt: 0:21']);
+    });
+
+    it('only offers the players, although nobody did what the raid missed', async () => {
+      const page = await render(INTERRUPTS);
+      expect(page.options()[0]).toEqual([
+        'All players',
+        'Ilvara Dawnwhisper',
+        'Morthan Duskweaver',
+      ]);
     });
 
     it('has a row for what the raid only missed', async () => {
@@ -404,6 +427,32 @@ describe('ActionMeter', () => {
       const page = await render(CASTS, `?player=${MAGE}&ability=Fireball`);
       expect(page.failed().rows).toEqual([['Not enough mana', '1']]);
       expect(page.failed().readings).toEqual(['0:36 Fireball']);
+    });
+
+    it('lets the visitor choose a spell that only failed', async () => {
+      const failed = at(127, castFailed(mage, 'Not yet recovered', '2139,"Counterspell",64'));
+      const page = await render(CASTS, '?ability=Counterspell', [...EVENTS, failed].sort());
+      expect(page.options()[1]).toEqual([
+        'All abilities',
+        'Arcane Intellect',
+        'Counterspell',
+        'Fireball',
+        'Frostbolt',
+      ]);
+      expect(page.status()).toEqual(['The raid did not cast Counterspell in this try.']);
+      expect(page.failed().rows).toEqual([['Not yet recovered', '1']]);
+    });
+
+    it('lets the visitor choose a player even if nobody cast anything', async () => {
+      const events = [
+        ...RAID,
+        // Only this line has the name of the warlock.
+        at(120, debuff('APPLIED', boss, warlock)),
+        at(125, castFailed(mage, 'Not enough mana')),
+      ];
+      const page = await render(CASTS, `?player=${WARLOCK}`, events);
+      expect(page.status()).toEqual(['Morthan Duskweaver cast nothing in this try.']);
+      expect(page.failed().rows).toEqual([]);
     });
 
     it('only counts the part of the fight that the visitor chose', async () => {

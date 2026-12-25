@@ -1,4 +1,5 @@
 import type { Fight } from '../combat-log/fight';
+import { type FailedCast, findFailedCasts } from '../combat-log/find-casts';
 import { type Action, listCasts, listDispels, listInterrupts } from './action';
 import { formatDecimal } from './format-number';
 import type { ActionSums } from './group-actions';
@@ -29,6 +30,8 @@ export interface ActionSide extends Side {
   /** What the rows of the table are until the visitor chooses something else. */
   rows: Grouping;
   list: (fight: Fight) => Action[];
+  /** Lists what the game did not let a player cast. Missing for all the other views. */
+  listFailed?: (fight: Fight) => FailedCast[];
   /** Missing if the site only knows what was done. */
   undone?: Undone;
   /** What the table has after the number of actions, for a part of the fight with that many seconds. */
@@ -76,6 +79,7 @@ export const CASTS: ActionView = {
       ...BY_RAID,
       rows: 'player',
       list: (fight) => listCasts(fight, false),
+      listFailed: findFailedCasts,
       undone: {
         label: 'Unfinished',
         text: 'not finished',

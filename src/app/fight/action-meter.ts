@@ -12,6 +12,7 @@ import {
   describeAction,
   describeTarget,
   nameAction,
+  type Named,
 } from './group-actions';
 import { collect, type Grouping, nameOption } from './group-hits';
 import { LinkGroup } from './link-group';
@@ -53,9 +54,7 @@ type ActionRow = MeterRow & ActionSums;
         />
       }
     </app-meter-view>
-    @if (view.id === 'casts' && !side().isEnemy) {
-      <app-failed-casts [fight]="fight()" [choices]="choices" />
-    }
+    <app-failed-casts [fight]="fight()" [casts]="failedCasts()" [choices]="choices" />
   `,
   styles: `
     app-link-group {
@@ -90,14 +89,16 @@ export class ActionMeter {
     () => new Map(this.fight().players.map((player) => [player.guid, player])),
   );
   private readonly allActions = computed(() => this.side().list(this.fight()));
+  protected readonly failedCasts = computed(() => this.side().listFailed?.(this.fight()) ?? []);
 
   protected readonly choices = new MeterChoices({
-    filters: computed(() =>
-      (this.allActions().length > 0 ? this.side().groupings : []).map((grouping) => ({
+    filters: computed(() => {
+      const hasAny = this.allActions().length + this.failedCasts().length > 0;
+      return (hasAny ? this.side().groupings : []).map((grouping) => ({
         grouping,
         options: grouping === 'player' ? this.listPlayers() : this.listGroups(grouping),
-      })),
-    ),
+      }));
+    }),
     duration: computed(() => measureFight(this.fight())),
     rows: () => this.side().rows,
   });
@@ -189,7 +190,7 @@ export class ActionMeter {
     return `${author?.name ?? everyone} ${what}${where} in this ${this.choices.rangeName()}.`;
   });
 
-  private nameOf(action: Action, grouping: Grouping) {
+  private nameOf(action: Named, grouping: Grouping) {
     return nameAction(action, grouping, this.side(), this.players());
   }
 
@@ -209,8 +210,15 @@ export class ActionMeter {
 
   /** In the order of their names, because there can be more than a hundred. */
   private listGroups(grouping: Grouping): FilterOption[] {
-    return collect(this.allActions(), (action) => this.nameOf(action, grouping))
+    return collect(this.listNamed(grouping), (action) => this.nameOf(action, grouping))
       .map(({ name }) => ({ id: name.id, name: nameOption(name) }))
       .sort((option, other) => option.name.localeCompare(other.name));
+  }
+
+  /** Lists what has a name in a filter. The abilities also have those that only failed. */
+  private listNamed(grouping: Grouping): readonly Named[] {
+    const unknown = this.side().undone?.unknown;
+    const known = this.allActions().filter(({ isDone }) => isDone || grouping !== unknown);
+    return grouping === 'ability' ? [...known, ...this.failedCasts()] : known;
   }
 }
