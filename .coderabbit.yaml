@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  # Approve a pull request once its review comments are resolved and its checks pass.
+  auto_approvals:
+    enabled: true
