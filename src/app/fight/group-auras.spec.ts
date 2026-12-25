@@ -97,6 +97,15 @@ describe('groupAuras', () => {
     ]);
   });
 
+  it('gives a player what their pet had, and what it cast on an enemy', () => {
+    const wolf = unit(WOLF, 'Greyfang');
+    const spans = [
+      buff(0, 10, { target: wolf, pet: wolf }),
+      buff(0, 10, { isOnEnemy: true, target: boss, source: wolf, pet: wolf }),
+    ];
+    expect(group('player', ...spans)).toEqual([['Ilvara Dawnwhisper (Mage)', 2]]);
+  });
+
   it('names a creature where there is no player', () => {
     const friend = unit(IMP, 'Helpful Spirit');
     const onFriend = { target: friend, pet: friend, player: undefined };
@@ -112,6 +121,10 @@ describe('groupAuras', () => {
       ['Ice Queen', 1],
       ['Ilvara Dawnwhisper (Mage)', 1],
       ['Unknown', 1],
+    ]);
+    expect(group('ability', ...spans)).toEqual([
+      ['Arcane Intellect (Helpful Spirit)', 1],
+      ['Arcane Intellect', 3],
     ]);
   });
 });

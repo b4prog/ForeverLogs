@@ -46,9 +46,10 @@ export function groupAuras(
  */
 export function nameAura(span: AuraSpan, grouping: Grouping, players: Players): GroupName {
   const { isOnEnemy, player, source, target } = span;
-  return grouping === 'player' && player === undefined
-    ? nameUnit(isOnEnemy ? source : target, players)
-    : nameGroup(span, grouping, players);
+  if (grouping === 'player' && player === undefined) {
+    return nameUnit(isOnEnemy ? source : target, players);
+  }
+  return nameGroup(span, grouping, players);
 }
 
 /** Tells how many there were at each time. The stacks of different auras do not add up to anything. */
