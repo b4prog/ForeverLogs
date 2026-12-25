@@ -70,8 +70,14 @@ describe('findDamageDone', () => {
   });
 
   it('gives the damage of a pet to its owner, even if the pet is gone when it hits', () => {
-    const summon = `SPELL_SUMMON,${warlock},${imp},688,"Summon Imp",32`;
-    expect(find(summon, hit(imp, boss), hit(unit(IMP, '0xa28'), boss))).toMatchObject([
+    const lines = [
+      at(90, `SPELL_SUMMON,${warlock},${imp},688,"Summon Imp",32`),
+      at(100, START),
+      at(110, hit(imp, boss)),
+      at(120, hit(unit(IMP, '0xa28'), boss)),
+      at(160, KILL),
+    ];
+    expect(findDamageDone(readFight(...lines).fight)).toMatchObject([
       { player: WARLOCK, pet: { guid: IMP } },
       { player: WARLOCK, pet: { guid: IMP } },
     ]);
@@ -80,6 +86,21 @@ describe('findDamageDone', () => {
   it('gives the damage of an enemy to the player who controls it, but not what it does later', () => {
     const control = aura('APPLIED', mage, enemyImp, 605);
     expect(find(control, hit(imp, boss), hit(enemyImp, boss))).toMatchObject([{ player: MAGE }]);
+  });
+
+  it('gives each hit of a creature to the player who controls it at that time', () => {
+    const lines = [
+      at(90, aura('APPLIED', warlock, enemyImp, 11726)),
+      at(100, START),
+      at(110, hit(imp, boss)),
+      at(120, aura('APPLIED', mage, enemyImp, 605)),
+      at(130, hit(imp, boss)),
+      at(160, KILL),
+    ];
+    expect(findDamageDone(readFight(...lines).fight)).toMatchObject([
+      { player: WARLOCK },
+      { player: MAGE },
+    ]);
   });
 
   it('keeps the damage of a pet whose owner is unknown', () => {

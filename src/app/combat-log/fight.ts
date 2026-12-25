@@ -51,7 +51,8 @@ export interface Fight extends Encounter {
    * for all the units in `events` and `auras`. The enemies have some too.
    *
    * An enemy that a player took control of also has an owner, even at the times when nobody controls
-   * it. Use `isControlledByPlayer` to know whose side it is on.
+   * it. Use `isControlledByPlayer` to know whose side it is on. If several players controlled it in
+   * turn, this is the last one. Give `auras` and then `events` to a `LogHistory` to follow them all.
    */
   owners: Map<string, string>;
   /**
