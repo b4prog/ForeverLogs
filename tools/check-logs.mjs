@@ -22,9 +22,11 @@ registerHooks({
   },
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
-const { findDamageDone, findDamageTaken } = await import('../src/app/combat-log/find-damage');
+const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
+  await import('../src/app/combat-log/find-damage');
 const { findDeaths } = await import('../src/app/combat-log/find-deaths');
 const { findHealing } = await import('../src/app/combat-log/find-healing');
+const { timeInFight } = await import('../src/app/combat-log/hit');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
@@ -168,7 +170,15 @@ function doShieldsMatch(fight) {
 function findLostBlows(fight) {
   const keys = ['player', 'time', 'amount'];
   const blows = findDeaths(fight).map(({ killingBlow }) => killingBlow);
-  return findDamageTaken(fight).filter(
+  // Not from `findDamageTaken`: it leaves out what comes just after the end, when players still die.
+  const hits = fight.events
+    .filter((event) => isDamageTaken(event) && isPlayer(event.target.guid))
+    .map((event) => ({
+      player: event.target.guid,
+      time: timeInFight(event, fight),
+      ...readDamage(event),
+    }));
+  return hits.filter(
     (hit) => hit.overkill > 0 && !blows.some((blow) => keys.every((key) => blow[key] === hit[key])),
   );
 }
