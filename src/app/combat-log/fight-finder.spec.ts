@@ -1,66 +1,36 @@
+import type { FoundFight } from './build-fight';
 import type { Fight } from './fight';
 import { FightFinder } from './fight-finder';
-import { readEvent } from './read-event';
+import { LogReader } from './log-reader';
+import {
+  at,
+  aura,
+  BOSS,
+  combatantInfo,
+  header,
+  hit,
+  IMP,
+  KILL,
+  MAGE,
+  NOBODY,
+  OTHER_BOSS,
+  START,
+  state,
+  time,
+  unit,
+  WARLOCK,
+  WIPE,
+} from './testing/invented-log';
 
-// Every name and every identifier of a player or a creature in this file is invented.
-const NO_GUID = '0000000000000000';
-const NOBODY = `${NO_GUID},nil,0x80000000,0x80000000`;
-const MAGE = 'Player-5001-0A1B2C3D';
-const WARLOCK = 'Player-5001-0F0E0D0C';
-const BOSS = 'Creature-0-5001-3052-41-250001-00004D5E6F';
-const OTHER_BOSS = 'Creature-0-5001-3052-41-250002-00004D5E70';
-const IMP = 'Creature-0-5001-3052-41-250003-00004D5E71';
-
-const NAMES = new Map([
-  [MAGE, 'Ilvara-Dawnwhisper-Normal-EU'],
-  [WARLOCK, 'Morthan-Duskweaver-Normal-EU'],
-  [BOSS, 'Frost Warden'],
-  [OTHER_BOSS, 'Ice Queen'],
-]);
-
-const START = 'ENCOUNTER_START,3999,"Frost Warden",243,10,3052';
-const KILL = 'ENCOUNTER_END,3999,"Frost Warden",243,10,1,60000';
-const WIPE = 'ENCOUNTER_END,3999,"Frost Warden",243,10,0,60000';
-
-/** In milliseconds, for a number of seconds after 20:00. */
-function time(seconds: number): number {
-  return Date.UTC(2026, 11, 24, 20) + seconds * 1000;
-}
-
-/** A line of the log, a number of seconds after 20:00. */
-function at(seconds: number, fields: string): string {
-  const clock = new Date(time(seconds)).toISOString().slice(11, 23);
-  return `12/24/2026 ${clock}0  ${fields}`;
-}
-
-function unit(guid: string, flags = guid.startsWith('Player-') ? '0x512' : '0xa48'): string {
-  return `${guid},"${NAMES.get(guid) ?? 'Somebody'}",${flags},0x80000000`;
-}
-
-function state(unitFields: string, { owner = NO_GUID, health = 900, level = 63 } = {}): string {
-  const [guid] = unitFields.split(',');
-  return [guid, owner, health, '1000,0,0,0,0,0,0,0,0,0,0,1.00,2.00,0,3.0', level].join();
-}
-
-/** The source hurts the target, which has this state afterwards. */
-function hit(source: string, target: string, targetState = {}): string {
-  const amounts = '100,100,-1,16,0,0,0,nil,nil,nil,ST';
-  return `SPELL_DAMAGE,${source},${target},116,"Frostbolt",16,${state(target, targetState)},${amounts}`;
-}
-
-function aura(change: string, source: string, target: string, spellId = 10157): string {
-  return `SPELL_AURA_${change},${source},${target},${spellId.toString()},"Arcane Intellect",64,BUFF`;
-}
-
-function combatantInfo(guid: string, specializationId: number): string {
-  const statistics = Array.from({ length: 22 }, () => 0).join();
-  return `COMBATANT_INFO,${guid},1,${statistics},${specializationId.toString()},[],(0,0,0,0),[],[],1,0,0,0`;
+/** Finds the fights, with their lines. */
+function find(lines: string[], finder = new FightFinder()): FoundFight[] {
+  const reader = new LogReader();
+  const fights = lines.map((line) => finder.add(line, reader.read(line)));
+  return [...fights, finder.finish()].filter((found) => found !== undefined);
 }
 
 function findFights(...lines: string[]): Fight[] {
-  const finder = new FightFinder();
-  const fights = lines.map((line) => finder.add(readEvent(line)));
-  return [...fights, finder.finish()].filter((fight) => fight !== undefined);
+  return find(lines).map(({ fight }) => fight);
 }
 
 function findFight(...lines: string[]): Fight {
@@ -124,11 +94,12 @@ describe('FightFinder', () => {
 
   it('gives a fight as soon as the log is past it', () => {
     const finder = new FightFinder();
-    const add = (line: string) => finder.add(readEvent(line));
+    const reader = new LogReader();
+    const add = (line: string) => finder.add(line, reader.read(line));
     expect(add(at(10, START))).toBeUndefined();
     expect(add(at(40, WIPE))).toBeUndefined();
     expect(add(at(40.1, mageHitsBoss))).toBeUndefined();
-    expect(add(at(40.101, mageHitsBoss))).toMatchObject({ result: 'wipe' });
+    expect(add(at(40.101, mageHitsBoss))).toMatchObject({ fight: { result: 'wipe' } });
     expect(finder.finish()).toBeUndefined();
   });
 
@@ -154,14 +125,12 @@ describe('FightFinder', () => {
   });
 
   it('ignores the start of a recording, which can be at the wrong place in the log', () => {
-    const header =
-      'COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.60.1,PROJECT_ID,18';
     const fight = findFight(
       at(10, START),
-      at(500, header),
+      at(500, header()),
       at(12, mageHitsBoss),
       at(40, WIPE),
-      at(500, header),
+      at(500, header()),
       at(40.05, mageHitsBoss),
     );
     expect(types(fight)).toEqual([
@@ -170,6 +139,36 @@ describe('FightFinder', () => {
       'ENCOUNTER_END',
       'SPELL_DAMAGE',
     ]);
+  });
+
+  it('keeps the lines of a fight, even one that the site cannot read', () => {
+    const lines = [
+      at(10, START),
+      at(12, 'SPELL_JUGGLED,1'),
+      at(13, mageHitsBoss),
+      at(40, WIPE),
+      at(40.05, mageHitsBoss),
+    ];
+    const [found, ...others] = find([at(0, mageHitsImp), ...lines, at(50, mageHitsImp)]);
+    expect(found?.lines).toEqual(lines);
+    expect(found?.fight.events).toHaveLength(4);
+    expect(others).toEqual([]);
+  });
+
+  it('leaves out the fights that were recorded without Advanced Combat Logging', () => {
+    const finder = new FightFinder();
+    const lines = [
+      at(0, header({ advanced: false })),
+      at(10, START),
+      at(40, WIPE),
+      at(50, START),
+      at(60, WIPE),
+      at(90, header()),
+      at(100, START),
+      at(160, KILL),
+    ];
+    expect(find(lines, finder)).toMatchObject([{ fight: { startTime: time(100) } }]);
+    expect(finder.skippedFights).toBe(2);
   });
 
   describe('when the end is missing', () => {
@@ -198,8 +197,28 @@ describe('FightFinder', () => {
       expect(fights[0]?.events).toHaveLength(4);
     });
 
+    it('stops the lines at the same place', () => {
+      const lines = [at(10, START), at(11, 'SPELL_JUGGLED,1'), at(12, mageHitsBoss)];
+      const [found] = find([...lines, at(13, 'SPELL_JUGGLED,2'), at(14, mageHitsImp)]);
+      expect(found?.lines).toEqual(lines);
+    });
+
     it('gives nothing if the raid did not hurt a boss', () => {
       expect(findFights(at(10, START), at(12, mageHitsImp))).toEqual([]);
+    });
+  });
+
+  describe('the name of the raid', () => {
+    it.each([
+      ['is the first zone that the log names in it', '3052,"The Deeps",243', '3052,"A Cave",243'],
+      ['is the zone at the entrance if the log names none', '1,"The Woods",0', '1,"The Deeps",0'],
+    ])('%s', (_, ...zones) => {
+      const changes = zones.map((zone) => `ZONE_CHANGE,${zone}`);
+      expect(fightWith([mageHitsBoss], changes).instanceName).toBe('The Deeps');
+    });
+
+    it('is missing if the log does not name any zone', () => {
+      expect(fightWith([mageHitsBoss]).instanceName).toBeUndefined();
     });
   });
 

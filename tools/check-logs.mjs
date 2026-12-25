@@ -1,6 +1,6 @@
 // Reads the combat logs of a folder with the code of the site, and lists the tries that it finds. Fails
-// if it cannot read a line, if a fight misses something or if it is too slow. Run it with
-// `make check-logs`.
+// if it cannot read a line, if a fight misses something or changes when the site stores it, or if it is
+// too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -23,6 +23,7 @@ registerHooks({
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
+const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
 const { isControlledByPlayer, isPlayer } = await import('../src/app/combat-log/unit');
 
@@ -32,6 +33,7 @@ const reader = new LogReader();
 const problems = new Map();
 let lines = 0;
 let megabytes = 0;
+let storedMegabytes = 0;
 let seconds = 0;
 let tries = 0;
 let kills = 0;
@@ -39,9 +41,12 @@ for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
   console.log(log);
   const file = await openAsBlob(join(folder, log));
   const start = performance.now();
-  await readFights(file);
+  const fights = await findFights(file);
   seconds += (performance.now() - start) / 1000;
   megabytes += file.size / 1_000_000;
+  for (const found of fights) {
+    await report(found);
+  }
 }
 
 if (lines === 0) {
@@ -51,6 +56,7 @@ if (lines === 0) {
 // The limit is not lower for a small log, because the first lines always take longer.
 const limit = Math.max(1, megabytes / 100) * MAX_SECONDS_PER_100_MB;
 console.log(`${lines} lines, ${megabytes.toFixed()} MB: ${tries} tries, ${kills} kills`);
+console.log(`The site stores these tries in ${storedMegabytes.toFixed(1)} MB.`);
 console.log(`Read in ${seconds.toFixed(1)} s. The limit is ${limit.toFixed(1)} s.`);
 for (const [type, count] of reader.unreadLines) {
   problems.set(`Lines that cannot be read, of type ${type || 'unknown'}`, count);
@@ -60,26 +66,36 @@ for (const [problem, count] of problems) {
 }
 process.exitCode = seconds > limit || problems.size > 0 ? 1 : 0;
 
-async function readFights(file) {
+async function findFights(file) {
   const finder = new FightFinder();
+  const fights = [];
   for await (const piece of readLines(file)) {
     lines += piece.length;
-    for (const line of piece) {
-      const event = reader.read(line);
-      report(event && finder.add(event));
-    }
+    fights.push(...piece.map((line) => finder.add(line, reader.read(line))));
   }
-  report(finder.finish());
+  fights.push(finder.finish());
+  return fights.filter((found) => found !== undefined);
 }
 
-function report(fight) {
-  if (!fight) {
-    return;
-  }
+async function report(found) {
+  const { fight } = found;
   tries += 1;
   kills += fight.result === 'kill' ? 1 : 0;
   console.log(describe(fight));
-  findProblems(fight).forEach((problem) => problems.set(problem, (problems.get(problem) ?? 0) + 1));
+  findProblems(fight).forEach(count);
+  const stored = await packFight(found);
+  storedMegabytes += stored.byteLength / 1_000_000;
+  if (toText(await unpackFight(stored)) !== toText(fight)) {
+    count('Tries that change when the site stores them');
+  }
+}
+
+function count(problem) {
+  problems.set(problem, (problems.get(problem) ?? 0) + 1);
+}
+
+function toText(fight) {
+  return JSON.stringify({ ...fight, owners: [...fight.owners] });
 }
 
 function describe({ name, startTime, endTime, result, bosses }) {

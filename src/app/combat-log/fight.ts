@@ -28,10 +28,13 @@ export type FightResult = 'kill' | 'wipe' | 'unfinished';
  * A try at an encounter, from the pull to the kill or the wipe.
  *
  * The site keeps the fights of a log and drops the rest. So a fight also has everything from before the
- * pull that the analysis needs: names, owners, auras and markers.
+ * pull that the analysis needs: names, owners, auras and markers. It stores all of that with the lines
+ * of the fight, as `pack-fight.ts` explains.
  */
 export interface Fight extends Encounter {
   instanceId: number;
+  /** The name of the raid, in the language of the game. Missing if the log did not name any zone. */
+  instanceName?: string;
   /** As the time of an event. */
   startTime: number;
   /** As the time of an event. The last events come up to 100 ms later: see `events`. */

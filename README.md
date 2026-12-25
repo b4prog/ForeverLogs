@@ -6,7 +6,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 
 **Site:** <https://b4prog.github.io/ForeverLogs/>
 
-> **Early development:** the site cannot open a log yet. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) already explains how to record one.
+> **Early development:** the site already imports logs and keeps them in your browser, but it cannot show their tries yet. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
 ## Planned features
 
@@ -47,7 +47,7 @@ make start
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
 
-`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds. It reports what the site cannot read or does not know, for example after an update of the game. It fails if there is anything to report or if 100 MB take more than 3 seconds. You can also give it another folder:
+`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds. It reports what the site cannot read or does not know, for example after an update of the game. It also stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
 
 ```bash
 make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"

@@ -25,6 +25,12 @@ const CLASSES: ReadonlyMap<number, PlayerClass> = new Map([
 
 const BOSS_LEVEL = 63;
 
+/** A line of the log. It has no event if the site cannot read it. */
+export interface LogLine {
+  text: string;
+  event?: LogEvent;
+}
+
 /** What the log has of a fight. */
 export interface FightRecord {
   start: EncounterStartEvent;
@@ -34,7 +40,13 @@ export interface FightRecord {
   auras: AuraEvent[];
   /** The raid markers that were placed at the pull, in any raid. */
   markers: WorldMarkerPlacedEvent[];
-  events: LogEvent[];
+  lines: LogLine[];
+}
+
+/** A fight, with the lines of the log that it comes from. */
+export interface FoundFight {
+  fight: Fight;
+  lines: string[];
 }
 
 /**
@@ -43,22 +55,24 @@ export interface FightRecord {
  * Gives nothing if the log has neither the end of the fight nor a boss in it. Nothing tells then where
  * the fight stops.
  */
-export function buildFight(record: FightRecord, history: LogHistory): Fight | undefined {
+export function buildFight(record: FightRecord, history: LogHistory): FoundFight | undefined {
   const { start, end } = record;
-  const bosses = findBosses(record.events);
-  const events = end ? record.events : untilLastEventOf(bosses, record.events);
+  const bosses = findBosses(findEvents(record.lines));
+  const lines = end ? record.lines : untilLastEventOf(bosses, record.lines);
+  const events = findEvents(lines);
   const lastEvent = events.at(-1);
   if (!lastEvent) {
     return undefined;
   }
   const units = new Set(events.flatMap(findUnits));
   const auras = record.auras.filter((aura) => units.has(aura.target.guid));
-  return {
+  const fight = {
     encounterId: start.encounterId,
     name: start.name,
     difficultyId: start.difficultyId,
     groupSize: start.groupSize,
     instanceId: start.instanceId,
+    instanceName: history.instanceName(start.instanceId),
     startTime: start.time,
     endTime: (end ?? lastEvent).time,
     result: findResult(end),
@@ -70,21 +84,26 @@ export function buildFight(record: FightRecord, history: LogHistory): Fight | un
     markers: record.markers.filter((marker) => marker.instanceId === start.instanceId),
     events,
   };
+  return { fight, lines: lines.map((line) => line.text) };
+}
+
+function findEvents(lines: LogLine[]): LogEvent[] {
+  return lines.flatMap((line) => line.event ?? []);
 }
 
 /**
- * The events of a fight whose end is missing. The log can go on with anything after it, but no longer
+ * The lines of a fight whose end is missing. The log can go on with anything after it, but no longer
  * with the bosses. In the known logs, their last event is less than 6 seconds from the end of the fight.
  */
-function untilLastEventOf(bosses: Boss[], events: LogEvent[]): LogEvent[] {
+function untilLastEventOf(bosses: Boss[], lines: LogLine[]): LogLine[] {
   const guids = new Set(bosses.map((boss) => boss.guid));
   let count = 0;
-  events.forEach((event, index) => {
-    if (findUnits(event).some((guid) => guids.has(guid))) {
+  lines.forEach(({ event }, index) => {
+    if (event && findUnits(event).some((guid) => guids.has(guid))) {
       count = index + 1;
     }
   });
-  return events.slice(0, count);
+  return lines.slice(0, count);
 }
 
 function findResult(end?: EncounterEndEvent): FightResult {
