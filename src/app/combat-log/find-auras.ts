@@ -121,8 +121,7 @@ class AuraFinder {
     if (event.time > this.fight.endTime) {
       return;
     }
-    // The log can have an event from just before the pull after it.
-    const time = Math.max(0, timeInFight(event, this.fight));
+    const time = timeInFight(event, this.fight);
     if (event.kind === 'aura') {
       this.see(event.target.guid, time);
       this.addAura(event, time);

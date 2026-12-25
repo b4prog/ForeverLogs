@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { type MeterColumn, type MeterRow, MeterTable } from './meter-table';
-import type { Timeline } from './time-strip';
+import { CountTimeline } from './timeline';
 
 describe('MeterTable', () => {
   interface Row extends MeterRow {
@@ -63,7 +63,7 @@ describe('MeterTable', () => {
         [...table.querySelectorAll<HTMLElement>('.pointer')].map(({ style }) => style.left),
       /** Sends an event of a mouse that is at a second of a timeline, which has 100 of them. */
       point: async (row: number, type: string, second: number) => {
-        const strip = table.querySelectorAll('app-time-strip div')[row];
+        const strip = table.querySelectorAll('.strip')[row];
         if (strip) {
           // jsdom does not have a layout.
           strip.getBoundingClientRect = () => new DOMRect(0, 0, 100, 10);
@@ -130,14 +130,14 @@ describe('MeterTable', () => {
 
   describe('with timelines', () => {
     /** Something that was there from one second to another. */
-    function timeline(from: number, to: number): Timeline {
+    function timeline(from: number, to: number): CountTimeline {
       const steps = [0, from, to, 100].map((second) => second * 1000);
       const periods = [0, 1, 0].map((count, index) => ({
         from: steps[index] ?? 0,
         to: steps[index + 1] ?? 0,
         count,
       }));
-      return { unit: 'active', periods, duration: 100_000, range: { from: 0, to: 100 } };
+      return new CountTimeline({ unit: 'active', periods }, 100_000);
     }
 
     async function renderTimelines() {

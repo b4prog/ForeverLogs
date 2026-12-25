@@ -26,6 +26,7 @@ registerHooks({
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
 const { findAuras } = await import('../src/app/combat-log/find-auras');
+const { findCasts } = await import('../src/app/combat-log/find-casts');
 const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
   await import('../src/app/combat-log/find-damage');
 const { findDeaths } = await import('../src/app/combat-log/find-deaths');
@@ -152,6 +153,7 @@ function findProblems(fight) {
       : ['Tries whose shields absorbed more or less than the hits say']),
     ...findLostBlows(fight).map(() => 'Deadly hits that are not the killing blow of a death'),
     ...findWrongAuras(fight).map(({ type }) => `Auras that do not match a ${type}`),
+    ...findLostCasts(fight).map(() => 'Interrupts of a cast that the site does not know'),
   ];
 }
 
@@ -187,6 +189,11 @@ function findLostBlows(fight) {
   return hits.filter(
     (hit) => hit.overkill > 0 && !blows.some((blow) => keys.every((key) => blow[key] === hit[key])),
   );
+}
+
+/** Finds the casts that the site only knows because somebody interrupted them. They start right then. */
+function findLostCasts(fight) {
+  return findCasts(fight).filter(({ from, interrupt }) => from === interrupt?.time);
 }
 
 /** Finds the events that tell something else about an aura than what the site shows. */

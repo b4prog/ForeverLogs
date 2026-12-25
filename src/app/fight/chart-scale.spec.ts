@@ -1,5 +1,6 @@
 import {
   countPerSecond,
+  countTimes,
   findHighest,
   findSecond,
   findTicks,
@@ -27,6 +28,18 @@ describe('countPerSecond', () => {
   it('keeps the killing blow, which is at the very end', () => {
     const values = countPerSecond([{ time: 2500, amount: 100 }], 2500);
     expect(values).toEqual([0, 0, expect.closeTo(120)]);
+  });
+});
+
+describe('countTimes', () => {
+  it('counts the times in each second of a short fight', () => {
+    expect(countTimes([0, 999, 1000, 3999, 4000], 4000)).toEqual([2, 1, 0, 2]);
+  });
+
+  it('has a limited number of values for a long fight', () => {
+    const values = countTimes([3999, 4000, 5999], 160_000);
+    expect(values).toHaveLength(80);
+    expect(values.slice(0, 4)).toEqual([0, 1, 2, 0]);
   });
 });
 

@@ -14,6 +14,7 @@ import { GROUPING_NAMES, type GroupingNames, MeterView } from './meter-view';
 import { classColor, listPlayers } from './name-player';
 import { PageAddress } from './page-address';
 import { measureFight } from './time-range';
+import { CountTimeline } from './timeline';
 
 type AuraRow = MeterRow & AuraSums;
 type Column = MeterColumn<AuraRow>;
@@ -69,6 +70,7 @@ const STACKS: readonly Column[] = [
           [nameLabel]="names()[choices.grouping()].one"
           [columns]="columns()"
           [rows]="rows()"
+          [range]="choices.range()"
         />
       }
     </app-meter-view>
@@ -138,22 +140,26 @@ export class AuraMeter {
     const label = unit === 'stacks' ? 'Stacks' : `Active ${this.view().name.toLowerCase()}`;
     return this.auras().length > 0 ? { label, values: findHighest(periods, duration) } : undefined;
   });
-  private readonly groups = computed(() =>
-    groupAuras(this.auras(), this.choices.grouping(), this.players(), this.choices.duration()),
-  );
+  private readonly groups = computed(() => {
+    const [grouping, duration] = [this.choices.grouping(), this.choices.duration()];
+    return groupAuras(this.auras(), grouping, this.players(), duration).map((group) => ({
+      ...group,
+      timeline: new CountTimeline(group, duration),
+    }));
+  });
 
   /** What the visitor chose of a part of the fight. */
   protected readonly rows = computed(() => {
     const [range, duration] = [this.choices.range(), this.choices.duration()];
     const rows = this.groups().map((group): AuraRow => {
-      const { id, name, detail, playerClass, unit, periods } = group;
+      const { id, name, detail, playerClass, timeline } = group;
       return {
         id,
         name,
         detail,
         color: classColor(playerClass),
         link: this.choices.linkTo(id),
-        timeline: { unit, periods, duration, range },
+        timeline,
         ...addUpAuras(group, range, duration),
       };
     });

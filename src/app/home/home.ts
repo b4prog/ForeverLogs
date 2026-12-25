@@ -16,13 +16,9 @@ import { LogList } from '../library/log-list';
     <h2>What comes next</h2>
     <p>
       This site is still being built. It already lists every wipe and kill of your raids, and shows
-      the damage, the healing, the buffs, the debuffs and the deaths in each.
+      the damage, the healing, the buffs, the debuffs, the casts and the deaths in each.
     </p>
     <ul>
-      <li>
-        <h3>See every cast</h3>
-        <p>Show who cast what and when, with interrupts and dispels.</p>
-      </li>
       <li>
         <h3>Replay a try</h3>
         <p>Watch the raid move, with health, deaths and raid markers.</p>

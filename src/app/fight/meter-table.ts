@@ -12,7 +12,9 @@ import {
   viewChildren,
 } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
-import { type Timeline, TimeStrip } from './time-strip';
+import type { TimeRange } from './time-range';
+import { TimeStrip } from './time-strip';
+import type { Timeline } from './timeline';
 
 /** A row that a table can show, such as a player. */
 export interface MeterRow {
@@ -22,7 +24,7 @@ export interface MeterRow {
   detail?: string;
   /** The color of the bar or of the timeline, as CSS has it. */
   color?: string;
-  /** When the row was there. It takes the place of the bar. */
+  /** What happened when. It takes the place of the bar. */
   timeline?: Timeline;
   /** What to change in the address of the page to see more of this row. */
   link?: Params;
@@ -104,6 +106,7 @@ const NAMES = -1;
                     #strip
                     [name]="row.name"
                     [timeline]="timeline"
+                    [range]="range()"
                     [color]="row.color"
                     [second]="place()?.second"
                     [isRead]="place()?.id === row.id"
@@ -272,6 +275,8 @@ export class MeterTable<Row extends MeterRow> {
   readonly rows = input.required<readonly Row[]>();
   /** Missing if the rows do not add up to anything. */
   readonly total = input<Row>();
+  /** The part of the fight that the timelines do not dim. Missing for the whole fight. */
+  readonly range = input<TimeRange>();
 
   protected readonly names = NAMES;
   /** The titles of the columns. Unlike the columns, they stay the same when only the values change. */

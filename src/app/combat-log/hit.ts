@@ -44,10 +44,11 @@ export interface Hit {
 
 /**
  * When something happened, in milliseconds after the pull. The last hits and deaths can come just after
- * the end of the fight, and count as at the end.
+ * the end of the fight, and count as at the end. The log can also have an event from just before the pull
+ * after it, and that one counts as at the pull.
  */
 export function timeInFight({ time }: LogEvent, { startTime, endTime }: Fight): number {
-  return Math.min(time, endTime) - startTime;
+  return Math.max(0, Math.min(time, endTime) - startTime);
 }
 
 /** Finds hits in the events of a fight. The history has who controls each unit at that time. */

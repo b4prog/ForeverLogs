@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import {
   at,
   BOSS,
+  cast,
+  castStart,
   combatantInfo,
   death,
   debuff,
@@ -18,7 +20,10 @@ import {
 
 const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
-/** A wipe, then a kill that takes 65 seconds, in which the warlock dies and the boss has a debuff. */
+/**
+ * A wipe, then a kill that takes 65 seconds. The warlock dies in it, the boss has a debuff, and both players
+ * cast something.
+ */
 const LINES = [
   at(0, header()),
   at(1, 'ZONE_CHANGE,3052,"The Deeps",243'),
@@ -28,6 +33,9 @@ const LINES = [
   at(300, START),
   at(300, combatantInfo(MAGE, 1482)),
   at(300, combatantInfo(WARLOCK, 1490)),
+  at(305, cast(mage, {}, { target: warlock })),
+  at(305, cast(mage, {}, { target: mage })),
+  at(306, castStart(warlock)),
   at(310, hit(warlock, boss, { health: 700 }, { amount: 300, spell: '17483,"Shadow Bolt",32' })),
   at(318, hit(boss, warlock, { health: 240 }, { amount: 660 })),
   at(319.5, debuff('APPLIED', mage, boss)),

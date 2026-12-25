@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import type { Period } from './chart-scale';
-import { type Timeline, TimeStrip } from './time-strip';
+import type { Counts, Period } from './chart-scale';
+import { TimeStrip } from './time-strip';
+import { CountTimeline, MarkTimeline } from './timeline';
 
 describe('TimeStrip', () => {
   /** Has these numbers from each second on, in a fight of 100 seconds. A second is also a percent. */
@@ -14,22 +15,20 @@ describe('TimeStrip', () => {
 
   const PERIODS = countFrom([0, 0], [10, 1], [20, 4], [30, 0], [60, 2], [75, 0]);
 
-  async function render(changes: Partial<Timeline> = {}, inputs: Record<string, unknown> = {}) {
+  async function render(
+    changes: Partial<Counts & { duration: number }> = {},
+    inputs: Record<string, unknown> = {},
+  ) {
     const fixture = TestBed.createComponent(TimeStrip);
+    const counts: Counts = { unit: 'active', periods: PERIODS, ...changes };
+    const timeline = new CountTimeline(counts, changes.duration ?? 100_000);
     const range = { from: 0, to: 100 };
-    const timeline: Timeline = {
-      unit: 'active',
-      periods: PERIODS,
-      duration: 100_000,
-      range,
-      ...changes,
-    };
-    Object.entries({ name: 'Renew', timeline, ...inputs }).forEach(([name, value]) => {
+    Object.entries({ name: 'Renew', timeline, range, ...inputs }).forEach(([name, value]) => {
       fixture.componentRef.setInput(name, value);
     });
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const strip = page.querySelector('div');
+    const strip = page.querySelector('.strip');
     const slider = page.querySelector('input');
     if (!strip || !slider) {
       throw new Error('There is no strip');
@@ -51,9 +50,10 @@ describe('TimeStrip', () => {
       moved,
       summary: slider.getAttribute('aria-label'),
       value: () => slider.getAttribute('aria-valuetext'),
-      path: strip.querySelector('path'),
-      reading: strip.querySelector('p')?.textContent.replace(/\s+/g, ' ').trim(),
-      readingStyle: strip.querySelector('p')?.style,
+      drawing: strip.querySelector('svg'),
+      paths: [...strip.querySelectorAll('path')].map((path) => path.getAttribute('d')),
+      reading: page.querySelector('p')?.textContent.replace(/\s+/g, ' ').trim(),
+      readingStyle: page.querySelector('p')?.style,
       pointer: strip.querySelector<HTMLElement>('.pointer')?.style.left,
       outside: [...strip.querySelectorAll<HTMLElement>('.outside')].map(({ style }) => [
         style.left,
@@ -75,8 +75,8 @@ describe('TimeStrip', () => {
   }
 
   it('is higher where there were more, and never too low to see', async () => {
-    const { path } = await render({}, { color: 'var(--mage)' });
-    expect(path?.getAttribute('d')).toBe(
+    const { drawing, paths } = await render({}, { color: 'var(--mage)' });
+    expect(paths).toEqual([
       [
         'M0,100',
         'V100.0H10.000',
@@ -87,8 +87,8 @@ describe('TimeStrip', () => {
         'V100.0H100.000',
         'V100Z',
       ].join(''),
-    );
-    expect(path?.style.fill).toBe('var(--mage)');
+    ]);
+    expect(drawing?.style.color).toBe('var(--mage)');
   });
 
   it('tells the times to those who do not see it', async () => {
@@ -111,10 +111,17 @@ describe('TimeStrip', () => {
   });
 
   it('dims what is outside of the chosen part of the fight', async () => {
-    const { outside } = await render({ range: { from: 20, to: 65 } });
+    const { outside } = await render({}, { range: { from: 20, to: 65 } });
     expect(outside).toEqual([
       ['', '80%'],
       ['65%', ''],
+    ]);
+    expect((await render({}, { range: undefined })).outside).toEqual([]);
+    // The last whole second stands for the end.
+    const longer = await render({ duration: 100_500 }, { range: { from: 0, to: 100 } });
+    expect(longer.outside).toEqual([
+      ['', '100%'],
+      ['100%', ''],
     ]);
   });
 
@@ -165,6 +172,11 @@ describe('TimeStrip', () => {
     expect(parseFloat(last ?? '')).toBeCloseTo(99.21, 2);
   });
 
+  it('marks the pull too', async () => {
+    const { pointer } = await render({}, { second: 0 });
+    expect(pointer).toBe('0%');
+  });
+
   it('only marks the time if the visitor reads another strip', async () => {
     const { reading, pointer } = await render({}, { second: 25 });
     expect(reading).toBeUndefined();
@@ -177,9 +189,50 @@ describe('TimeStrip', () => {
     expect(pointer).toBeUndefined();
   });
 
+  describe('with marks', () => {
+    const marks = [0, 12, 40, 90].map((second) => ({
+      time: second * 1000,
+      from: second * 1000,
+      isDone: true,
+      text: 'on Frost Warden',
+    }));
+    const timeline = new MarkTimeline(marks, '', 100_000);
+
+    it('reads the nearest one where it is, and not where the pointer is', async () => {
+      const { reading, readingStyle, pointer } = await render(
+        {},
+        { timeline, second: 34, isRead: true },
+      );
+      expect(reading).toBe('0:40 on Frost Warden');
+      expect(readingStyle?.left).toBe('40%');
+      expect(pointer).toBe('34%');
+    });
+
+    it('does not move one in the last second to the end', async () => {
+      const longer = new MarkTimeline(marks, '', 90_900);
+      const inputs = { timeline: longer, second: 90, isRead: true };
+      const { readingStyle, pointer } = await render({}, inputs);
+      expect(parseFloat(readingStyle?.left ?? '')).toBeCloseTo(99.01, 2);
+      expect(parseFloat(pointer ?? '')).toBeCloseTo(99.01, 2);
+    });
+
+    it('goes from one to the next with the arrow keys', async () => {
+      const { component, press, focused, value } = await render({}, { timeline });
+      component.focus(34);
+      await press('ArrowRight');
+      await press('ArrowRight');
+      expect(value()).toBe('1:30 on Frost Warden');
+      await press('ArrowLeft');
+      await press('ArrowLeft');
+      await press('ArrowLeft');
+      await press('ArrowLeft');
+      expect(focused).toEqual([34, 90, 40, 12, 0]);
+    });
+  });
+
   describe('with the keyboard', () => {
     it('is a slider that starts with the chosen part of the fight', async () => {
-      const { slider, value, focused } = await render({ range: { from: 20, to: 65 } });
+      const { slider, value, focused } = await render({}, { range: { from: 20, to: 65 } });
       expect([slider.type, slider.max, slider.value]).toEqual(['range', '100', '20']);
       expect(value()).toBe('4 active from 0:20 to 0:30');
       expect(slider.tabIndex).toBe(0);
@@ -189,7 +242,8 @@ describe('TimeStrip', () => {
     });
 
     it('can start later than the 100 seconds that a slider has by itself', async () => {
-      const { slider } = await render({ duration: 200_500, range: { from: 150, to: 200 } });
+      const range = { from: 150, to: 200 };
+      const { slider } = await render({ duration: 200_500 }, { range });
       expect([slider.max, slider.value]).toEqual(['200.5', '150']);
     });
 
@@ -236,7 +290,7 @@ describe('TimeStrip', () => {
     });
 
     it('leaves the other keys to the browser', async () => {
-      const { press, moved, focused } = await render({ range: { from: 20, to: 65 } });
+      const { press, moved, focused } = await render({}, { range: { from: 20, to: 65 } });
       // This one goes back to the last page.
       expect(await press('ArrowLeft', { altKey: true })).toBe(true);
       expect(await press('Tab')).toBe(true);
