@@ -3,13 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <title>ForeverLogs</title>
-    <base href="/" />
+    <!-- Relative, so that the same build works at any address, such as /ForeverLogs/ on GitHub Pages. -->
+    <base href="./" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
       content="Analyze World of Warcraft Forever raid logs entirely in your browser."
     />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script>
+      // Apply the saved theme before the first paint. ThemeStore reads it from here and saves it.
+      try {
+        const theme = localStorage.getItem('foreverlogs.theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.style.colorScheme = theme;
+        }
+      } catch {
+        // The browser blocks storage: follow the system theme.
+      }
+    </script>
   </head>
   <body>
     <app-root></app-root>

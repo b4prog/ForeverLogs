@@ -1,11 +1,71 @@
+import { PlatformLocation } from '@angular/common';
+import { MOCK_PLATFORM_LOCATION_CONFIG } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { App } from './app';
+import { appConfig } from './app.config';
 
 describe('App', () => {
-  it('shows the application name', async () => {
+  /** Opens an address of the published site, as the browser does when the visitor refreshes it. */
+  async function open(hash: string) {
+    const startUrl = `https://b4prog.github.io/ForeverLogs/${hash}`;
+    TestBed.configureTestingModule({
+      providers: [
+        appConfig.providers,
+        { provide: MOCK_PLATFORM_LOCATION_CONFIG, useValue: { startUrl } },
+      ],
+    });
     const fixture = TestBed.createComponent(App);
+    TestBed.inject(Router).initialNavigation();
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('h1')?.textContent).toBe('ForeverLogs');
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('nav a')];
+    return {
+      main: page.querySelector('main'),
+      links,
+      heading: () => page.querySelector('main h1')?.textContent,
+      currentLinks: () =>
+        links.filter((link) => link.ariaCurrent === 'page').map((link) => link.textContent),
+      async follow(name: string) {
+        links.find((link) => link.textContent === name)?.click();
+        await fixture.whenStable();
+      },
+    };
+  }
+
+  it('opens the home page at the address of the site', async () => {
+    const app = await open('');
+    expect(app.heading()).toBe('See what happened on every boss try');
+    expect(app.currentLinks()).toEqual(['Home']);
+    expect(TestBed.inject(Title).getTitle()).toBe('ForeverLogs');
+  });
+
+  it('opens the page named after the #, so that a refresh works on GitHub Pages', async () => {
+    const app = await open('#/guide');
+    expect(app.heading()).toBe('Record a combat log');
+    expect(app.currentLinks()).toEqual(['Guide']);
+    expect(TestBed.inject(Title).getTitle()).toBe('Record a combat log - ForeverLogs');
+  });
+
+  it('gives each page an address after the #', async () => {
+    const app = await open('');
+    expect(app.links.map((link) => link.getAttribute('href'))).toEqual(['#/', '#/guide']);
+    await app.follow('Guide');
+    expect(TestBed.inject(PlatformLocation).hash).toBe('#/guide');
+  });
+
+  it('explains that an address has no page', async () => {
+    const app = await open('#/no-such-page');
+    expect(app.heading()).toBe('Page not found');
+    expect(app.currentLinks()).toEqual([]);
+  });
+
+  it('moves the focus to a page opened from a link, but not to the first page', async () => {
+    const app = await open('');
+    expect(document.activeElement).toBe(document.body);
+    await app.follow('Guide');
+    expect(app.heading()).toBe('Record a combat log');
+    expect(document.activeElement).toBe(app.main);
   });
 });
