@@ -7,6 +7,7 @@ import { routes } from '../app.routes';
 import { packFight } from '../combat-log/pack-fight';
 import {
   at,
+  aura,
   BOSS,
   hit,
   KILL,
@@ -35,6 +36,7 @@ describe('FightPage', () => {
   const kill = readFight(
     at(0, zone),
     at(300, START),
+    at(310, aura('APPLIED', unit(MAGE), unit(MAGE))),
     at(330, hit(unit(MAGE), unit(BOSS), { health: 0 }, { amount: 400 })),
     at(365, KILL),
   );
@@ -134,7 +136,14 @@ describe('FightPage', () => {
 
   it('shows the analysis that the visitor chooses', async () => {
     const page = await open('');
-    expect(page.analyses()).toEqual(['Damage done', 'Damage taken', 'Healing', 'Deaths']);
+    expect(page.analyses()).toEqual([
+      'Damage done',
+      'Damage taken',
+      'Healing',
+      'Buffs',
+      'Debuffs',
+      'Deaths',
+    ]);
     expect(page.current()).toEqual(['Damage done']);
     expect(page.heading()).toBe('Damage done');
     await page.follow('Healing');
@@ -142,6 +151,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Healing']);
     expect(page.heading()).toBe('Healing');
     expect(page.title()).toBe('Frost Warden, try 2, healing - ForeverLogs');
+    await page.follow('Debuffs');
+    expect(page.query()).toBe('?show=debuffs');
+    expect(page.current()).toEqual(['Debuffs']);
+    expect(page.heading()).toBe('Debuffs');
+    expect(page.title()).toBe('Frost Warden, try 2, debuffs - ForeverLogs');
     await page.follow('Deaths');
     expect(page.query()).toBe('?show=deaths');
     expect(page.current()).toEqual(['Deaths']);
@@ -155,6 +169,9 @@ describe('FightPage', () => {
     await page.follow('Damage taken');
     expect(page.query()).toBe(`?${player}&show=damage-taken`);
     await page.change(`?${player}&show=damage-taken&source=250001`);
+    await page.follow('Buffs');
+    expect(page.query()).toBe(`?${player}&show=buffs`);
+    await page.change(`?${player}&show=buffs&on=enemies`);
     await page.follow('Deaths');
     expect(page.query()).toBe(`?${player}&show=deaths`);
     await page.change(`?${player}&show=deaths&death=0&death=2`);
@@ -162,13 +179,16 @@ describe('FightPage', () => {
     expect(page.query()).toBe(`?${player}&show=damage-done`);
   });
 
-  it('keeps a part of the fight that the address does not have yet', async () => {
-    const page = await open('?from=5&to=40');
-    await page.slideTo(30);
-    expect(page.query()).toBe('?from=5&to=40');
-    await page.follow('Deaths');
-    expect(page.query()).toBe('?from=5&to=30&show=deaths');
-  });
+  it.each(['damage-done', 'buffs'])(
+    'keeps a part of the fight that the address does not have yet, from %s',
+    async (show) => {
+      const page = await open(`?show=${show}&from=5&to=40`);
+      await page.slideTo(30);
+      expect(page.query()).toBe(`?show=${show}&from=5&to=40`);
+      await page.follow('Deaths');
+      expect(page.query()).toBe('?show=deaths&from=5&to=30');
+    },
+  );
 
   it('shows the damage done if the address has something unknown', async () => {
     const page = await open('?show=replay');

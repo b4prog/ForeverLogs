@@ -1,4 +1,11 @@
-import { countPerSecond, findSecond, findTicks, findTimes, toPercent } from './chart-scale';
+import {
+  countPerSecond,
+  findHighest,
+  findSecond,
+  findTicks,
+  findTimes,
+  toPercent,
+} from './chart-scale';
 
 describe('countPerSecond', () => {
   it('has a value for each second of a short fight', () => {
@@ -20,6 +27,25 @@ describe('countPerSecond', () => {
   it('keeps the killing blow, which is at the very end', () => {
     const values = countPerSecond([{ time: 2500, amount: 100 }], 2500);
     expect(values).toEqual([0, 0, expect.closeTo(120)]);
+  });
+});
+
+describe('findHighest', () => {
+  it('has the highest number in each second of a short fight', () => {
+    const periods = [
+      { from: 0, to: 1000, count: 1 },
+      { from: 1000, to: 2200, count: 0 },
+      { from: 2200, to: 2300, count: 3 },
+      { from: 2300, to: 4000, count: 2 },
+    ];
+    expect(findHighest(periods, 4000)).toEqual([1, 0, 3, 2]);
+  });
+
+  it('has a limited number of values for a long fight', () => {
+    const values = findHighest([{ from: 3000, to: 5000, count: 7 }], 160_000);
+    expect(values).toHaveLength(80);
+    // Each value is for 2 seconds.
+    expect(values.slice(0, 4)).toEqual([0, 7, 7, 0]);
   });
 });
 

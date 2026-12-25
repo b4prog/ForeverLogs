@@ -8,9 +8,13 @@ import { namePlayer } from './name-player';
 /** What the hits of a group have in common. */
 export type Grouping = 'player' | 'ability' | 'target' | 'source';
 
-type Players = ReadonlyMap<string, Player>;
+/** By GUID. */
+export type Players = ReadonlyMap<string, Player>;
 
-interface GroupName {
+/** What gives a group its name. Auras have it too. */
+type Named = Pick<Hit, 'player' | 'pet' | 'target' | 'source' | 'spell' | 'environment'>;
+
+export interface GroupName {
   /** Tells the groups apart. Empty if the log does not tell the player. */
   id: string;
   name: string;
@@ -58,7 +62,7 @@ export function addGroups(name: string, groups: readonly HitGroup[]): HitGroup {
 }
 
 /** Tells which group has the hit. */
-export function nameGroup(hit: Hit, grouping: Grouping, players: Players): GroupName {
+export function nameGroup(hit: Named, grouping: Grouping, players: Players): GroupName {
   switch (grouping) {
     case 'player':
       return nameMember(hit.player, players);
@@ -87,13 +91,13 @@ function nameMember(id = '', players: Players, nameInHit?: string): GroupName {
  * The name tells the abilities apart, not the ID of the spell. Some have several IDs, such as Whirlwind
  * with one for each hand, and a table would show the same name twice.
  */
-function nameAbility({ pet, spell, environment }: Hit): GroupName {
+function nameAbility({ pet, spell, environment }: Named): GroupName {
   const name = environment ?? spell?.name ?? 'Melee';
   return pet ? { id: `${name}/${pet.name}`, name, detail: pet.name } : { id: name, name };
 }
 
 /** All creatures of a kind are the same here, but each player and each pet has a name of its own. */
-function nameUnit(unit: Unit | undefined, players: Players): GroupName {
+export function nameUnit(unit: Unit | undefined, players: Players): GroupName {
   if (!unit) {
     return { id: 'unknown', name: 'Unknown' };
   }

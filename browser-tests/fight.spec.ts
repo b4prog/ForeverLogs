@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { importFile } from './invented-file';
 
 const COLUMNS = 'Damage Share Per second Hits Average hit Critical';
@@ -63,6 +63,35 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
     await expect(page.getByRole('row')).toHaveCount(4);
     await expect(page).toHaveURL(/\/logs\/\d+\/1$/);
   });
+});
+
+test('shows when the enemies had a debuff, right under the same times of the chart', async ({
+  page,
+}) => {
+  const chart = page.getByRole('img', { name: /^Active debuffs/ });
+  const timeline = page.getByRole('img', { name: 'Sunder Armor: 0:19 to 0:45' });
+  /** Where something is from left to right, in pixels. */
+  const sidesOf = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return [Math.round(left), Math.round(right)];
+    });
+  await openKill(page);
+  await page.getByRole('link', { name: 'Debuffs' }).click();
+  await expect(page.getByRole('row').nth(1)).toHaveText('Sunder Armor 40.0% 1 1', {
+    useInnerText: true,
+  });
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await sidesOf(timeline)).toEqual(await sidesOf(chart));
+  }
+  const [left = 0, right = 0] = await sidesOf(timeline);
+  await timeline.hover({ position: { x: (right - left) / 2, y: 5 } });
+  await expect(page.getByText('1 active from 0:19 to 0:45')).toBeVisible();
+  await timeline.hover({ position: { x: right - left - 1, y: 5 } });
+  // It does not get wider than the timeline, or the table would scroll.
+  const [, end] = await sidesOf(page.getByText('0 active from 0:45 to 1:05'));
+  expect(end).toBeLessThanOrEqual(right);
 });
 
 test('shows what led to a death, also after a refresh', async ({ page }) => {

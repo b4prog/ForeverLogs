@@ -52,7 +52,8 @@ import { RouterLink } from '@angular/router';
         </p>
         <p>
           Then open the log to see each wipe and kill, boss by boss. Open one of them to see the
-          damage and the healing of each player, what hurt the raid, and what led to each death.
+          damage and the healing of each player, what hurt the raid, which buffs and debuffs were
+          active, and what led to each death.
         </p>
       </li>
     </ol>

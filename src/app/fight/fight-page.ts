@@ -16,16 +16,19 @@ import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
+import { AuraMeter } from './aura-meter';
+import { AURA_VIEWS } from './aura-view';
 import { DeathList } from './death-list';
 import { FightMeter } from './fight-meter';
+import type { MeterChoices } from './meter-choices';
 
 /** What the page can show of a try, in the order of its links. */
-const VIEWS = [...ANALYSES, { id: 'deaths', name: 'Deaths' }];
+const VIEWS = [...ANALYSES, ...AURA_VIEWS, { id: 'deaths', name: 'Deaths' }];
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [DeathList, FightMeter, RouterLink],
+  imports: [AuraMeter, DeathList, FightMeter, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -47,7 +50,9 @@ const VIEWS = [...ANALYSES, { id: 'deaths', name: 'Deaths' }];
           }
         </nav>
         @if (analysis(); as analysis) {
-          <app-fight-meter [fight]="fight.value()" [analysis]="analysis" />
+          <app-fight-meter #meter [fight]="fight.value()" [analysis]="analysis" />
+        } @else if (auraView(); as auraView) {
+          <app-aura-meter #meter [fight]="fight.value()" [view]="auraView" />
         } @else {
           <app-death-list [fight]="fight.value()" />
         }
@@ -100,14 +105,17 @@ export class FightPage {
   );
   /** Missing for a view that is not about adding up hits. */
   protected readonly analysis = computed(() => ANALYSES.find(({ id }) => id === this.view().id));
+  /** Missing for a view that is not about auras. */
+  protected readonly auraView = computed(() => AURA_VIEWS.find(({ id }) => id === this.view().id));
 
-  private readonly meter = viewChild(FightMeter);
+  /** Missing for the deaths, which only have the part of the fight that the address has. */
+  private readonly meter = viewChild<Pick<MeterChoices, 'rangeChoices'>>('meter');
   /**
    * The links to the views. The player and the part of the fight stay, and the other choices only fit the
    * view that has them. The part can be so new that the address does not have it yet.
    */
   protected readonly links = computed(() => {
-    const forgotten = { ability: null, target: null, source: null, death: null };
+    const forgotten = { on: null, ability: null, target: null, source: null, death: null };
     const range = this.meter()?.rangeChoices();
     return VIEWS.map(({ id, name }) => ({
       id,

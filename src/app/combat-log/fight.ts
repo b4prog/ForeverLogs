@@ -61,7 +61,8 @@ export interface Fight extends Encounter {
    * has the number of stacks here, which it does not have in `events`.
    *
    * An aura from before the recording is missing when the log has had no event about it. The
-   * `combatantInfo` events list some of those, but only by the ID of the spell.
+   * `combatantInfo` events list some of those, but only by the ID of the spell. `findAuras` puts all of
+   * this together.
    */
   auras: AuraEvent[];
   /** The raid markers that were already on the ground at the pull. */

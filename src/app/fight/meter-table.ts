@@ -7,9 +7,11 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   viewChild,
 } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
+import { type Timeline, TimeStrip } from './time-strip';
 
 /** A row that a table can show, such as a player. */
 export interface MeterRow {
@@ -17,8 +19,10 @@ export interface MeterRow {
   name: string;
   /** What else tells the row apart, such as the class of the player. */
   detail?: string;
-  /** The color of the bar, as CSS has it. */
+  /** The color of the bar or of the timeline, as CSS has it. */
   color?: string;
+  /** When the row was there. It takes the place of the bar. */
+  timeline?: Timeline;
   /** What to change in the address of the page to see more of this row. */
   link?: Params;
 }
@@ -38,7 +42,7 @@ const NAMES = -1;
  */
 @Component({
   selector: 'app-meter-table',
-  imports: [RouterLink],
+  imports: [RouterLink, TimeStrip],
   template: `
     <div #region role="region" tabindex="-1" [attr.aria-label]="label()">
       <table>
@@ -77,29 +81,48 @@ const NAMES = -1;
                 @if (row.detail; as detail) {
                   &ngsp;<span class="detail">{{ detail }}</span>
                 }
-                <span class="bar" [style.width.%]="lengthOf(row)" [style.background]="row.color">
-                </span>
+                @if (!row.timeline) {
+                  <span class="bar" [style.width.%]="lengthOf(row)" [style.background]="row.color">
+                  </span>
+                }
               </th>
               @for (column of columns(); track column.label) {
                 <td>{{ column.format(column.value(row)) }}</td>
               }
             </tr>
+            @if (row.timeline; as timeline) {
+              <tr class="timeline">
+                <td [attr.colspan]="columns().length + 1">
+                  <app-time-strip
+                    [name]="row.name"
+                    [timeline]="timeline"
+                    [color]="row.color"
+                    [second]="pointer()?.second"
+                    [isPointed]="pointer()?.id === row.id"
+                    (pointed)="point(row.id, $event)"
+                  />
+                </td>
+              </tr>
+            }
           }
         </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">{{ total().name }}</th>
-            @for (column of columns(); track column.label) {
-              <td>{{ column.format(column.value(total())) }}</td>
-            }
-          </tr>
-        </tfoot>
+        @if (total(); as total) {
+          <tfoot>
+            <tr>
+              <th scope="row">{{ total.name }}</th>
+              @for (column of columns(); track column.label) {
+                <td>{{ column.format(column.value(total)) }}</td>
+              }
+            </tr>
+          </tfoot>
+        }
       </table>
     </div>
   `,
   styles: `
     /* On a narrow screen, the table scrolls and not the page. */
     div {
+      container-type: inline-size;
       overflow-x: auto;
       border: 1px solid var(--border);
       border-radius: 0.5rem;
@@ -137,6 +160,27 @@ const NAMES = -1;
     tfoot tr {
       border-top: 2px solid var(--border);
       font-weight: 700;
+    }
+    /* A row with a timeline has two lines. The second one fills the screen and does not scroll. */
+    tr:has(+ .timeline) > * {
+      padding-bottom: 0.125rem;
+    }
+    tbody .timeline {
+      border: none;
+    }
+    .timeline td {
+      padding: 0 0 0.375rem;
+      text-align: left;
+    }
+    .timeline:last-child td {
+      padding-bottom: 1.125rem;
+    }
+    app-time-strip {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      box-sizing: border-box;
+      width: 100cqw;
     }
     button {
       position: relative;
@@ -210,7 +254,8 @@ export class MeterTable<Row extends MeterRow> {
   readonly nameLabel = input.required<string>();
   readonly columns = input.required<readonly MeterColumn<Row>[]>();
   readonly rows = input.required<readonly Row[]>();
-  readonly total = input.required<Row>();
+  /** Missing if the rows do not add up to anything. */
+  readonly total = input<Row>();
 
   protected readonly names = NAMES;
   /** The titles of the columns. Unlike the columns, they stay the same when only the values change. */
@@ -223,6 +268,8 @@ export class MeterTable<Row extends MeterRow> {
     source: this.titles,
     computation: () => ({ column: 0, isDescending: true }),
   });
+  /** Where the pointer is on the timeline of a row, in seconds after the pull. */
+  protected readonly pointer = signal<{ id: string; second: number } | undefined>(undefined);
   private readonly highest = computed(() =>
     Math.max(1, ...this.rows().map((row) => this.measure(row))),
   );
@@ -265,6 +312,10 @@ export class MeterTable<Row extends MeterRow> {
       column,
       isDescending: order.column === column ? !order.isDescending : column !== NAMES,
     }));
+  }
+
+  protected point(id: string, second?: number): void {
+    this.pointer.set(second === undefined ? undefined : { id, second });
   }
 
   /** The length of the bar, in percent. */
