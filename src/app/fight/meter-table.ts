@@ -9,6 +9,7 @@ import {
   linkedSignal,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
 import { type Timeline, TimeStrip } from './time-strip';
@@ -31,6 +32,12 @@ export interface MeterColumn<Row> {
   label: string;
   value: (row: Row) => number;
   format: (value: number) => string;
+}
+
+/** A time on the timeline of a row, in seconds after the pull. */
+interface Place {
+  id: string;
+  second: number;
 }
 
 /** The position of the names, which come before the other columns. */
@@ -94,12 +101,16 @@ const NAMES = -1;
               <tr class="timeline">
                 <td [attr.colspan]="columns().length + 1">
                   <app-time-strip
+                    #strip
                     [name]="row.name"
                     [timeline]="timeline"
                     [color]="row.color"
-                    [second]="pointer()?.second"
-                    [isPointed]="pointer()?.id === row.id"
+                    [second]="place()?.second"
+                    [isRead]="place()?.id === row.id"
+                    [isTabStop]="tabStop() === row.id"
                     (pointed)="point(row.id, $event)"
+                    (focused)="focus(row.id, $event)"
+                    (moved)="goOn(strip, $event)"
                   />
                 </td>
               </tr>
@@ -247,6 +258,7 @@ const NAMES = -1;
 })
 export class MeterTable<Row extends MeterRow> {
   private readonly region = viewChild.required<ElementRef<HTMLElement>>('region');
+  private readonly strips = viewChildren(TimeStrip);
 
   /** Tells what the table shows. */
   readonly label = input.required<string>();
@@ -268,8 +280,19 @@ export class MeterTable<Row extends MeterRow> {
     source: this.titles,
     computation: () => ({ column: 0, isDescending: true }),
   });
-  /** Where the pointer is on the timeline of a row, in seconds after the pull. */
-  protected readonly pointer = signal<{ id: string; second: number } | undefined>(undefined);
+  private readonly pointed = signal<Place | undefined>(undefined);
+  private readonly focused = signal<Place | undefined>(undefined);
+  /** Where the visitor reads a timeline, with a pointer or with the keyboard. */
+  protected readonly place = computed(() => this.pointed() ?? this.focused());
+  private readonly lastFocused = signal<string | undefined>(undefined);
+  /**
+   * The row whose timeline the Tab key goes to: the last one that had the focus, or the first one. With a
+   * stop for each of them, there would be twice as many on the way to a link.
+   */
+  protected readonly tabStop = computed(() => {
+    const rows = this.sortedRows();
+    return (rows.find(({ id }) => id === this.lastFocused()) ?? rows[0])?.id;
+  });
   private readonly highest = computed(() =>
     Math.max(1, ...this.rows().map((row) => this.measure(row))),
   );
@@ -315,7 +338,24 @@ export class MeterTable<Row extends MeterRow> {
   }
 
   protected point(id: string, second?: number): void {
-    this.pointer.set(second === undefined ? undefined : { id, second });
+    this.pointed.set(second === undefined ? undefined : { id, second });
+  }
+
+  protected focus(id: string, second?: number): void {
+    if (second === undefined) {
+      this.focused.set(undefined);
+      return;
+    }
+    this.focused.set({ id, second });
+    this.lastFocused.set(id);
+    // A finger or a mouse that does not move no longer matters.
+    this.pointed.set(undefined);
+  }
+
+  /** Goes on to the timeline of another row, at the same time of the fight. */
+  protected goOn(strip: TimeStrip, step: number): void {
+    const strips = this.strips();
+    strips[strips.indexOf(strip) + step]?.focus(this.focused()?.second ?? 0);
   }
 
   /** The length of the bar, in percent. */

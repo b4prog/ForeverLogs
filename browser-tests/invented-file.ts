@@ -30,7 +30,7 @@ const LINES = [
   at(300, combatantInfo(WARLOCK, 1490)),
   at(310, hit(warlock, boss, { health: 700 }, { amount: 300, spell: '17483,"Shadow Bolt",32' })),
   at(318, hit(boss, warlock, { health: 240 }, { amount: 660 })),
-  at(319, debuff('APPLIED', mage, boss)),
+  at(319.5, debuff('APPLIED', mage, boss)),
   at(320, meleeLanded(boss, warlock, { amount: 400, overkill: 160 }, { health: 0 })),
   at(320, death(warlock)),
   at(330, hit(mage, boss, { health: 0 }, { amount: 700 })),

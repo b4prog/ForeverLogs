@@ -1,4 +1,12 @@
-import { Component, computed, type ElementRef, input, output, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  input,
+  linkedSignal,
+  output,
+  viewChild,
+} from '@angular/core';
 import { type Counts, findSecond, type Period, toPercent } from './chart-scale';
 import { formatWhole } from './format-number';
 import { formatTime, type TimeRange } from './time-range';
@@ -19,7 +27,7 @@ const MAX_TIMES = 10;
 
 /**
  * Shows a timeline on a single line, right under the same times of a `TimeChart`. It is higher where there
- * were more.
+ * were more. The visitor reads it with a pointer, or with the keyboard as a slider.
  */
 @Component({
   selector: 'app-time-strip',
@@ -27,8 +35,6 @@ const MAX_TIMES = 10;
     @let range = timeline().range;
     <div
       #strip
-      role="img"
-      [attr.aria-label]="name() + ': ' + summary()"
       (pointerdown)="point($event)"
       (pointermove)="point($event)"
       (pointerleave)="leave($event)"
@@ -42,10 +48,27 @@ const MAX_TIMES = 10;
         <span class="pointer" [style.left.%]="place()"></span>
       }
       @if (reading(); as reading) {
-        <p [style.left.%]="place()" [style.translate]="-place() + '%'">
+        <p aria-hidden="true" [style.left.%]="place()" [style.translate]="-place() + '%'">
           <b>{{ reading.count }}</b> {{ reading.text }}
         </p>
       }
+      <input
+        #input
+        type="range"
+        step="any"
+        [attr.aria-label]="name() + ': ' + summary()"
+        [attr.aria-valuetext]="valueText()"
+        [tabIndex]="isTabStop() ? 0 : -1"
+        [max]="duration() / 1000"
+        [value]="value()"
+        (focus)="focused.emit(value())"
+        (blur)="focused.emit(undefined)"
+        (input)="goTo(input.valueAsNumber)"
+        (keydown.arrowLeft)="goToPeriod(-1, $event)"
+        (keydown.arrowRight)="goToPeriod(1, $event)"
+        (keydown.arrowUp)="goToStrip(-1, $event)"
+        (keydown.arrowDown)="goToStrip(1, $event)"
+      />
     </div>
   `,
   styles: `
@@ -94,26 +117,53 @@ const MAX_TIMES = 10;
     p b {
       color: var(--text);
     }
+    /*
+     * Only for the keyboard and for screen readers. The strip shows its value and its focus. The margin
+     * keeps the name above and the reading below in sight when the page scrolls to it.
+     */
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+      scroll-margin-block: 4.5rem 2rem;
+    }
+    div:has(:focus-visible) {
+      outline: 2px solid var(--link);
+    }
+    div:has(:focus-visible) p {
+      top: calc(100% + 3px);
+    }
   `,
 })
 export class TimeStrip {
   private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+  private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
 
   /** What the timeline is about, for those who do not see it. */
   readonly name = input.required<string>();
   readonly timeline = input.required<Timeline>();
   /** As CSS has it. */
   readonly color = input<string>();
-  /** The second of the fight at which a pointer is, on this strip or on another one of the table. */
+  /** The second of the fight that the visitor reads, on this strip or on another one of the table. */
   readonly second = input<number>();
-  /** Whether the pointer is on this strip, which then tells what was there. */
-  readonly isPointed = input(false);
+  /** Whether the visitor reads this strip, which then tells what was there. */
+  readonly isRead = input(false);
+  /** Whether the Tab key goes to this strip. The arrow keys also go to the others. */
+  readonly isTabStop = input(true);
 
   /** The second at which the pointer is now, or nothing when it leaves. */
   readonly pointed = output<number | undefined>();
+  /** The second at which the keyboard is now, or nothing when the focus leaves. */
+  readonly focused = output<number | undefined>();
+  /** The visitor goes on to the strip above with -1, or to the one below with 1. */
+  readonly moved = output<number>();
 
   private readonly periods = computed(() => this.timeline().periods);
-  private readonly duration = computed(() => this.timeline().duration);
+  protected readonly duration = computed(() => this.timeline().duration);
 
   protected readonly shape = computed(() => {
     const highest = Math.max(...this.periods().map(({ count }) => count));
@@ -141,23 +191,47 @@ export class TimeStrip {
     return rest > 0 ? `${names} and ${others}` : names;
   });
 
-  /** Where the pointer is, in percent. */
+  /** Where the second is that the visitor reads, in percent. */
   protected readonly place = computed(() => (100_000 * (this.second() ?? 0)) / this.duration());
 
-  /** Such as `3 active from 0:32 to 1:10`. The last period also has the very end. */
-  protected readonly reading = computed(() => {
-    const [time, periods] = [1000 * (this.second() ?? 0), this.periods()];
-    const period = this.isPointed() && (periods.find(({ to }) => time < to) ?? periods.at(-1));
-    return period
-      ? {
-          count: formatWhole(period.count),
-          text: `${this.nameUnit(period)} from ${formatPeriod(period)}`,
-        }
-      : undefined;
+  protected readonly reading = computed(() =>
+    this.isRead() ? this.describe(this.second() ?? 0) : undefined,
+  );
+
+  /** The second of the keyboard, which starts with the part of the fight that the visitor chose. */
+  protected readonly value = linkedSignal(() => this.timeline().range.from);
+  protected readonly valueText = computed(() => {
+    const reading = this.describe(this.value());
+    return reading && `${reading.count} ${reading.text}`;
   });
+
+  /** Lets the visitor go on with the keyboard on this strip, at a second of the fight. */
+  focus(second: number): void {
+    this.value.set(second);
+    this.input().nativeElement.focus();
+  }
 
   protected toPercent(second: number): number {
     return toPercent(second, this.duration());
+  }
+
+  protected goTo(second: number): void {
+    this.value.set(second);
+    this.focused.emit(second);
+  }
+
+  /** Goes to the start of the period before or after this one. */
+  protected goToPeriod(step: number, event: Event): void {
+    event.preventDefault();
+    const period = this.periods()[this.findPosition(this.value()) + step];
+    if (period) {
+      this.goTo(period.from / 1000);
+    }
+  }
+
+  protected goToStrip(step: number, event: Event): void {
+    event.preventDefault();
+    this.moved.emit(step);
   }
 
   protected point(event: PointerEvent): void {
@@ -169,6 +243,24 @@ export class TimeStrip {
     if (pointerType !== 'touch') {
       this.pointed.emit(undefined);
     }
+  }
+
+  /** Such as `3 active from 0:32 to 1:10`. */
+  private describe(second: number): { count: string; text: string } | undefined {
+    const period = this.periods()[this.findPosition(second)];
+    return (
+      period && {
+        count: formatWhole(period.count),
+        text: `${this.nameUnit(period)} from ${formatPeriod(period)}`,
+      }
+    );
+  }
+
+  /** Finds the period that has a second of the fight. The last one also has the very end. */
+  private findPosition(second: number): number {
+    const time = Math.round(1000 * second);
+    const position = this.periods().findIndex(({ to }) => time < to);
+    return position < 0 ? this.periods().length - 1 : position;
   }
 
   private nameUnit({ count }: Period): string {

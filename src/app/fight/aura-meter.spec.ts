@@ -85,9 +85,7 @@ describe('AuraMeter', () => {
         [...page.querySelectorAll('tbody tr:not(.timeline)')].map((row) => texts(row, 'th, td')),
       /** When each row was there, for those who do not see it. */
       timelines: () =>
-        [...page.querySelectorAll('tbody [role=img]')].map((strip) =>
-          strip.getAttribute('aria-label'),
-        ),
+        [...page.querySelectorAll('tbody input')].map((strip) => strip.getAttribute('aria-label')),
       /** The sides of the chosen part of the fight on the first of the timelines, in percent. */
       sides: () => {
         const [before, after] = page.querySelectorAll<HTMLElement>('tbody .outside');
