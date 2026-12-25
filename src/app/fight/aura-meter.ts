@@ -121,7 +121,7 @@ export class AuraMeter {
       })),
     ),
     duration: computed(() => measureFight(this.fight())),
-    rows: 'ability',
+    rows: () => 'ability',
   });
   readonly rangeChoices = this.choices.rangeChoices;
 

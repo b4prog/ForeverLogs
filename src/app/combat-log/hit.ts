@@ -1,6 +1,6 @@
 import type { Fight } from './fight';
 import type { Environment, LogEvent, Spell, Unit } from './log-event';
-import { LogHistory } from './log-history';
+import { historyAtPull, type LogHistory } from './log-history';
 import { isControlledByPlayer, isHostile, isPlayer } from './unit';
 
 /** What a player did or took at once, such as a blow, a tick of a poison or a heal. */
@@ -55,11 +55,7 @@ export function findHits(
   fight: Fight,
   read: (event: LogEvent, history: LogHistory) => Hit | undefined,
 ): Hit[] {
-  const history = new LogHistory(fight);
-  // The owners of a fight are the last ones. These auras tell who controlled an enemy at the pull.
-  fight.auras.forEach((aura) => {
-    history.add(aura);
-  });
+  const history = historyAtPull(fight);
   return fight.events.flatMap((event) => {
     history.add(event);
     return read(event, history) ?? [];

@@ -1,6 +1,13 @@
 import type { AuraSpan } from '../combat-log/find-auras';
 import type { Counts, Period } from './chart-scale';
-import { type Grouping, type GroupName, nameGroup, nameUnit, type Players } from './group-hits';
+import {
+  collect,
+  type Grouping,
+  type GroupName,
+  nameGroup,
+  nameUnit,
+  type Players,
+} from './group-hits';
 import { isInRange, limitsOf, type TimeRange } from './time-range';
 
 /** Auras with something in common, such as the spell or the player who had them. */
@@ -28,15 +35,8 @@ export function groupAuras(
   players: Players,
   duration: number,
 ): AuraGroup[] {
-  const groups = new Map<string, GroupName & { spans: AuraSpan[] }>();
-  for (const span of spans) {
-    const name = nameAura(span, grouping, players);
-    const group = groups.get(name.id) ?? { ...name, spans: [] };
-    group.spans.push(span);
-    groups.set(name.id, group);
-  }
-  return [...groups.values()]
-    .map((group) => ({ ...group, ...countAuras(group.spans, duration) }))
+  return collect(spans, (span) => nameAura(span, grouping, players))
+    .map(({ name, things }) => ({ ...name, spans: things, ...countAuras(things, duration) }))
     .sort((group, other) => group.name.localeCompare(other.name));
 }
 

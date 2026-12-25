@@ -66,7 +66,7 @@ export class FightMeter {
       })),
     ),
     duration: computed(() => measureFight(this.fight())),
-    rows: 'player',
+    rows: () => 'player',
   });
   readonly rangeChoices = this.choices.rangeChoices;
 

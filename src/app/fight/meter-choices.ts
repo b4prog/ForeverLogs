@@ -19,7 +19,7 @@ interface Settings {
   /** The duration of the fight, in milliseconds. */
   duration: Signal<number>;
   /** What the rows of the table are, unless the visitor chose a single one of them. */
-  rows: Grouping;
+  rows: () => Grouping;
 }
 
 /**
@@ -47,8 +47,8 @@ export class MeterChoices {
     const by = this.address.choices().get('by');
     const chosen = this.filters().find(({ grouping }) => grouping === by)?.grouping;
     const open = this.filters().flatMap(({ grouping, choice }) => (choice ? [] : grouping));
-    const usual = open.find((grouping) => grouping === this.settings.rows);
-    return chosen ?? usual ?? open[0] ?? this.settings.rows;
+    const usual = this.settings.rows();
+    return chosen ?? open.find((grouping) => grouping === usual) ?? open[0] ?? usual;
   });
 
   /** What tells more about a single row: something else that the visitor did not choose one of yet. */
