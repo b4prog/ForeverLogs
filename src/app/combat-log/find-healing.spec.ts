@@ -71,6 +71,7 @@ describe('findHealing', () => {
   it('counts what a shield could still absorb when it ends as overhealing', () => {
     const hits = find(
       shield('APPLIED', mage, warlock, 500),
+      // What was left of the shield before does not count.
       shield('REFRESH', mage, warlock, 500),
       shield('REMOVED', mage, warlock, 350),
       // This one absorbed all that it could.

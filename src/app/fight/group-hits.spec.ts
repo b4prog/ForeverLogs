@@ -4,10 +4,14 @@ import type { Spell, Unit } from '../combat-log/log-event';
 import { BOSS, IMP, MAGE, OTHER_BOSS, WARLOCK, WOLF } from '../combat-log/testing/invented-log';
 import { addGroups, groupHits, type Grouping } from './group-hits';
 
+/** The fight lists this player without a name. */
+const NAMELESS = 'Player-5001-0B0B0B0B';
+
 describe('groupHits', () => {
   const players = new Map<string, Player>([
     [MAGE, { guid: MAGE, name: 'Ilvara-Dawnwhisper-Normal-EU', playerClass: 'Mage' }],
     [WARLOCK, { guid: WARLOCK, name: 'Morthan-Duskweaver-Normal-EU', playerClass: 'Warlock' }],
+    [NAMELESS, { guid: NAMELESS, playerClass: 'Rogue' }],
   ]);
   const imp = unit(IMP, 'Imp');
 
@@ -93,6 +97,24 @@ describe('groupHits', () => {
       ['Unknown', 100, 1],
     ]);
   });
+
+  it.each(['target', 'source'] as const)(
+    'takes the name of a %s from the hit if needed',
+    (side) => {
+      const units = [
+        unit(NAMELESS, 'Tessaly-Mirefen-Normal-EU'),
+        unit('Player-5001-0C0C0C0C', 'Orrick-Stonemantle-Normal-EU'),
+      ];
+      const hits = units.map((found) => hit({ [side]: found }));
+      expect(group(side, ...hits)).toEqual([
+        ['Tessaly Mirefen (Rogue)', 100, 1],
+        ['Orrick Stonemantle', 100, 1],
+      ]);
+      expect(groupHits(hits, side, players).map(({ id }) => id)).toEqual(
+        units.map(({ guid }) => guid),
+      );
+    },
+  );
 
   it('tells the environment from a source that the log does not name', () => {
     const hits = [hit({ environment: 'Falling' }), hit({ environment: 'Lava' }), hit({})];

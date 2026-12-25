@@ -297,7 +297,7 @@ export class FightMeter {
   private listPlayers(): FilterOption[] {
     return this.fight()
       .players.filter(({ name }) => name !== undefined)
-      .map((player) => ({ id: player.guid, name: namePlayer(player) }))
+      .map(({ guid, name }) => ({ id: guid, name: namePlayer(name) }))
       .sort((player, other) => player.name.localeCompare(other.name));
   }
 

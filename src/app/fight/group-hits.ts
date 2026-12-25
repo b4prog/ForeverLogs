@@ -75,10 +75,12 @@ export function nameGroup(hit: Hit, grouping: Grouping, players: Players): Group
   }
 }
 
-function nameMember(id = '', players: Players): GroupName {
+/** The hit can name a player whom the fight does not, such as someone outside of the raid. */
+function nameMember(id = '', players: Players, nameInHit?: string): GroupName {
   const player = players.get(id);
   const playerClass = player?.playerClass;
-  return { id, name: namePlayer(player), detail: playerClass, playerClass };
+  const name = namePlayer(player?.name ?? nameInHit);
+  return { id, name, detail: playerClass, playerClass };
 }
 
 /**
@@ -97,7 +99,7 @@ function nameUnit(unit: Unit | undefined, players: Players): GroupName {
   }
   const { guid, name } = unit;
   if (isPlayer(guid)) {
-    return nameMember(guid, players);
+    return nameMember(guid, players, name);
   }
   return isPet(guid) ? { id: name, name, detail: 'Pet' } : { id: creatureId(guid), name };
 }

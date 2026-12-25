@@ -36,6 +36,7 @@ function readHealing(event: LogEvent): Healing | undefined {
     const { shieldSource: healer, target, shield: spell, amount } = event;
     return { healer, target, spell, amount, absorbed: amount, critical: false };
   }
+  // What a shield had left when it was renewed does not count, as on Warcraft Logs.
   if (event.type === 'SPELL_AURA_REMOVED' && event.absorb) {
     const { source: healer, target, spell, absorb: overhealing } = event;
     const nothing = { amount: 0, absorbed: 0, critical: false };
