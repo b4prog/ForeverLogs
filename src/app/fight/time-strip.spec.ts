@@ -53,6 +53,7 @@ describe('TimeStrip', () => {
       value: () => slider.getAttribute('aria-valuetext'),
       path: strip.querySelector('path'),
       reading: strip.querySelector('p')?.textContent.replace(/\s+/g, ' ').trim(),
+      readingStyle: strip.querySelector('p')?.style,
       pointer: strip.querySelector<HTMLElement>('.pointer')?.style.left,
       outside: [...strip.querySelectorAll<HTMLElement>('.outside')].map(({ style }) => [
         style.left,
@@ -144,6 +145,16 @@ describe('TimeStrip', () => {
     const { reading, pointer } = await render({ unit }, { second, isRead: true });
     expect(reading).toBe(text);
     expect(pointer).toBe(`${second.toString()}%`);
+  });
+
+  it.each([
+    [0, '0%'],
+    [25, '-25%'],
+    [100, '-100%'],
+  ])('keeps the reading between both ends of the strip at second %i', async (second, translate) => {
+    const { readingStyle } = await render({}, { second, isRead: true });
+    expect(readingStyle?.left).toBe(`${second.toString()}%`);
+    expect(readingStyle?.translate).toBe(translate);
   });
 
   it('marks the exact time, even in the last second', async () => {
