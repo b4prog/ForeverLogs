@@ -6,7 +6,7 @@ import {
   type ElementRef,
   inject,
   input,
-  signal,
+  linkedSignal,
   viewChild,
 } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
@@ -213,7 +213,16 @@ export class MeterTable<Row extends MeterRow> {
   readonly total = input.required<Row>();
 
   protected readonly names = NAMES;
-  private readonly order = signal({ column: 0, isDescending: true });
+  /** The titles of the columns. Unlike the columns, they stay the same when only the values change. */
+  private readonly titles = computed(() =>
+    this.columns()
+      .map(({ label }) => label)
+      .join(),
+  );
+  private readonly order = linkedSignal({
+    source: this.titles,
+    computation: () => ({ column: 0, isDescending: true }),
+  });
   private readonly highest = computed(() =>
     Math.max(1, ...this.rows().map((row) => this.measure(row))),
   );

@@ -1,79 +1,127 @@
 import type { Player, PlayerClass } from '../combat-log/fight';
-import type { Hit } from '../combat-log/find-damage';
-import { creatureId } from '../combat-log/unit';
+import type { Hit } from '../combat-log/hit';
+import type { Unit } from '../combat-log/log-event';
+import { creatureId, isPet, isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
 import { namePlayer } from './name-player';
 
 /** What the hits of a group have in common. */
-export type Grouping = 'player' | 'ability' | 'target';
+export type Grouping = 'player' | 'ability' | 'target' | 'source';
+
+type Players = ReadonlyMap<string, Player>;
 
 interface GroupName {
-  /** The GUID of the player or the ID of the creature. Empty if the log does not tell the player. */
+  /** Tells the groups apart. Empty if the log does not tell the player. */
   id: string;
   name: string;
+  /** What else tells the group apart, such as the class of a player or the pet that uses an ability. */
+  detail?: string;
   playerClass?: PlayerClass;
-  /** The name of the pet that uses the ability. */
-  pet?: string;
 }
 
-/** The hits of a player, with an ability or on a kind of target. */
-export interface HitGroup extends GroupName {
+/** What hits add up to. `Hit` explains the amounts. */
+interface Sums {
   hits: number;
   criticalHits: number;
   amount: number;
+  absorbed: number;
+  blocked: number;
+  resisted: number;
+  overhealing: number;
 }
 
-export function groupHits(
-  hits: readonly Hit[],
-  grouping: Grouping,
-  players: ReadonlyMap<string, Player>,
-): HitGroup[] {
+const NOTHING: Sums = {
+  hits: 0,
+  criticalHits: 0,
+  amount: 0,
+  absorbed: 0,
+  blocked: 0,
+  resisted: 0,
+  overhealing: 0,
+};
+
+/** The hits of a player, with an ability, on a kind of target or from a kind of source. */
+export interface HitGroup extends GroupName, Sums {}
+
+export function groupHits(hits: readonly Hit[], grouping: Grouping, players: Players): HitGroup[] {
   const groups = new Map<string, HitGroup>();
   for (const hit of hits) {
     const name = nameGroup(hit, grouping, players);
-    const group = groups.get(name.id) ?? { ...name, hits: 0, criticalHits: 0, amount: 0 };
-    group.hits += 1;
-    group.criticalHits += hit.critical ? 1 : 0;
-    group.amount += hit.amount;
-    groups.set(group.id, group);
+    groups.set(name.id, add(groups.get(name.id) ?? { ...name, ...NOTHING }, count(hit)));
   }
   return [...groups.values()];
 }
 
 /** Puts groups together, such as all the players of the raid. */
 export function addGroups(name: string, groups: readonly HitGroup[]): HitGroup {
-  const total: HitGroup = { id: '', name, hits: 0, criticalHits: 0, amount: 0 };
-  for (const { hits, criticalHits, amount } of groups) {
-    total.hits += hits;
-    total.criticalHits += criticalHits;
-    total.amount += amount;
-  }
-  return total;
+  return groups.reduce(add, { id: '', name, ...NOTHING });
 }
 
-function nameGroup(hit: Hit, grouping: Grouping, players: ReadonlyMap<string, Player>): GroupName {
+/** Tells which group has the hit. */
+export function nameGroup(hit: Hit, grouping: Grouping, players: Players): GroupName {
   switch (grouping) {
     case 'player':
-      return nameOwner(hit, players);
+      return nameMember(hit.player, players);
     case 'ability':
       return nameAbility(hit);
     case 'target':
-      return { id: creatureId(hit.target.guid), name: hit.target.name };
+      return nameUnit(hit.target, players);
+    case 'source':
+      return hit.environment
+        ? { id: 'environment', name: 'Environment' }
+        : nameUnit(hit.source, players);
     default:
       return assertNever(grouping);
   }
 }
 
-function nameOwner({ player: id = '' }: Hit, players: ReadonlyMap<string, Player>): GroupName {
+function nameMember(id = '', players: Players): GroupName {
   const player = players.get(id);
-  return { id, name: namePlayer(player), playerClass: player?.playerClass };
+  const playerClass = player?.playerClass;
+  return { id, name: namePlayer(player), detail: playerClass, playerClass };
 }
 
 /**
  * The name tells the abilities apart, not the ID of the spell. Some have several IDs, such as Whirlwind
  * with one for each hand, and a table would show the same name twice.
  */
-function nameAbility({ pet, spell }: Hit): GroupName {
-  const name = spell?.name ?? 'Melee';
-  return { id: `${name}/${pet?.name ?? ''}`, name, pet: pet?.name };
+function nameAbility({ pet, spell, environment }: Hit): GroupName {
+  const name = environment ?? spell?.name ?? 'Melee';
+  return pet ? { id: `${name}/${pet.name}`, name, detail: pet.name } : { id: name, name };
+}
+
+/** All creatures of a kind are the same here, but each player and each pet has a name of its own. */
+function nameUnit(unit: Unit | undefined, players: Players): GroupName {
+  if (!unit) {
+    return { id: 'unknown', name: 'Unknown' };
+  }
+  const { guid, name } = unit;
+  if (isPlayer(guid)) {
+    return nameMember(guid, players);
+  }
+  return isPet(guid) ? { id: name, name, detail: 'Pet' } : { id: creatureId(guid), name };
+}
+
+function count(hit: Hit): Sums {
+  return {
+    hits: hit.isLeftover ? 0 : 1,
+    criticalHits: hit.critical ? 1 : 0,
+    amount: hit.amount,
+    absorbed: hit.absorbed,
+    blocked: hit.blocked ?? 0,
+    resisted: hit.resisted ?? 0,
+    overhealing: hit.overhealing ?? 0,
+  };
+}
+
+/** Adds to a group, and gives that same group. */
+function add(group: HitGroup, sums: Sums): HitGroup {
+  group.hits += sums.hits;
+  group.criticalHits += sums.criticalHits;
+  group.amount += sums.amount;
+  group.absorbed += sums.absorbed;
+  group.blocked += sums.blocked;
+  group.resisted += sums.resisted;
+  group.overhealing += sums.overhealing;
+  return group;
 }

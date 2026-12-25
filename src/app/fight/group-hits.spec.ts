@@ -1,7 +1,7 @@
 import type { Player } from '../combat-log/fight';
-import type { Hit } from '../combat-log/find-damage';
+import type { Hit } from '../combat-log/hit';
 import type { Spell, Unit } from '../combat-log/log-event';
-import { BOSS, IMP, MAGE, OTHER_BOSS, WARLOCK } from '../combat-log/testing/invented-log';
+import { BOSS, IMP, MAGE, OTHER_BOSS, WARLOCK, WOLF } from '../combat-log/testing/invented-log';
 import { addGroups, groupHits, type Grouping } from './group-hits';
 
 describe('groupHits', () => {
@@ -20,30 +20,28 @@ describe('groupHits', () => {
   }
 
   function hit(changes: Partial<Hit>): Hit {
-    const target = unit(BOSS, 'Frost Warden');
-    return { time: 0, player: MAGE, target, amount: 100, critical: false, ...changes };
+    return { time: 0, player: MAGE, amount: 100, absorbed: 0, critical: false, ...changes };
   }
 
-  /** Names each group, with what it adds up to. */
+  /** Names each group, with what else tells it apart, its amount and its hits. */
   function group(grouping: Grouping, ...hits: Hit[]) {
-    return groupHits(hits, grouping, players).map(({ name, pet, ...sums }) => [
-      pet ? `${name} (${pet})` : name,
-      sums.amount,
-      sums.hits,
-      sums.criticalHits,
+    return groupHits(hits, grouping, players).map(({ name, detail, amount, hits }) => [
+      detail ? `${name} (${detail})` : name,
+      amount,
+      hits,
     ]);
   }
 
   it('adds up the hits of each player, with those of their pets', () => {
     const hits = [
-      hit({ critical: true }),
+      hit({}),
       hit({ player: WARLOCK, amount: 30 }),
       hit({ player: WARLOCK, amount: 20, pet: imp }),
       hit({ amount: 50 }),
     ];
     expect(group('player', ...hits)).toEqual([
-      ['Ilvara Dawnwhisper', 150, 2, 1],
-      ['Morthan Duskweaver', 50, 2, 0],
+      ['Ilvara Dawnwhisper (Mage)', 150, 2],
+      ['Morthan Duskweaver (Warlock)', 50, 2],
     ]);
     expect(groupHits(hits, 'player', players)).toMatchObject([
       { id: MAGE, playerClass: 'Mage' },
@@ -53,7 +51,7 @@ describe('groupHits', () => {
 
   it('keeps the hits of a pet whose owner is unknown', () => {
     expect(group('player', hit({ player: undefined, pet: imp }))).toEqual([
-      ['Unknown player', 100, 1, 0],
+      ['Unknown player', 100, 1],
     ]);
   });
 
@@ -64,39 +62,73 @@ describe('groupHits', () => {
       hit({}),
       hit({ spell: spell(1680, 'Whirlwind'), pet: imp }),
       hit({ pet: imp }),
+      hit({ environment: 'Falling' }),
     ];
     expect(group('ability', ...hits)).toEqual([
-      ['Whirlwind', 200, 2, 0],
-      ['Melee', 100, 1, 0],
-      ['Whirlwind (Imp)', 100, 1, 0],
-      ['Melee (Imp)', 100, 1, 0],
+      ['Whirlwind', 200, 2],
+      ['Melee', 100, 1],
+      ['Whirlwind (Imp)', 100, 1],
+      ['Melee (Imp)', 100, 1],
+      ['Falling', 100, 1],
     ]);
   });
 
-  it('puts the creatures of the same kind together', () => {
+  it.each(['target', 'source'] as const)('names each kind of %s', (side) => {
     const guard = 'Creature-0-5001-3052-41-250009-0000AAAA01';
-    const hits = [
-      hit({ target: unit(guard, 'Guard') }),
-      hit({ target: unit(OTHER_BOSS, 'Ice Queen') }),
-      hit({ target: unit(guard.replace('01', '02'), 'Guard') }),
+    const units = [
+      unit(guard, 'Guard'),
+      unit(OTHER_BOSS, 'Ice Queen'),
+      unit(guard.replace('01', '02'), 'Guard'),
+      unit(MAGE, 'Ilvara-Dawnwhisper-Normal-EU'),
+      unit(WARLOCK, 'Morthan-Duskweaver-Normal-EU'),
+      unit(WOLF, 'Greyfang'),
+      undefined,
     ];
-    expect(group('target', ...hits)).toEqual([
-      ['Guard', 200, 2, 0],
-      ['Ice Queen', 100, 1, 0],
+    expect(group(side, ...units.map((found) => hit({ [side]: found })))).toEqual([
+      ['Guard', 200, 2],
+      ['Ice Queen', 100, 1],
+      ['Ilvara Dawnwhisper (Mage)', 100, 1],
+      ['Morthan Duskweaver (Warlock)', 100, 1],
+      ['Greyfang (Pet)', 100, 1],
+      ['Unknown', 100, 1],
     ]);
   });
 
-  it('adds up groups', () => {
+  it('tells the environment from a source that the log does not name', () => {
+    const hits = [hit({ environment: 'Falling' }), hit({ environment: 'Lava' }), hit({})];
+    expect(group('source', ...hits)).toEqual([
+      ['Environment', 200, 2],
+      ['Unknown', 100, 1],
+    ]);
+  });
+
+  it('adds up everything about the hits, and then about the groups', () => {
     const groups = groupHits(
-      [hit({ critical: true }), hit({ player: WARLOCK })],
+      [
+        hit({ target: unit(BOSS, 'Frost Warden'), absorbed: 40, critical: true }),
+        hit({ blocked: 5, resisted: 7 }),
+        hit({ blocked: 1, resisted: 2, overhealing: 30 }),
+        hit({ player: WARLOCK, amount: 0, overhealing: 300, isLeftover: true }),
+      ],
       'player',
       players,
     );
-    expect(addGroups('Total', groups)).toMatchObject({
-      name: 'Total',
-      amount: 200,
-      hits: 2,
+    const mage = {
+      hits: 3,
       criticalHits: 1,
+      amount: 300,
+      absorbed: 40,
+      blocked: 6,
+      resisted: 9,
+      overhealing: 30,
+    };
+    expect(groups).toMatchObject([mage, { hits: 0, amount: 0, overhealing: 300 }]);
+    expect(addGroups('Total', groups)).toEqual({
+      id: '',
+      name: 'Total',
+      ...mage,
+      overhealing: 330,
     });
+    expect(groups).toMatchObject([mage, { hits: 0, amount: 0, overhealing: 300 }]);
   });
 });

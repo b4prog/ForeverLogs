@@ -93,6 +93,13 @@ interface Damage extends UnitEvent {
   school: number;
   resisted: number;
   blocked: number;
+  /**
+   * What shields absorbed. There is an `AbsorbEvent` for each of them, and together they have the same
+   * amount.
+   *
+   * It also has the damage that Blessing of Sacrifice moved to a paladin. That has no such event, but a
+   * `DAMAGE_SPLIT` on the paladin.
+   */
   absorbed: number;
   critical: boolean;
   glancing: boolean;
@@ -121,10 +128,17 @@ export interface DamageEvent extends Damage {
 }
 
 /**
- * The state of the target after a melee hit.
+ * What a melee hit did to the target.
  *
- * The hit already has its own event: a `SWING_DAMAGE`, or a `SWING_MISSED` when it was fully
- * absorbed. Counting this one too would double the damage.
+ * The log has such a hit twice, so counting both would double the damage. The other event is a
+ * `SWING_DAMAGE`, or a `SWING_MISSED` if shields absorbed the whole hit.
+ *
+ * The other event is about the source, and this one is about the target. Each is missing while the game
+ * does not see that unit, such as a boss in the fog. It always sees the raid. So count the other event
+ * for what the raid does, and this one for what the raid takes.
+ *
+ * Both have the same sum of `amount` and `absorbed`. If another hit came in between and used up a
+ * shield, only this event has the right part of each.
  */
 export interface DamageLandedEvent extends Damage {
   kind: 'damageLanded';
@@ -252,7 +266,7 @@ export interface AuraEvent extends SpellEvent {
   auraType: AuraType;
   /** How many times the aura is now stacked. Only for the two `DOSE` types. */
   stacks?: number;
-  /** What the aura can still absorb. Only for shields. */
+  /** What the aura can still absorb, even when it ends. Only for shields. */
   absorb?: number;
 }
 

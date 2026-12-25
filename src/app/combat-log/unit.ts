@@ -26,7 +26,11 @@ export function isRaidMember(unit: Unit): boolean {
   return isPlayer(unit.guid) && (unit.flags & IN_RAID) !== 0;
 }
 
-/** Not a pet, which has a GUID of its own type. A totem or another guardian is a creature. */
+/** Such as the imp of a warlock. A totem or another guardian is a creature instead. */
+export function isPet(guid: string): boolean {
+  return guid.startsWith('Pet-');
+}
+
 export function isCreature(guid: string): boolean {
   return guid.startsWith('Creature-') || guid.startsWith('Vehicle-');
 }

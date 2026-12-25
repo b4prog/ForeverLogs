@@ -51,8 +51,8 @@ import { RouterLink } from '@angular/router';
           file. You can select several at once.
         </p>
         <p>
-          Then open the log to see each wipe and kill, boss by boss. Open one of them to see who did
-          how much damage, and with what.
+          Then open the log to see each wipe and kill, boss by boss. Open one of them to see the
+          damage and the healing of each player, and what hurt the raid.
         </p>
       </li>
     </ol>
