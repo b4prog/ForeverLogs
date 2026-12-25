@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { findPiece, findTicks, findTimes } from './chart-scale';
+import { findPiece, findSecond, findTicks, findTimes, toPercent } from './chart-scale';
 import { formatWhole } from './format-number';
 import {
   formatTime,
@@ -336,9 +336,8 @@ export class TimeChart {
   /** The pointer that went down on the chart, and where. It does not leave the chart during a drag. */
   private pressed?: { pointerId: number; x: number; time: number; isDrag: boolean };
 
-  /** Where a second is in the chart, in percent. */
   protected toPercent(second: number): number {
-    return second === this.lastSecond() ? 100 : (100_000 * second) / this.duration();
+    return toPercent(second, this.duration());
   }
 
   protected moveEnd(end: keyof TimeRange, second: number): void {
@@ -391,9 +390,7 @@ export class TimeChart {
     }
   }
 
-  private timeAt({ clientX }: PointerEvent): number {
-    const { left, width } = this.plot().nativeElement.getBoundingClientRect();
-    const part = Math.min(Math.max((clientX - left) / width, 0), 1);
-    return (part * this.duration()) / 1000;
+  private timeAt(event: PointerEvent): number {
+    return findSecond(event, this.plot().nativeElement, this.duration());
   }
 }

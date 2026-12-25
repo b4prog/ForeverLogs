@@ -1,3 +1,5 @@
+import { lastSecond } from './time-range';
+
 /** With more values, a chart would only show each single hit. */
 const MAX_VALUES = 80;
 
@@ -19,6 +21,18 @@ export function countPerSecond(
     values[piece] = (values[piece] ?? 0) + (amount * values.length) / seconds;
   }
   return values;
+}
+
+/** Where a second is in a chart of the whole fight, in percent. The last whole one stands for the end. */
+export function toPercent(second: number, duration: number): number {
+  return second === lastSecond(duration) ? 100 : (100_000 * second) / duration;
+}
+
+/** The second at which a pointer is in a chart of the whole fight. */
+export function findSecond({ clientX }: PointerEvent, chart: Element, duration: number): number {
+  const { left, width } = chart.getBoundingClientRect();
+  const part = Math.min(Math.max((clientX - left) / width, 0), 1);
+  return (part * duration) / 1000;
 }
 
 /** Tells which of the pieces of a fight has a time. The last one also has the very end. */

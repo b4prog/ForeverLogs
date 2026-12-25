@@ -30,16 +30,22 @@ export function isSameRange(range: TimeRange, other: TimeRange): boolean {
   return range.from === other.from && range.to === other.to;
 }
 
+/** The start and the end of a range, in milliseconds after the pull. */
+export function limitsOf({ from, to }: TimeRange, duration: number) {
+  return { start: from * 1000, end: to === lastSecond(duration) ? duration : to * 1000 };
+}
+
 /** How long a range takes, in seconds. */
 export function countSeconds(range: TimeRange, duration: number): number {
-  return endOf(range, duration) / 1000 - range.from;
+  const { start, end } = limitsOf(range, duration);
+  return (end - start) / 1000;
 }
 
 /** Whether a range has a time, which is in milliseconds after the pull. */
 export function isInRange(time: number, range: TimeRange, duration: number): boolean {
-  const end = endOf(range, duration);
+  const { start, end } = limitsOf(range, duration);
   // The killing blow is at the very end of the fight.
-  return range.from * 1000 <= time && (time < end || end === duration);
+  return start <= time && (time < end || end === duration);
 }
 
 /** The range from one time to another, which are in seconds and in any order. */
@@ -68,9 +74,4 @@ export function formatTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60).toString();
   const rest = Math.floor(seconds % 60).toString();
   return `${minutes}:${rest.padStart(2, '0')}`;
-}
-
-/** In milliseconds after the pull. */
-function endOf({ to }: TimeRange, duration: number): number {
-  return to === lastSecond(duration) ? duration : to * 1000;
 }

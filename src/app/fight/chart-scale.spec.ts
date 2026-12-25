@@ -1,4 +1,4 @@
-import { countPerSecond, findTicks, findTimes } from './chart-scale';
+import { countPerSecond, findSecond, findTicks, findTimes, toPercent } from './chart-scale';
 
 describe('countPerSecond', () => {
   it('has a value for each second of a short fight', () => {
@@ -20,6 +20,31 @@ describe('countPerSecond', () => {
   it('keeps the killing blow, which is at the very end', () => {
     const values = countPerSecond([{ time: 2500, amount: 100 }], 2500);
     expect(values).toEqual([0, 0, expect.closeTo(120)]);
+  });
+});
+
+describe('toPercent', () => {
+  it('tells where a second is, and puts the last one at the end', () => {
+    expect([0, 10, 40].map((second) => toPercent(second, 40_800))).toEqual([
+      0,
+      expect.closeTo(24.51),
+      100,
+    ]);
+  });
+});
+
+describe('findSecond', () => {
+  it.each([
+    [50, 0],
+    [150, 10],
+    [450, 40],
+    [20, 0],
+    [900, 40],
+  ])('finds the second at the pixel %d, which can be outside of the chart', (clientX, second) => {
+    const chart = document.createElement('div');
+    // jsdom does not have a layout.
+    chart.getBoundingClientRect = () => new DOMRect(50, 0, 400, 10);
+    expect(findSecond(new PointerEvent('pointermove', { clientX }), chart, 40_000)).toBe(second);
   });
 });
 

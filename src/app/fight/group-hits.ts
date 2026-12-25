@@ -104,6 +104,11 @@ function nameUnit(unit: Unit | undefined, players: Players): GroupName {
   return isPet(guid) ? { id: name, name, detail: 'Pet' } : { id: creatureId(guid), name };
 }
 
+/** The name of a group in a filter, which has no room for more than a line of text. */
+export function nameOption({ name, detail, playerClass }: GroupName): string {
+  return detail && !playerClass ? `${name} (${detail})` : name;
+}
+
 function count(hit: Hit): Sums {
   return {
     hits: hit.isLeftover ? 0 : 1,
