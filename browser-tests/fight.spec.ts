@@ -1,18 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { importFile } from './invented-file';
 
 const COLUMNS = 'Damage Share Per second Hits Average hit Critical';
+
+/** Imports the file, then opens the kill from its log. */
+async function openKill(page: Page): Promise<void> {
+  const heading = page.getByRole('heading', { level: 1 });
+  await importFile(page);
+  await page.getByRole('link', { name: 'The Deeps' }).click();
+  await expect(heading).toHaveText('The Deeps');
+  // Anywhere on its row.
+  await page.getByRole('listitem').filter({ hasText: 'Kill' }).click();
+  await expect(heading).toHaveText('Frost Warden, try 2');
+}
 
 test('shows the damage of a try, and of a part of it', async ({ page }) => {
   const chart = page.getByRole('img', { name: /^Damage per second/ });
   const expectRows = (...rows: string[]) =>
     expect(page.getByRole('row')).toHaveText(rows, { useInnerText: true });
   await test.step('open a try from its log', async () => {
-    await importFile(page);
-    await page.getByRole('link', { name: 'The Deeps' }).click();
-    // Anywhere on its row.
-    await page.getByRole('listitem').filter({ hasText: 'Kill' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Frost Warden, try 2');
+    await openKill(page);
     await expectRows(
       `Player ${COLUMNS}`,
       'Ilvara Dawnwhisper Mage 700 70.0% 10.8 1 700 0.0%',
@@ -56,4 +63,22 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
     await expect(page.getByRole('row')).toHaveCount(4);
     await expect(page).toHaveURL(/\/logs\/\d+\/1$/);
   });
+});
+
+test('shows what led to a death, also after a refresh', async ({ page }) => {
+  const recap = page.getByRole('table', { name: 'The last 10 seconds of Morthan Duskweaver' });
+  await openKill(page);
+  await page.getByRole('link', { name: 'Deaths' }).click();
+  // Anywhere on its row.
+  await page.getByRole('listitem').filter({ hasText: 'Melee from Frost Warden' }).click();
+  await expect(recap.getByRole('row')).toHaveText(
+    [
+      'Before death Ability Change Health',
+      '2.0 s Frostbolt from Frost Warden −660 240 24.0%',
+      '0.0 s Melee from Frost Warden 160 overkill −240 0 0.0%',
+    ],
+    { useInnerText: true },
+  );
+  await page.reload();
+  await expect(recap).toBeVisible();
 });

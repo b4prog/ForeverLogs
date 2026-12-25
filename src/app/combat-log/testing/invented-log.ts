@@ -85,9 +85,14 @@ export function melee(source: string, target: string, damage: Damage = {}): stri
   return `SWING_DAMAGE,${source},${target},${state(source)},${amounts(damage)}`;
 }
 
-/** The other event of the same hit, which has the state of the target. */
-export function meleeLanded(source: string, target: string, damage: Damage = {}): string {
-  return `SWING_DAMAGE_LANDED,${source},${target},${state(target)},${amounts(damage)}`;
+/** The other event of the same hit, which has the state of the target afterwards. */
+export function meleeLanded(
+  source: string,
+  target: string,
+  damage: Damage = {},
+  targetState = {},
+): string {
+  return `SWING_DAMAGE_LANDED,${source},${target},${state(target, targetState)},${amounts(damage)}`;
 }
 
 function amounts({
@@ -106,9 +111,24 @@ export function heal(
   source: string,
   target: string,
   { spell = HEAL, amount = 100, overhealing = 0, critical = false } = {},
+  targetState = {},
 ): string {
   const parts = [amount, amount, overhealing, 0, critical ? '1' : 'nil'];
-  return `SPELL_HEAL,${source},${target},${spell},${state(target)},${parts.join()}`;
+  return `SPELL_HEAL,${source},${target},${spell},${state(target, targetState)},${parts.join()}`;
+}
+
+/** A spell of the source kills the target, whatever its health is. */
+export function instakill(source: string, target: string): string {
+  return `SPELL_INSTAKILL,${source},${target},19752,"Divine Intervention",2,0`;
+}
+
+export function death(target: string, { feigned = false } = {}): string {
+  return `UNIT_DIED,${NOBODY},${target},${feigned ? '1' : '0'}`;
+}
+
+/** The source casts a spell that does nothing else. The log has the state of the source. */
+export function cast(source: string, sourceState = {}): string {
+  return `SPELL_CAST_SUCCESS,${source},${NOBODY},1459,"Arcane Intellect",64,${state(source, sourceState)}`;
 }
 
 /** A shield absorbs this much of a melee hit. */

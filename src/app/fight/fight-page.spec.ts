@@ -95,6 +95,15 @@ describe('FightPage', () => {
           ?.click();
         await fixture.whenStable();
       },
+      /** Moves the end of the slider under the chart. */
+      slideTo: async (second: number) => {
+        const input = page.querySelector<HTMLInputElement>('[aria-label=End]');
+        if (input) {
+          input.valueAsNumber = second;
+          input.dispatchEvent(new Event('input'));
+        }
+        await fixture.whenStable();
+      },
       change: async (newQuery: string) => {
         await TestBed.inject(Router).navigateByUrl(address + newQuery);
         await fixture.whenStable();
@@ -125,7 +134,7 @@ describe('FightPage', () => {
 
   it('shows the analysis that the visitor chooses', async () => {
     const page = await open('');
-    expect(page.analyses()).toEqual(['Damage done', 'Damage taken', 'Healing']);
+    expect(page.analyses()).toEqual(['Damage done', 'Damage taken', 'Healing', 'Deaths']);
     expect(page.current()).toEqual(['Damage done']);
     expect(page.heading()).toBe('Damage done');
     await page.follow('Healing');
@@ -133,6 +142,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Healing']);
     expect(page.heading()).toBe('Healing');
     expect(page.title()).toBe('Frost Warden, try 2, healing - ForeverLogs');
+    await page.follow('Deaths');
+    expect(page.query()).toBe('?show=deaths');
+    expect(page.current()).toEqual(['Deaths']);
+    expect(page.heading()).toBe('Deaths');
+    expect(page.title()).toBe('Frost Warden, try 2, deaths - ForeverLogs');
   });
 
   it('keeps the player and the part of the fight for another analysis, but nothing else', async () => {
@@ -141,8 +155,19 @@ describe('FightPage', () => {
     await page.follow('Damage taken');
     expect(page.query()).toBe(`?${player}&show=damage-taken`);
     await page.change(`?${player}&show=damage-taken&source=250001`);
+    await page.follow('Deaths');
+    expect(page.query()).toBe(`?${player}&show=deaths`);
+    await page.change(`?${player}&show=deaths&death=0&death=2`);
     await page.follow('Damage done');
     expect(page.query()).toBe(`?${player}&show=damage-done`);
+  });
+
+  it('keeps a part of the fight that the address does not have yet', async () => {
+    const page = await open('?from=5&to=40');
+    await page.slideTo(30);
+    expect(page.query()).toBe('?from=5&to=40');
+    await page.follow('Deaths');
+    expect(page.query()).toBe('?from=5&to=30&show=deaths');
   });
 
   it('shows the damage done if the address has something unknown', async () => {

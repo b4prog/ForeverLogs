@@ -282,6 +282,18 @@ describe('FightMeter', () => {
     expect(page.rows()).toEqual(units);
   });
 
+  it.each([
+    ['', 'Player'],
+    [`?player=${WARLOCK}`, 'Ability'],
+    [`?player=${WARLOCK}&ability=Firebolt/Imp`, 'Target'],
+    [`?player=${WARLOCK}&ability=Firebolt/Imp&target=${frostWarden}`, 'Player'],
+    [`?player=${WARLOCK}&by=player`, 'Player'],
+  ])('starts with what can have several rows: "%s" by %s', async (address, grouping) => {
+    const page = await render(address);
+    expect(page.grouping()).toEqual([grouping]);
+    expect(page.rows()).not.toEqual([]);
+  });
+
   it('opens the abilities of a player', async () => {
     const page = await render();
     await page.follow('Morthan Duskweaver');
@@ -328,7 +340,7 @@ describe('FightMeter', () => {
   it('lists the players by name, and the rest by amount', async () => {
     // The log does not name a player who does nothing.
     const idle = at(100, combatantInfo('Player-5001-0B0B0B0B', 1484));
-    const page = await render('', [idle, ...EVENTS]);
+    const page = await render('', [idle, at(100, combatantInfo(WARLOCK, 1490)), ...EVENTS]);
     const players = ['All players', 'Ilvara Dawnwhisper', 'Morthan Duskweaver'];
     expect(page.options()).toEqual([
       players,

@@ -3,10 +3,12 @@ import {
   at,
   BOSS,
   combatantInfo,
+  death,
   header,
   hit,
   KILL,
   MAGE,
+  meleeLanded,
   START,
   unit,
   WARLOCK,
@@ -15,7 +17,7 @@ import {
 
 const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
-/** A wipe, then a kill that takes 65 seconds. */
+/** A wipe, then a kill that takes 65 seconds, in which the warlock dies. */
 const LINES = [
   at(0, header()),
   at(1, 'ZONE_CHANGE,3052,"The Deeps",243'),
@@ -26,6 +28,9 @@ const LINES = [
   at(300, combatantInfo(MAGE, 1482)),
   at(300, combatantInfo(WARLOCK, 1490)),
   at(310, hit(warlock, boss, { health: 700 }, { amount: 300, spell: '17483,"Shadow Bolt",32' })),
+  at(318, hit(boss, warlock, { health: 240 }, { amount: 660 })),
+  at(320, meleeLanded(boss, warlock, { amount: 400, overkill: 160 }, { health: 0 })),
+  at(320, death(warlock)),
   at(330, hit(mage, boss, { health: 0 }, { amount: 700 })),
   at(365, KILL),
 ];

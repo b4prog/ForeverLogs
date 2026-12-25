@@ -1,12 +1,5 @@
 import { Component, computed, effect, inject, input, linkedSignal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  ActivatedRoute,
-  type NavigationExtras,
-  type Params,
-  Router,
-  RouterLink,
-} from '@angular/router';
+import { type Params, RouterLink } from '@angular/router';
 import type { Fight } from '../combat-log/fight';
 import type { Analysis } from './analysis';
 import { countPerSecond } from './chart-scale';
@@ -14,7 +7,8 @@ import { type FilterOption, FilterSelect } from './filter-select';
 import { formatDecimal, formatPercentage, formatWhole } from './format-number';
 import { addGroups, groupHits, type Grouping, type HitGroup, nameGroup } from './group-hits';
 import { type MeterColumn, type MeterRow, MeterTable } from './meter-table';
-import { namePlayer } from './name-player';
+import { classColor, listPlayers } from './name-player';
+import { PageAddress } from './page-address';
 import { TimeChart } from './time-chart';
 import {
   countSeconds,
@@ -36,15 +30,11 @@ const NAMES: Readonly<Record<Grouping, { one: string; all: string }>> = {
 /** In milliseconds. Browsers refuse to change the address of a page too often. */
 const SAVE_DELAY = 300;
 
-/**
- * Shows an analysis of a fight, such as who hurt which enemies and with what.
- *
- * What the visitor chooses is in the address of the page. So it stays after a refresh, and the back
- * button goes back to the choice before.
- */
+/** Shows an analysis of a fight, such as who hurt which enemies and with what. */
 @Component({
   selector: 'app-fight-meter',
   imports: [FilterSelect, MeterTable, RouterLink, TimeChart],
+  providers: [PageAddress],
   host: { '(window:popstate)': 'forgetRange()' },
   template: `
     @let analysis = this.analysis();
@@ -57,7 +47,7 @@ const SAVE_DELAY = 300;
             [all]="names[filter.grouping].all"
             [options]="filter.options"
             [selected]="filter.choice?.id"
-            (chosen)="open(choose(filter.grouping, $event))"
+            (chosen)="address.change(choose(filter.grouping, $event))"
           />
         }
       </div>
@@ -151,9 +141,7 @@ const SAVE_DELAY = 300;
   `,
 })
 export class FightMeter {
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly address = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly address = inject(PageAddress);
 
   readonly fight = input.required<Fight>();
   readonly analysis = input.required<Analysis>();
@@ -171,21 +159,24 @@ export class FightMeter {
   private readonly options = computed(() =>
     this.analysis().groupings.map((grouping) => ({
       grouping,
-      options: grouping === 'player' ? this.listPlayers() : this.listGroups(grouping),
+      options: grouping === 'player' ? listPlayers(this.fight()) : this.listGroups(grouping),
     })),
   );
 
   /** The same, with what the visitor chose. */
   protected readonly filters = computed(() =>
     this.options().map(({ grouping, options }) => {
-      const choice = this.address().get(grouping);
+      const choice = this.address.choices().get(grouping);
       return { grouping, options, choice: options.find(({ id }) => id === choice) };
     }),
   );
 
+  /** Without a choice, the first one that gives more than a single row. */
   protected readonly grouping = computed(() => {
-    const by = this.address().get('by');
-    return this.analysis().groupings.find((grouping) => grouping === by) ?? 'player';
+    const by = this.address.choices().get('by');
+    const chosen = this.analysis().groupings.find((grouping) => grouping === by);
+    const first = this.filters().find(({ choice }) => !choice)?.grouping;
+    return chosen ?? first ?? 'player';
   });
 
   /** What tells more about a single row: something else that the visitor did not choose one of yet. */
@@ -196,10 +187,15 @@ export class FightMeter {
   );
 
   private readonly savedRange = computed(
-    () => readRange(this.address().get('from'), this.address().get('to'), this.duration()),
+    () => {
+      const choices = this.address.choices();
+      return readRange(choices.get('from'), choices.get('to'), this.duration());
+    },
     { equal: isSameRange },
   );
   protected readonly range = linkedSignal(() => this.savedRange());
+  /** What the address has for this range, or will have once it stays the same for a while. */
+  readonly rangeChoices = computed(() => writeRange(this.range(), this.duration()));
 
   /** What the visitor chose of the whole fight. The chart shows it. */
   protected readonly hits = computed(() => {
@@ -268,19 +264,8 @@ export class FightMeter {
 
   private saveRange(): void {
     if (!isSameRange(this.range(), this.savedRange())) {
-      this.open(writeRange(this.range(), this.duration()), { replaceUrl: true });
+      this.address.change(this.rangeChoices(), { replaceUrl: true });
     }
-  }
-
-  /** Changes the address of the page. */
-  protected open(queryParams: Params, extras: NavigationExtras = {}): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams,
-      queryParamsHandling: 'merge',
-      scroll: 'manual',
-      ...extras,
-    });
   }
 
   /**
@@ -291,14 +276,6 @@ export class FightMeter {
     const isAlone = id !== undefined && grouping === this.grouping();
     const next = isAlone ? this.nextGrouping() : undefined;
     return { [grouping]: id, by: next ?? this.grouping() };
-  }
-
-  /** Every player, so that the list is the same for each analysis. */
-  private listPlayers(): FilterOption[] {
-    return this.fight()
-      .players.filter(({ name }) => name !== undefined)
-      .map(({ guid, name }) => ({ id: guid, name: namePlayer(name) }))
-      .sort((player, other) => player.name.localeCompare(other.name));
   }
 
   /** The most important ones come first. */
@@ -312,12 +289,7 @@ export class FightMeter {
   }
 
   private showGroup(group: HitGroup): HitGroup & MeterRow {
-    const { playerClass } = group;
-    return {
-      ...group,
-      color: playerClass && `var(--${playerClass.toLowerCase()})`,
-      link: this.linkTo(group),
-    };
+    return { ...group, color: classColor(group.playerClass), link: this.linkTo(group) };
   }
 
   /**

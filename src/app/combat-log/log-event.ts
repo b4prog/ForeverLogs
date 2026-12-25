@@ -32,7 +32,17 @@ export interface UnitState {
   guid: string;
   /** The unit that controls it, for a pet or a guardian. */
   ownerGuid?: string;
+  /**
+   * What the unit has after the event, such as after a hit or after a heal.
+   *
+   * Some changes have no event. Health comes back by itself, and neither the cost of Life Tap nor the
+   * damage of Coiled Gallows is in the log. A deadly fall does not seem to be there either.
+   */
   health: number;
+  /**
+   * When it changes, the health changes with it. An event at that moment can already have the new health,
+   * but still the old maximum, such as when a druid stops being a bear.
+   */
   maxHealth: number;
   /** What its shields can still absorb. */
   absorb: number;
