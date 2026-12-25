@@ -191,9 +191,21 @@ function findLostBlows(fight) {
   );
 }
 
-/** Finds the casts that the site only knows because somebody interrupted them. They start right then. */
+/**
+ * Finds the casts that the site only knows because somebody interrupted them. They start right then, but so
+ * can a cast whose start is in the log.
+ */
 function findLostCasts(fight) {
-  return findCasts(fight).filter(({ from, interrupt }) => from === interrupt?.time);
+  const keyOf = (unit, spell, time) => [unit?.guid, spell.id, time].join(' ');
+  const starts = new Set(
+    fight.events
+      .filter(({ kind }) => kind === 'castStart' || kind === 'cast')
+      .map((event) => keyOf(event.source, event.spell, timeInFight(event, fight))),
+  );
+  return findCasts(fight).filter(
+    ({ source, spell, from, interrupt }) =>
+      from === interrupt?.time && !starts.has(keyOf(source, spell, from)),
+  );
 }
 
 /** Finds the events that tell something else about an aura than what the site shows. */
