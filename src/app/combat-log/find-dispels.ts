@@ -82,7 +82,7 @@ function findSpan(
 ): AuraSpan | undefined {
   return spans
     .filter((span) => span.spell.id === removedAura.id && span.target.guid === target.guid)
-    .filter((span) => span.from <= time + MAX_DELAY && span.to >= time - MAX_DELAY)
+    .filter((span) => span.from <= time && span.to >= time - MAX_DELAY)
     .filter((span) => !ended.has(span))
     .sort((span, other) => Math.abs(span.to - time) - Math.abs(other.to - time))[0];
 }

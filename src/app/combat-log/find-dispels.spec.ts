@@ -105,6 +105,20 @@ describe('findDispels', () => {
     expect(summarize(dispels)).toEqual([[MAGE, 10, 14, 'dispelled']]);
   });
 
+  it('does not take an aura that only starts after the dispel', () => {
+    const dispels = find(
+      ...suffer(mage, 110, 112),
+      at(112, dispel(warlock, mage)),
+      at(114, dispel(warlock, mage)),
+      ...suffer(mage, 114.005, 120),
+    );
+    expect(summarize(dispels)).toEqual([
+      [MAGE, 10, 12, 'dispelled'],
+      [MAGE, 14, 14, 'dispelled'],
+      [MAGE, 14.005, 20, 'missed'],
+    ]);
+  });
+
   it('leaves out what nobody dispelled, and what is still there at the end', () => {
     expect(find(...suffer(mage, 105, 109))).toEqual([]);
     const dispels = find(
