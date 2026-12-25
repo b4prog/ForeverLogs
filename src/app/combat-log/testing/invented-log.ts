@@ -145,7 +145,20 @@ export function aura(change: string, source: string, target: string, spellId = 1
   return `SPELL_AURA_${change},${source},${target},${spellId.toString()},"Arcane Intellect",64,BUFF`;
 }
 
-export function combatantInfo(guid: string, specializationId: number): string {
+/** The change to a debuff that can stack. The log only has the number of stacks for a `DOSE`. */
+export function debuff(change: string, source: string, target: string, stacks?: number): string {
+  const count = stacks === undefined ? '' : `,${stacks.toString()}`;
+  return `SPELL_AURA_${change},${source},${target},11597,"Sunder Armor",1,DEBUFF${count}`;
+}
+
+/** What the game tells about a player at the pull, with the IDs of some auras and who cast them. */
+export function combatantInfo(
+  guid: string,
+  specializationId: number,
+  auras: number[] = [],
+  caster = guid,
+): string {
   const statistics = Array.from({ length: 22 }, () => 0).join();
-  return `COMBATANT_INFO,${guid},1,${statistics},${specializationId.toString()},[],(0,0,0,0),[],[],1,0,0,0`;
+  const list = auras.map((spellId) => [caster, spellId, 1].join()).join();
+  return `COMBATANT_INFO,${guid},1,${statistics},${specializationId.toString()},[],(0,0,0,0),[],[${list}],1,0,0,0`;
 }

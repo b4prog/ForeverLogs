@@ -12,6 +12,9 @@ import process from 'node:process';
 /** If TypeScript cannot keep below this, the reader needs a faster language. */
 const MAX_SECONDS_PER_100_MB = 3;
 
+/** In milliseconds. The log can have two events about the same thing this far apart. */
+const MAX_DELAY = 10;
+
 // Node runs TypeScript, but does not guess the extension that the imports of the site leave out.
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -22,6 +25,7 @@ registerHooks({
   },
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
+const { findAuras } = await import('../src/app/combat-log/find-auras');
 const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
   await import('../src/app/combat-log/find-damage');
 const { findDeaths } = await import('../src/app/combat-log/find-deaths');
@@ -30,7 +34,8 @@ const { timeInFight } = await import('../src/app/combat-log/hit');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
-const { isControlledByPlayer, isPlayer } = await import('../src/app/combat-log/unit');
+const { isControlledByPlayer, isCreature, isPet, isPlayer } =
+  await import('../src/app/combat-log/unit');
 
 const folder = process.argv[2] ?? '.';
 const reader = new LogReader();
@@ -146,6 +151,7 @@ function findProblems(fight) {
       ? []
       : ['Tries whose shields absorbed more or less than the hits say']),
     ...findLostBlows(fight).map(() => 'Deadly hits that are not the killing blow of a death'),
+    ...findWrongAuras(fight).map(({ type }) => `Auras that do not match a ${type}`),
   ];
 }
 
@@ -180,6 +186,52 @@ function findLostBlows(fight) {
     }));
   return hits.filter(
     (hit) => hit.overkill > 0 && !blows.some((blow) => keys.every((key) => blow[key] === hit[key])),
+  );
+}
+
+/** Finds the events that tell something else about an aura than what the site shows. */
+function findWrongAuras(fight) {
+  const auras = findAuras(fight);
+  const raid = new Set(fight.players.map(({ guid }) => guid));
+  return fight.events.filter(
+    (event) =>
+      event.time <= fight.endTime &&
+      event.target &&
+      showsAuras(event.target, raid) &&
+      contradicts(event, auras, timeInFight(event, fight)),
+  );
+}
+
+/** Whether the site shows the auras of a unit. It leaves out totems and enemies that a player controls. */
+function showsAuras(unit, raid) {
+  const { guid } = unit;
+  return raid.has(guid) || isPet(guid) || (isCreature(guid) && !isControlledByPlayer(unit));
+}
+
+/** A shield is there when it absorbs damage. An aura that somebody removes or breaks ends then. */
+function contradicts(event, auras, time) {
+  const hasNone = (spell, isRight) =>
+    !auras.some(
+      (aura) =>
+        aura.spell.id === spell.id && aura.target.guid === event.target.guid && isRight(aura),
+    );
+  switch (event.kind) {
+    case 'absorb':
+      return hasNone(event.shield, ({ from, to }) => from <= time && time <= to);
+    case 'dispel':
+      return hasNone(event.removedAura, (aura) => shrinksAt(aura, time));
+    case 'auraBroken':
+      return hasNone(event.spell, (aura) => shrinksAt(aura, time));
+    default:
+      return false;
+  }
+}
+
+/** Whether an aura ends at that time or loses some of its stacks. */
+function shrinksAt({ to, stacks }, time) {
+  const losses = stacks.filter(({ count }, index) => count < (stacks[index - 1]?.count ?? 0));
+  return [to, ...losses.map((step) => step.time)].some(
+    (change) => Math.abs(change - time) <= MAX_DELAY,
   );
 }
 

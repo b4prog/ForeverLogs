@@ -1,0 +1,72 @@
+import { Component, input } from '@angular/core';
+import { type Params, RouterLink } from '@angular/router';
+
+export interface LinkOption {
+  id: string;
+  name: string;
+  /** What the link changes in the address of the page. */
+  choices: Params;
+}
+
+/** Lets the visitor choose one of a few things that the page can show, such as what the rows of a table are. */
+@Component({
+  selector: 'app-link-group',
+  imports: [RouterLink],
+  host: { role: 'group', '[attr.aria-label]': 'label()' },
+  template: `
+    <span aria-hidden="true">{{ label() }}</span>
+    @for (option of options(); track option.id) {
+      <a
+        [routerLink]="[]"
+        [queryParams]="option.choices"
+        queryParamsHandling="merge"
+        scroll="manual"
+        [attr.aria-current]="option.id === current() || null"
+        >{{ option.name }}</a
+      >
+    }
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      align-items: center;
+    }
+    span {
+      margin-right: 0.5rem;
+      font-weight: 700;
+    }
+    a {
+      padding: 0.25rem 0.75rem;
+      border-radius: 0.375rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+    a:hover {
+      background: var(--border);
+    }
+    a[aria-current] {
+      background: var(--text);
+      color: var(--page);
+    }
+    /* This high contrast mode removes the background that marks the choice. */
+    @media (forced-colors: active) {
+      a[aria-current] {
+        border: 2px solid;
+      }
+    }
+    @media (max-width: 26rem) {
+      span {
+        width: 100%;
+      }
+    }
+  `,
+})
+export class LinkGroup {
+  /** What the visitor chooses. The names of the options complete it, as in `Damage by Player`. */
+  readonly label = input.required<string>();
+  readonly options = input.required<readonly LinkOption[]>();
+  /** The ID of the option that the page shows. */
+  readonly current = input.required<string>();
+}

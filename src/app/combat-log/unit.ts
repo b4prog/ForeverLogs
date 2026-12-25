@@ -3,6 +3,7 @@ import type { LogEvent, Unit } from './log-event';
 /** For the player who records, for others in the same party, and for others in the same raid. */
 const IN_RAID = 0x1 | 0x2 | 0x4;
 
+const FRIENDLY = 0x10;
 const HOSTILE = 0x40;
 
 const CONTROLLED_BY_PLAYER = 0x100;
@@ -48,6 +49,11 @@ export function creatureId(guid: string): string {
  */
 export function isControlledByPlayer(unit: Unit): boolean {
   return (unit.flags & CONTROLLED_BY_PLAYER) !== 0;
+}
+
+/** Such as a creature that the raid has to heal. */
+export function isFriendly(unit: Unit): boolean {
+  return (unit.flags & FRIENDLY) !== 0;
 }
 
 export function isHostile(unit: Unit): boolean {

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { importFile } from './invented-file';
 
 const COLUMNS = 'Damage Share Per second Hits Average hit Critical';
@@ -62,6 +62,51 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
     await page.getByRole('button', { name: 'Show whole fight' }).click();
     await expect(page.getByRole('row')).toHaveCount(4);
     await expect(page).toHaveURL(/\/logs\/\d+\/1$/);
+  });
+});
+
+test('shows when the enemies had a debuff, right under the same times of the chart', async ({
+  page,
+}) => {
+  const chart = page.getByRole('img', { name: /^Active debuffs/ });
+  const timeline = page.getByRole('slider', { name: 'Sunder Armor: 0:19 to 0:45' });
+  /** Where something is from left to right, in pixels. */
+  const sidesOf = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return [Math.round(left), Math.round(right)];
+    });
+  await openKill(page);
+  await page.getByRole('link', { name: 'Debuffs' }).click();
+  await expect(page.getByRole('row').nth(1)).toHaveText('Sunder Armor 39.2% 1 1', {
+    useInnerText: true,
+  });
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await sidesOf(timeline)).toEqual(await sidesOf(chart));
+  }
+  await test.step('read it with a pointer', async () => {
+    const [left = 0, right = 0] = await sidesOf(timeline);
+    // The slider leaves the pointer to what is around it.
+    const strip = timeline.locator('..');
+    await strip.hover({ position: { x: (right - left) / 2, y: 5 } });
+    await expect(page.getByText('1 active from 0:19 to 0:45')).toBeVisible();
+    await strip.hover({ position: { x: right - left - 1, y: 5 } });
+    // It does not get wider than the timeline, or the table would scroll.
+    const [, end] = await sidesOf(page.getByText('0 active from 0:45 to 1:05'));
+    expect(end).toBeLessThanOrEqual(right);
+  });
+  await test.step('read it with the keyboard', async () => {
+    await page.getByRole('link', { name: 'Sunder Armor' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(timeline).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText('1 active from 0:19 to 0:45')).toBeVisible();
+    await expect(timeline).toHaveValue('19.5');
+    await page.keyboard.press('End');
+    await expect(page.getByText('0 active from 0:45 to 1:05')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByText('0 active from 0:45 to 1:05')).toBeHidden();
   });
 });
 

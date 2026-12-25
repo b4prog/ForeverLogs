@@ -160,7 +160,11 @@ export class LogHistory {
  * From two creatures it only makes one. The log can name another creature when the aura ends than when
  * it started, as it does for Warchief's Blessing.
  */
-function auraKey({ source, target, spell }: AuraEvent): string {
+export function auraKey({
+  source,
+  target,
+  spell,
+}: Pick<AuraEvent, 'source' | 'target' | 'spell'>): string {
   const caster = source && isPlayer(source.guid) ? source.guid : '';
   return [target.guid, spell.id, caster].join(' ');
 }

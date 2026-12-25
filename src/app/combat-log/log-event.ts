@@ -26,7 +26,10 @@ export interface Spell {
   school: number;
 }
 
-/** A unit at the time of an event. */
+/**
+ * A unit at the time of an event. The log has none for a creature that the game does not see, such as a
+ * boss in the fog, even when somebody hits it there.
+ */
 export interface UnitState {
   /** The unit that this describes. */
   guid: string;
@@ -264,7 +267,15 @@ export interface CastFailedEvent extends TimedEvent {
   reason: string;
 }
 
-/** A buff or a debuff of the target changed. The source is the unit that cast it. */
+/**
+ * A buff or a debuff of the target changed. The source is the unit that cast it.
+ *
+ * A player can have the same aura twice at once, such as from the enchantments of two weapons. When a
+ * player dies, this tells which auras end.
+ *
+ * The log has no such event about a creature while the game does not see it, such as a boss in the fog.
+ * When the creature comes back, all the auras that it has then start again.
+ */
 export interface AuraEvent extends SpellEvent {
   kind: 'aura';
   type:
@@ -274,7 +285,10 @@ export interface AuraEvent extends SpellEvent {
     | 'SPELL_AURA_REMOVED_DOSE'
     | 'SPELL_AURA_REMOVED';
   auraType: AuraType;
-  /** How many times the aura is now stacked. Only for the two `DOSE` types. */
+  /**
+   * How many times the aura is now stacked. Only for the two `DOSE` types. An aura can start with several
+   * stacks, such as the charges of a shield, and only its first change shows that.
+   */
   stacks?: number;
   /** What the aura can still absorb, even when it ends. Only for shields. */
   absorb?: number;
@@ -373,7 +387,10 @@ export interface CombatantInfoEvent extends TimedEvent {
   playerGuid: string;
   /** Tells the class of the player: this game has a single specialization for each class. */
   specializationId: number;
-  /** Some of the auras that the player already had. Many are missing, even among the raid buffs. */
+  /**
+   * Some of the auras that the player already had. Many are missing, even among the raid buffs. The spell
+   * 1243969 is there for each player who ate, and no other event ever tells about food.
+   */
   auras: { casterGuid: string; spellId: number }[];
 }
 
