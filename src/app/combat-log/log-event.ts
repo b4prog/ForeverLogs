@@ -1,0 +1,460 @@
+/** A player, a pet, a creature or an object. */
+export interface Unit {
+  /** Identifies the unit. It starts with `Player`, `Pet`, `Creature`, `Vehicle` or `GameObject`. */
+  guid: string;
+  /** In the language of the game, except for players: `Name-Surname-Ruleset-Region`. */
+  name: string;
+  /** Bits that tell what the unit is, who controls it and whose side it is on. */
+  flags: number;
+  /** Bits that tell which target icon the unit has, such as the skull. */
+  raidFlags: number;
+}
+
+export interface Spell {
+  id: number;
+  /** In the language of the game. Compare spells by `id`. */
+  name: string;
+  /** Bits: 1 physical, 2 holy, 4 fire, 8 nature, 16 frost, 32 shadow and 64 arcane. */
+  school: number;
+}
+
+/** A unit at the time of an event. */
+export interface UnitState {
+  /** The unit that this describes. */
+  guid: string;
+  /** The unit that controls it, for a pet or a guardian. */
+  ownerGuid?: string;
+  health: number;
+  maxHealth: number;
+  /** What its shields can still absorb. */
+  absorb: number;
+  /** In yards. It grows to the north. */
+  x: number;
+  /** In yards. It grows to the west. */
+  y: number;
+  /** In radians. */
+  facing: number;
+}
+
+export type AuraType = 'BUFF' | 'DEBUFF';
+
+export type Environment = 'Drowning' | 'Falling' | 'Fatigue' | 'Fire' | 'Lava' | 'Slime';
+
+export type MissType =
+  | 'ABSORB'
+  | 'BLOCK'
+  | 'DEFLECT'
+  | 'DODGE'
+  | 'EVADE'
+  | 'IMMUNE'
+  | 'MISS'
+  | 'PARRY'
+  | 'REFLECT'
+  | 'RESIST';
+
+interface TimedEvent {
+  /** In milliseconds since 1970, as in a `Date`. */
+  time: number;
+}
+
+interface UnitEvent extends TimedEvent {
+  /** Missing when the log does not tell who did it. */
+  source?: Unit;
+  target: Unit;
+}
+
+interface SpellEvent extends UnitEvent {
+  spell: Spell;
+}
+
+interface Damage extends UnitEvent {
+  /** Missing for a melee hit and for damage from the environment. */
+  spell?: Spell;
+  /** What the target took: with the overkill, without what was resisted, blocked or absorbed. */
+  amount: number;
+  /** What the hit was worth before armor, critical damage and any other change. */
+  baseAmount: number;
+  /** The part of `amount` that exceeded the health of the target. */
+  overkill: number;
+  /** Bits, as in `Spell`. */
+  school: number;
+  resisted: number;
+  blocked: number;
+  absorbed: number;
+  critical: boolean;
+  glancing: boolean;
+  crushing: boolean;
+}
+
+export interface DamageEvent extends Damage {
+  kind: 'damage';
+  type:
+    | 'SPELL_DAMAGE'
+    | 'SPELL_PERIODIC_DAMAGE'
+    | 'RANGE_DAMAGE'
+    | 'SWING_DAMAGE'
+    | 'DAMAGE_SHIELD'
+    | 'DAMAGE_SPLIT'
+    | 'ENVIRONMENTAL_DAMAGE';
+  /** The target. Only a `SWING_DAMAGE` gives the source instead. */
+  state: UnitState;
+  /** Only for `ENVIRONMENTAL_DAMAGE`. */
+  environment?: Environment;
+  /** Whether the spell can hit several targets at once. */
+  area?: boolean;
+}
+
+/**
+ * The state of the target after a melee hit.
+ *
+ * The hit already has its own event: a `SWING_DAMAGE`, or a `SWING_MISSED` when it was fully
+ * absorbed. Counting this one too would double the damage.
+ */
+export interface DamageLandedEvent extends Damage {
+  kind: 'damageLanded';
+  type: 'SWING_DAMAGE_LANDED';
+  /** The target. */
+  state: UnitState;
+}
+
+export interface HealEvent extends SpellEvent {
+  kind: 'heal';
+  type: 'SPELL_HEAL' | 'SPELL_PERIODIC_HEAL';
+  /** The target. */
+  state: UnitState;
+  /** What the spell healed, with the overhealing. */
+  amount: number;
+  /** The part of `amount` that the target did not need. */
+  overhealing: number;
+  absorbed: number;
+  critical: boolean;
+}
+
+/** A shield protected the target from an attack of the source. */
+export interface AbsorbEvent extends UnitEvent {
+  kind: 'absorb';
+  type: 'SPELL_ABSORBED';
+  /** The spell of the attack. Missing for a melee hit. */
+  spell?: Spell;
+  /** The unit that gave the shield to the target. */
+  shieldSource?: Unit;
+  shield: Spell;
+  /** The damage that the shield absorbed. */
+  amount: number;
+  /** What the attack was worth before armor, critical damage and any other change. */
+  baseAmount: number;
+  critical: boolean;
+}
+
+/** An attack of the source did no damage to the target. */
+export interface MissEvent extends UnitEvent {
+  kind: 'miss';
+  type:
+    | 'SPELL_MISSED'
+    | 'SPELL_PERIODIC_MISSED'
+    | 'RANGE_MISSED'
+    | 'SWING_MISSED'
+    | 'DAMAGE_SHIELD_MISSED';
+  /** Missing for a melee attack. */
+  spell?: Spell;
+  missType: MissType;
+  /** The damage that was absorbed, blocked or resisted. It is 0 for the other types. */
+  amount: number;
+  /** Whether the spell can hit several targets at once. */
+  area?: boolean;
+}
+
+/** The target got mana, rage, energy or another power. */
+export interface EnergizeEvent extends SpellEvent {
+  kind: 'energize';
+  type: 'SPELL_ENERGIZE' | 'SPELL_PERIODIC_ENERGIZE';
+  /** The target. */
+  state: UnitState;
+  /** What the target gained. Negative when its combo points start over on another enemy. */
+  amount: number;
+  /** What came on top of `amount` and was lost, because the target reached its maximum. */
+  overenergize: number;
+  /** 0 mana, 1 rage, 2 focus, 3 energy, 4 combo points. There are others. */
+  powerType: number;
+  maxPower: number;
+}
+
+/** The target lost mana, rage, energy or another power. */
+export interface DrainEvent extends SpellEvent {
+  kind: 'drain';
+  type: 'SPELL_DRAIN';
+  /** The target. */
+  state: UnitState;
+  amount: number;
+  /** As in `EnergizeEvent`. */
+  powerType: number;
+  maxPower: number;
+}
+
+/** The source started to cast a spell. The log never tells on whom. */
+export interface CastStartEvent extends TimedEvent {
+  kind: 'castStart';
+  type: 'SPELL_CAST_START';
+  source?: Unit;
+  spell: Spell;
+}
+
+/** The source cast a spell. */
+export interface CastEvent extends TimedEvent {
+  kind: 'cast';
+  type: 'SPELL_CAST_SUCCESS';
+  /** Missing when the log does not tell who did it. */
+  source?: Unit;
+  /** Missing for a spell without a target. */
+  target?: Unit;
+  spell: Spell;
+  /** The source. */
+  state: UnitState;
+}
+
+/** A spell could not be cast. The log only has this for the player who recorded it. */
+export interface CastFailedEvent extends TimedEvent {
+  kind: 'castFailed';
+  type: 'SPELL_CAST_FAILED';
+  source?: Unit;
+  spell: Spell;
+  /** In the language of the game. */
+  reason: string;
+}
+
+/** A buff or a debuff of the target changed. The source is the unit that cast it. */
+export interface AuraEvent extends SpellEvent {
+  kind: 'aura';
+  type:
+    | 'SPELL_AURA_APPLIED'
+    | 'SPELL_AURA_APPLIED_DOSE'
+    | 'SPELL_AURA_REFRESH'
+    | 'SPELL_AURA_REMOVED_DOSE'
+    | 'SPELL_AURA_REMOVED';
+  auraType: AuraType;
+  /** How many times the aura is now stacked. Only for the two `DOSE` types. */
+  stacks?: number;
+  /** What the aura can still absorb. Only for shields. */
+  absorb?: number;
+}
+
+/** An attack of the source ended an aura of the target. A `SPELL_AURA_REMOVED` follows. */
+export interface AuraBrokenEvent extends UnitEvent {
+  kind: 'auraBroken';
+  type: 'SPELL_AURA_BROKEN' | 'SPELL_AURA_BROKEN_SPELL';
+  /** The aura. */
+  spell: Spell;
+  /** The spell of the attack. Missing for a melee hit. */
+  breakingSpell?: Spell;
+  auraType: AuraType;
+}
+
+/** The source removed an aura from the target. The aura also has its own `SPELL_AURA_REMOVED`. */
+export interface DispelEvent extends SpellEvent {
+  kind: 'dispel';
+  type: 'SPELL_DISPEL';
+  removedAura: Spell;
+  auraType: AuraType;
+}
+
+export interface InterruptEvent extends SpellEvent {
+  kind: 'interrupt';
+  type: 'SPELL_INTERRUPT';
+  /** What the target was casting. */
+  interruptedSpell: Spell;
+}
+
+/** The source called the target, which is a pet, a guardian or a totem. */
+export interface SummonEvent extends SpellEvent {
+  kind: 'summon';
+  type: 'SPELL_SUMMON';
+}
+
+/** The source placed the target, which is an object such as a trap. */
+export interface CreateEvent extends SpellEvent {
+  kind: 'create';
+  type: 'SPELL_CREATE';
+}
+
+export interface ResurrectEvent extends SpellEvent {
+  kind: 'resurrect';
+  type: 'SPELL_RESURRECT';
+}
+
+export interface ExtraAttacksEvent extends SpellEvent {
+  kind: 'extraAttacks';
+  type: 'SPELL_EXTRA_ATTACKS';
+  count: number;
+}
+
+/** An item of the target got a temporary enchantment, such as a poison, or lost it. */
+export interface EnchantEvent extends UnitEvent {
+  kind: 'enchant';
+  type: 'ENCHANT_APPLIED' | 'ENCHANT_REMOVED';
+  /** In the language of the game. */
+  enchantName: string;
+  itemId: number;
+  /** In the language of the game. */
+  itemName: string;
+}
+
+interface Death {
+  /** Whether the target only looks dead, as a hunter does with Feign Death. */
+  feigned: boolean;
+}
+
+export interface DeathEvent extends UnitEvent, Death {
+  kind: 'death';
+  type: 'UNIT_DIED' | 'UNIT_DESTROYED';
+}
+
+/** The source struck the killing blow. Most targets also get a `UNIT_DIED`, but not all of them. */
+export interface KillEvent extends UnitEvent, Death {
+  kind: 'kill';
+  type: 'PARTY_KILL';
+}
+
+/** A spell killed the target, whatever its health was. */
+export interface InstakillEvent extends SpellEvent, Death {
+  kind: 'instakill';
+  type: 'SPELL_INSTAKILL';
+}
+
+/** A player at the start of an encounter. */
+export interface CombatantInfoEvent extends TimedEvent {
+  kind: 'combatantInfo';
+  type: 'COMBATANT_INFO';
+  playerGuid: string;
+  /** Tells the class of the player: this game has a single specialization for each class. */
+  specializationId: number;
+  /** Some of the auras that the player already had. Many are missing, even among the raid buffs. */
+  auras: { casterGuid: string; spellId: number }[];
+}
+
+interface Encounter {
+  encounterId: number;
+  /** In the language of the game. */
+  name: string;
+  difficultyId: number;
+  groupSize: number;
+}
+
+export interface EncounterStartEvent extends TimedEvent, Encounter {
+  kind: 'encounterStart';
+  type: 'ENCOUNTER_START';
+  instanceId: number;
+}
+
+export interface EncounterEndEvent extends TimedEvent, Encounter {
+  kind: 'encounterEnd';
+  type: 'ENCOUNTER_END';
+  /** Whether the raid won. */
+  kill: boolean;
+  /** In milliseconds. */
+  duration: number;
+}
+
+/** The player who recorded the log entered an instance or left it. */
+export interface ZoneChangeEvent extends TimedEvent {
+  kind: 'zoneChange';
+  type: 'ZONE_CHANGE';
+  instanceId: number;
+  /** In the language of the game. */
+  name: string;
+  difficultyId: number;
+}
+
+/** The player who recorded the log moved to another map. This never happens inside a raid. */
+export interface MapChangeEvent extends TimedEvent {
+  kind: 'mapChange';
+  type: 'MAP_CHANGE';
+  mapId: number;
+  /** In the language of the game. */
+  name: string;
+  /** The borders of the map. `north` and `south` compare to `x`, `west` and `east` to `y`. */
+  north: number;
+  south: number;
+  west: number;
+  east: number;
+}
+
+/** A player placed a raid marker on the ground. */
+export interface WorldMarkerPlacedEvent extends TimedEvent {
+  kind: 'worldMarkerPlaced';
+  type: 'WORLD_MARKER_PLACED';
+  instanceId: number;
+  /** From 0 to 7. */
+  marker: number;
+  /** As in `UnitState`. */
+  x: number;
+  /** As in `UnitState`. */
+  y: number;
+}
+
+export interface WorldMarkerRemovedEvent extends TimedEvent {
+  kind: 'worldMarkerRemoved';
+  type: 'WORLD_MARKER_REMOVED';
+  /** From 0 to 7. */
+  marker: number;
+}
+
+/**
+ * The start of a recording. A log has several of them if the player started to record again.
+ *
+ * Ignore the time of this event. The game can write it before the last events of the previous
+ * recording, which are up to a few minutes older. All other events are in order.
+ */
+export interface HeaderEvent extends TimedEvent {
+  kind: 'header';
+  type: 'COMBAT_LOG_VERSION';
+  /** The version of the format. */
+  version: number;
+  /**
+   * Whether Advanced Combat Logging was on. Without it, the log does not have any `UnitState`, and
+   * most of its lines cannot be read.
+   */
+  advanced: boolean;
+  gameVersion: string;
+  /** Tells which World of Warcraft wrote the log. Forever has 18. */
+  projectId: number;
+}
+
+/**
+ * What the game wrote on a line of the log.
+ *
+ * `type` is the name that the log gives to the event. The types that mean the same to the analysis
+ * share a `kind`.
+ */
+export type LogEvent =
+  | DamageEvent
+  | DamageLandedEvent
+  | HealEvent
+  | AbsorbEvent
+  | MissEvent
+  | EnergizeEvent
+  | DrainEvent
+  | CastStartEvent
+  | CastEvent
+  | CastFailedEvent
+  | AuraEvent
+  | AuraBrokenEvent
+  | DispelEvent
+  | InterruptEvent
+  | SummonEvent
+  | CreateEvent
+  | ResurrectEvent
+  | ExtraAttacksEvent
+  | EnchantEvent
+  | DeathEvent
+  | KillEvent
+  | InstakillEvent
+  | CombatantInfoEvent
+  | EncounterStartEvent
+  | EncounterEndEvent
+  | ZoneChangeEvent
+  | MapChangeEvent
+  | WorldMarkerPlacedEvent
+  | WorldMarkerRemovedEvent
+  | HeaderEvent;
+
+export type EventType = LogEvent['type'];

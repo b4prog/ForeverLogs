@@ -10,6 +10,9 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    // For Node, which runs some of the code without compiling it: see tools/check-logs.mjs.
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
     "experimentalDecorators": true,
     "importHelpers": true,
     "target": "ES2022",
