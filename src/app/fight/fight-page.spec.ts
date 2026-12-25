@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { routes } from '../app.routes';
@@ -61,12 +61,44 @@ describe('FightPage', () => {
       textBeforeLoading,
       heading: text('h1'),
       lead: text('.lead'),
-      damage: text('app-damage-done tfoot td'),
+      damage: text('app-fight-meter tfoot td'),
       message: text('p:not(.lead)'),
       links: [...page.querySelectorAll('a')].map((link) => [
         link.textContent.trim(),
         link.getAttribute('href'),
       ]),
+    };
+  }
+
+  /** Opens the kill as a visitor does, with the router. */
+  async function open(query: string) {
+    await store();
+    const providers = [provideRouter(routes, withComponentInputBinding())];
+    TestBed.configureTestingModule({ providers });
+    const address = `/logs/${startTime.toString()}/1`;
+    const { fixture } = await RouterTestingHarness.create(address + query);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const links = () => [...page.querySelectorAll<HTMLElement>('nav a')];
+    return {
+      query: () => decodeURIComponent(TestBed.inject(Router).url.replace(address, '')),
+      title: () => TestBed.inject(Title).getTitle(),
+      heading: () => page.querySelector('h2')?.textContent,
+      analyses: () => links().map(({ textContent }) => textContent),
+      current: () =>
+        links()
+          .filter((link) => link.getAttribute('aria-current') === 'page')
+          .map(({ textContent }) => textContent),
+      follow: async (name: string) => {
+        links()
+          .find(({ textContent }) => textContent === name)
+          ?.click();
+        await fixture.whenStable();
+      },
+      change: async (newQuery: string) => {
+        await TestBed.inject(Router).navigateByUrl(address + newQuery);
+        await fixture.whenStable();
+      },
     };
   }
 
@@ -88,19 +120,41 @@ describe('FightPage', () => {
     expect(page.textBeforeLoading).toBe('');
     expect(page).toMatchObject({ heading, lead: `${summary} · ${formatStart(fight)}`, damage });
     expect(page.links[0]).toEqual(['Back to The Deeps', `/logs/${startTime.toString()}`]);
-    expect(TestBed.inject(Title).getTitle()).toBe(`${heading} - ForeverLogs`);
+    expect(TestBed.inject(Title).getTitle()).toBe(`${heading}, damage done - ForeverLogs`);
+  });
+
+  it('shows the analysis that the visitor chooses', async () => {
+    const page = await open('');
+    expect(page.analyses()).toEqual(['Damage done', 'Damage taken', 'Healing']);
+    expect(page.current()).toEqual(['Damage done']);
+    expect(page.heading()).toBe('Damage done');
+    await page.follow('Healing');
+    expect(page.query()).toBe('?show=healing');
+    expect(page.current()).toEqual(['Healing']);
+    expect(page.heading()).toBe('Healing');
+    expect(page.title()).toBe('Frost Warden, try 2, healing - ForeverLogs');
+  });
+
+  it('keeps the player and the part of the fight for another analysis, but nothing else', async () => {
+    const player = `by=ability&player=${MAGE}&from=5&to=40`;
+    const page = await open(`?${player}&ability=Frostbolt&target=250001`);
+    await page.follow('Damage taken');
+    expect(page.query()).toBe(`?${player}&show=damage-taken`);
+    await page.change(`?${player}&show=damage-taken&source=250001`);
+    await page.follow('Damage done');
+    expect(page.query()).toBe(`?${player}&show=damage-done`);
+  });
+
+  it('shows the damage done if the address has something unknown', async () => {
+    const page = await open('?show=replay');
+    expect(page.current()).toEqual(['Damage done']);
+    expect(page.heading()).toBe('Damage done');
   });
 
   it('keeps its title when a filter changes the address', async () => {
-    await store();
-    const providers = [provideRouter(routes, withComponentInputBinding())];
-    TestBed.configureTestingModule({ providers });
-    const address = `/logs/${startTime.toString()}/1`;
-    const harness = await RouterTestingHarness.create(address);
-    await harness.fixture.whenStable();
-    await harness.navigateByUrl(`${address}?by=ability`);
-    await harness.fixture.whenStable();
-    expect(TestBed.inject(Title).getTitle()).toBe('Frost Warden, try 2 - ForeverLogs');
+    const page = await open('?show=healing');
+    await page.change('?show=healing&by=ability');
+    expect(page.title()).toBe('Frost Warden, try 2, healing - ForeverLogs');
   });
 
   it.each([

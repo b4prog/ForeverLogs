@@ -74,26 +74,6 @@ import { ThemePicker } from './theme/theme-picker';
       font-size: 1.125rem;
       text-decoration: none;
     }
-    nav {
-      display: flex;
-      gap: 0.5rem;
-    }
-    nav a {
-      padding: 0.25rem 0.5rem;
-      color: var(--text-muted);
-      text-decoration: none;
-    }
-    nav a:hover {
-      color: var(--text);
-    }
-    nav a[aria-current] {
-      color: var(--text);
-      /* Older Safari versions ignore a color or a thickness in the text-decoration shorthand. */
-      text-decoration: underline;
-      text-decoration-color: var(--accent);
-      text-decoration-thickness: 3px;
-      text-underline-offset: 0.5em;
-    }
     app-theme-picker {
       margin-left: auto;
     }

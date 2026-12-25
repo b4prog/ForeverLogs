@@ -1,6 +1,6 @@
 // Reads the combat logs of a folder with the code of the site, and lists the tries that it finds, with
-// the damage of the raid. Fails if it cannot read a line, if a fight misses something or changes when
-// the site stores it, or if it is too slow. Run it with `make check-logs`.
+// the damage and the healing of the raid. Fails if it cannot read a line, if a fight misses something or
+// changes when the site stores it, or if it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -22,7 +22,8 @@ registerHooks({
   },
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
-const { findDamageDone } = await import('../src/app/combat-log/find-damage');
+const { findDamageDone, findDamageTaken } = await import('../src/app/combat-log/find-damage');
+const { findHealing } = await import('../src/app/combat-log/find-healing');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
@@ -40,6 +41,7 @@ let tries = 0;
 let kills = 0;
 for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
   console.log(log);
+  console.log('   pull   time  damage done  damage taken    healing');
   const file = await openAsBlob(join(folder, log));
   megabytes += file.size / 1_000_000;
   for await (const found of findFights(file)) {
@@ -110,15 +112,23 @@ function describe(fight) {
   const time = `${minutes.padStart(2)}:${(duration % 60).toString().padStart(2, '0')}`;
   const left = bosses.map((boss) => `${boss.name} ${percentage(boss.health, boss.maxHealth)}`);
   const end = result === 'kill' ? '' : ` (${left.join(', ') || 'no boss was hurt'})`;
-  const damage = findDamageDone(fight).reduce((sum, { amount }) => sum + amount, 0);
-  return `  ${clock}  ${time}  ${damage.toLocaleString('en-US').padStart(9)}  ${result}  ${name}${end}`;
+  const [done, taken, healing] = [findDamageDone, findDamageTaken, findHealing].map((find) =>
+    addUp(find(fight)).toLocaleString('en-US'),
+  );
+  const amounts = `${done.padStart(11)}  ${taken.padStart(12)}  ${healing.padStart(9)}`;
+  return `  ${clock}  ${time}  ${amounts}  ${result}  ${name}${end}`;
+}
+
+function addUp(hits, key = 'amount') {
+  return hits.reduce((sum, hit) => sum + hit[key], 0);
 }
 
 function percentage(part, total) {
   return `${Math.round((100 * part) / total)}%`;
 }
 
-function findProblems({ players, owners, events }) {
+function findProblems(fight) {
+  const { players, owners, events } = fight;
   const nameless = players.filter(({ name }) => !name);
   const unknownClasses = players.filter(({ playerClass }) => !playerClass);
   const lostHits = events.filter(
@@ -128,7 +138,24 @@ function findProblems({ players, owners, events }) {
     ...nameless.map(() => 'Players without a name'),
     ...unknownClasses.map(() => 'Players of a class that the site does not know'),
     ...lostHits.map(({ source }) => `Hits without a player, from ${source.name}`),
+    ...(doShieldsMatch(fight)
+      ? []
+      : ['Tries whose shields absorbed more or less than the hits say']),
   ];
+}
+
+/**
+ * Whether shields absorbed as much as the hits on players say. If not, the site misses hits or counts
+ * some twice.
+ */
+function doShieldsMatch(fight) {
+  const { events, endTime } = fight;
+  const shields = events.filter(
+    ({ kind, target, time }) => kind === 'absorb' && isPlayer(target.guid) && time <= endTime,
+  );
+  // Blessing of Sacrifice also takes away a part of a hit, and is no shield.
+  const hasSplitDamage = events.some(({ type }) => type === 'DAMAGE_SPLIT');
+  return hasSplitDamage || addUp(shields, 'amount') === addUp(findDamageTaken(fight), 'absorbed');
 }
 
 /** Whether a player controls the unit and the site does not know which one. */

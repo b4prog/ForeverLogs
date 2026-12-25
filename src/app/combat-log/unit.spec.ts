@@ -3,6 +3,7 @@ import {
   isControlledByPlayer,
   isCreature,
   isHostile,
+  isPet,
   isPlayer,
   isRaidMember,
 } from './unit';
@@ -10,14 +11,13 @@ import {
 // Every name and every identifier of a player or a creature in this file is invented.
 describe('unit', () => {
   it.each([
-    ['Player-5001-0A1B2C3D', true, false],
-    ['Creature-0-5001-3052-41-250001-00004D5E6F', false, true],
-    ['Vehicle-0-5001-3052-41-250002-00004D5E70', false, true],
-    ['Pet-0-5001-3052-41-165001-0100000001', false, false],
-    ['GameObject-0-5001-3052-41-180001-00004D5E71', false, false],
-  ])('tells the type of %s', (guid, player, creature) => {
-    expect(isPlayer(guid)).toBe(player);
-    expect(isCreature(guid)).toBe(creature);
+    ['Player-5001-0A1B2C3D', [true, false, false]],
+    ['Pet-0-5001-3052-41-165001-0100000001', [false, true, false]],
+    ['Creature-0-5001-3052-41-250001-00004D5E6F', [false, false, true]],
+    ['Vehicle-0-5001-3052-41-250002-00004D5E70', [false, false, true]],
+    ['GameObject-0-5001-3052-41-180001-00004D5E71', [false, false, false]],
+  ])('tells the type of %s', (guid, expected) => {
+    expect([isPlayer(guid), isPet(guid), isCreature(guid)]).toEqual(expected);
   });
 
   it('gives the same ID to creatures of the same kind', () => {

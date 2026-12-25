@@ -14,12 +14,13 @@ import { describeTry, nameTry } from '../library/describe-try';
 import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
-import { DamageDone } from './damage-done';
+import { ANALYSES, DAMAGE_DONE } from './analysis';
+import { FightMeter } from './fight-meter';
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [DamageDone, RouterLink],
+  imports: [FightMeter, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -28,7 +29,19 @@ import { DamageDone } from './damage-done';
       <h1>{{ nameTry(summary) }}</h1>
       <p class="lead">{{ describeTry(summary) }} · {{ formatStart(summary) }}</p>
       @if (fight.hasValue()) {
-        <app-damage-done [fight]="fight.value()" />
+        <nav aria-label="Analyses of this try">
+          @for (option of analyses; track option.id) {
+            <a
+              [routerLink]="[]"
+              [queryParams]="{ show: option.id, ability: null, target: null, source: null }"
+              queryParamsHandling="merge"
+              scroll="manual"
+              [attr.aria-current]="option === analysis() ? 'page' : null"
+              >{{ option.name }}</a
+            >
+          }
+        </nav>
+        <app-fight-meter [fight]="fight.value()" [analysis]="analysis()" />
       } @else if (fight.error()) {
         <p>
           This browser could not open the try. If that happens again, delete the log and import its
@@ -50,6 +63,10 @@ import { DamageDone } from './damage-done';
     h1 {
       margin-top: 1rem;
     }
+    /* The text of the first link is in line with the rest of the page. */
+    nav {
+      margin: 2rem -0.5rem 1.5rem;
+    }
   `,
 })
 export class FightPage {
@@ -66,6 +83,14 @@ export class FightPage {
   /** The position of the fight in the log, which the address of the page has. */
   readonly position = input.required({ transform: numberAttribute });
 
+  /** What to show of the fight, which the address of the page can have. */
+  readonly show = input<string>();
+
+  protected readonly analyses = ANALYSES;
+  protected readonly analysis = computed(
+    () => ANALYSES.find(({ id }) => id === this.show()) ?? DAMAGE_DONE,
+  );
+
   protected readonly log = computed(() => this.library.find(this.startTime()));
   protected readonly summary = computed(
     () => numberTries(this.log()?.fights ?? [])[this.position()],
@@ -79,7 +104,8 @@ export class FightPage {
     const title = inject(Title);
     effect(() => {
       const summary = this.summary();
-      title.setTitle(`${summary ? nameTry(summary) : 'Try'} - ForeverLogs`);
+      const name = summary && `${nameTry(summary)}, ${this.analysis().name.toLowerCase()}`;
+      title.setTitle(`${name ?? 'Try'} - ForeverLogs`);
     });
   }
 }

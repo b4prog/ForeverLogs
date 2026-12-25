@@ -8,13 +8,11 @@ import {
   RouterLink,
 } from '@angular/router';
 import type { Fight } from '../combat-log/fight';
-import { findDamageDone } from '../combat-log/find-damage';
-import { creatureId } from '../combat-log/unit';
-import { assertNever } from '../shared/assert-never';
+import type { Analysis } from './analysis';
 import { countPerSecond } from './chart-scale';
 import { type FilterOption, FilterSelect } from './filter-select';
 import { formatDecimal, formatPercentage, formatWhole } from './format-number';
-import { addGroups, groupHits, type Grouping, type HitGroup } from './group-hits';
+import { addGroups, groupHits, type Grouping, type HitGroup, nameGroup } from './group-hits';
 import { type MeterColumn, type MeterRow, MeterTable } from './meter-table';
 import { namePlayer } from './name-player';
 import { TimeChart } from './time-chart';
@@ -28,64 +26,59 @@ import {
   writeRange,
 } from './time-range';
 
-const GROUPINGS: readonly Grouping[] = ['player', 'ability', 'target'];
-
-const GROUPING_NAMES: Readonly<Record<Grouping, string>> = {
-  player: 'Player',
-  ability: 'Ability',
-  target: 'Target',
+const NAMES: Readonly<Record<Grouping, { one: string; all: string }>> = {
+  player: { one: 'Player', all: 'All players' },
+  ability: { one: 'Ability', all: 'All abilities' },
+  target: { one: 'Target', all: 'All targets' },
+  source: { one: 'Source', all: 'All sources' },
 };
 
 /** In milliseconds. Browsers refuse to change the address of a page too often. */
 const SAVE_DELAY = 300;
 
 /**
- * Shows who hurt which enemies, and with what.
+ * Shows an analysis of a fight, such as who hurt which enemies and with what.
  *
  * What the visitor chooses is in the address of the page. So it stays after a refresh, and the back
  * button goes back to the choice before.
  */
 @Component({
-  selector: 'app-damage-done',
+  selector: 'app-fight-meter',
   imports: [FilterSelect, MeterTable, RouterLink, TimeChart],
   host: { '(window:popstate)': 'forgetRange()' },
   template: `
-    <h2>Damage done</h2>
+    @let analysis = this.analysis();
+    <h2 class="visually-hidden">{{ analysis.name }}</h2>
     @if (allHits().length > 0) {
       <div class="filters">
-        <app-filter-select
-          label="Player"
-          all="All players"
-          [options]="playerOptions()"
-          [selected]="player()?.id"
-          (chosen)="open(choosePlayer($event))"
-        />
-        <app-filter-select
-          label="Target"
-          all="All targets"
-          [options]="targets()"
-          [selected]="target()?.id"
-          (chosen)="open(chooseTarget($event))"
-        />
+        @for (filter of filters(); track filter.grouping) {
+          <app-filter-select
+            [label]="names[filter.grouping].one"
+            [all]="names[filter.grouping].all"
+            [options]="filter.options"
+            [selected]="filter.choice?.id"
+            (chosen)="open(choose(filter.grouping, $event))"
+          />
+        }
       </div>
     }
     @if (hits().length > 0) {
       <app-time-chart
-        label="Damage per second"
+        [label]="analysis.amount + ' per second'"
         [values]="perSecond()"
         [duration]="duration()"
         [(range)]="range"
       />
-      <div class="groupings" role="group" aria-labelledby="damage-by">
-        <span id="damage-by">Damage by</span>
-        @for (option of groupings; track option) {
+      <div class="groupings" role="group" aria-labelledby="amount-by">
+        <span id="amount-by">{{ analysis.amount }} by</span>
+        @for (option of analysis.groupings; track option) {
           <a
             [routerLink]="[]"
             [queryParams]="{ by: option }"
             queryParamsHandling="merge"
             scroll="manual"
             [attr.aria-current]="option === grouping() || null"
-            >{{ groupingNames[option] }}</a
+            >{{ names[option].one }}</a
           >
         }
       </div>
@@ -94,17 +87,17 @@ const SAVE_DELAY = 300;
     @if (rows().length > 0) {
       <app-meter-table
         [label]="tableLabel()"
-        [nameLabel]="groupingNames[grouping()]"
+        [nameLabel]="names[grouping()].one"
         [columns]="columns()"
         [rows]="rows()"
         [total]="total()"
       />
+      @if (analysis.note; as note) {
+        <p class="note">{{ note }}</p>
+      }
     }
   `,
   styles: `
-    h2 {
-      margin-block: 2.5rem 1rem;
-    }
     .filters {
       display: flex;
       flex-wrap: wrap;
@@ -144,51 +137,63 @@ const SAVE_DELAY = 300;
     p {
       margin: 0;
     }
+    .note {
+      margin-top: 0.75rem;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
     @media (max-width: 26rem) {
+      app-filter-select,
       .groupings span {
         width: 100%;
       }
     }
   `,
 })
-export class DamageDone {
+export class FightMeter {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly address = toSignal(this.route.queryParamMap, { requireSync: true });
 
   readonly fight = input.required<Fight>();
+  readonly analysis = input.required<Analysis>();
+
+  protected readonly names = NAMES;
   protected readonly duration = computed(() => measureFight(this.fight()));
 
   /** By GUID. */
   private readonly players = computed(
     () => new Map(this.fight().players.map((player) => [player.guid, player])),
   );
-  protected readonly allHits = computed(() => findDamageDone(this.fight()));
+  protected readonly allHits = computed(() => this.analysis().find(this.fight()));
 
-  protected readonly playerOptions = computed(() =>
-    this.fight()
-      .players.filter(({ name }) => name !== undefined)
-      .map((player) => ({ id: player.guid, name: namePlayer(player) }))
-      .sort((player, other) => player.name.localeCompare(other.name)),
-  );
-  protected readonly targets = computed(() =>
-    groupHits(this.allHits(), 'target', this.players()).sort(
-      (target, other) => other.amount - target.amount,
-    ),
+  /** What the visitor can choose one of. */
+  private readonly options = computed(() =>
+    this.analysis().groupings.map((grouping) => ({
+      grouping,
+      options: grouping === 'player' ? this.listPlayers() : this.listGroups(grouping),
+    })),
   );
 
-  /** The player that the visitor chose. */
-  protected readonly player = computed(() => this.findChoice('player', this.playerOptions()));
+  /** The same, with what the visitor chose. */
+  protected readonly filters = computed(() =>
+    this.options().map(({ grouping, options }) => {
+      const choice = this.address().get(grouping);
+      return { grouping, options, choice: options.find(({ id }) => id === choice) };
+    }),
+  );
 
-  /** The kind of creature that the visitor chose. */
-  protected readonly target = computed(() => this.findChoice('target', this.targets()));
-
-  protected readonly groupings = GROUPINGS;
-  protected readonly groupingNames = GROUPING_NAMES;
   protected readonly grouping = computed(() => {
     const by = this.address().get('by');
-    return GROUPINGS.find((grouping) => grouping === by) ?? 'player';
+    return this.analysis().groupings.find((grouping) => grouping === by) ?? 'player';
   });
+
+  /** What tells more about a single row: something else that the visitor did not choose one of yet. */
+  private readonly nextGrouping = computed(
+    () =>
+      this.filters().find(({ grouping, choice }) => grouping !== this.grouping() && !choice)
+        ?.grouping,
+  );
 
   private readonly savedRange = computed(
     () => readRange(this.address().get('from'), this.address().get('to'), this.duration()),
@@ -198,11 +203,10 @@ export class DamageDone {
 
   /** What the visitor chose of the whole fight. The chart shows it. */
   protected readonly hits = computed(() => {
-    const [player, target] = [this.player(), this.target()];
-    return this.allHits().filter(
-      (hit) =>
-        (!player || hit.player === player.id) &&
-        (!target || creatureId(hit.target.guid) === target.id),
+    const players = this.players();
+    const chosen = this.filters().filter(({ choice }) => choice);
+    return this.allHits().filter((hit) =>
+      chosen.every(({ grouping, choice }) => nameGroup(hit, grouping, players).id === choice?.id),
     );
   });
   protected readonly perSecond = computed(() => countPerSecond(this.hits(), this.duration()));
@@ -215,36 +219,33 @@ export class DamageDone {
   protected readonly total = computed(() => addGroups('Total', this.groups()));
 
   protected readonly columns = computed<MeterColumn<HitGroup>[]>(() => {
+    const { amount: label, columns } = this.analysis();
     const total = this.total().amount || 1;
     const seconds = countSeconds(this.range(), this.duration());
     return [
-      { label: 'Damage', value: ({ amount }) => amount, format: formatWhole },
+      { label, value: ({ amount }) => amount, format: formatWhole },
       { label: 'Share', value: ({ amount }) => amount / total, format: formatPercentage },
       { label: 'Per second', value: ({ amount }) => amount / seconds, format: formatDecimal },
-      { label: 'Hits', value: ({ hits }) => hits, format: formatWhole },
-      { label: 'Average hit', value: ({ amount, hits }) => amount / hits, format: formatWhole },
-      {
-        label: 'Critical',
-        value: ({ criticalHits, hits }) => criticalHits / hits,
-        format: formatPercentage,
-      },
+      ...columns,
     ];
   });
   protected readonly rows = computed(() => this.groups().map((group) => this.showGroup(group)));
   protected readonly tableLabel = computed(() => {
-    const choices = [this.player(), this.target()].flatMap((choice) => choice?.name ?? []);
-    return [`Damage by ${this.grouping()}`, ...choices].join(', ');
+    const choices = this.filters().flatMap(({ choice }) => choice?.name ?? []);
+    return [`${this.analysis().name} by ${this.grouping()}`, ...choices].join(', ');
   });
 
-  /** Explains why there is nothing to show. */
+  /** Explains why there is nothing to show, such as `Ilvara did no damage to Ice Queen in this try.` */
   protected readonly nothing = computed(() => {
     if (this.groups().length > 0) {
       return '';
     }
-    const who = this.player()?.name ?? 'The raid';
-    const target = this.target();
+    const { amount, verb, preposition } = this.analysis();
+    const [player, ability, unit] = this.filters().map(({ choice }) => choice?.name);
+    const what = `${ability ? `${ability} ` : ''}${amount.toLowerCase()}`;
+    const whom = unit ? ` ${preposition} ${unit}` : '';
     const when = isWholeFight(this.range(), this.duration()) ? 'try' : 'part of the fight';
-    return `${who} did no damage${target ? ` to ${target.name}` : ''} in this ${when}.`;
+    return `${player ?? 'The raid'} ${verb} no ${what}${whom} in this ${when}.`;
   });
 
   constructor() {
@@ -282,49 +283,51 @@ export class DamageDone {
     });
   }
 
-  /** Changes to the abilities if the table would only have the player. */
-  protected choosePlayer(player?: string): Params {
-    const isAlone = player !== undefined && this.grouping() === 'player';
-    return { player, by: isAlone ? 'ability' : this.grouping() };
+  /**
+   * Shows only one player, ability, target or source, or all of them again if there is no ID. Changes to
+   * another grouping if the table would only have that one.
+   */
+  protected choose(grouping: Grouping, id?: string): Params {
+    const isAlone = id !== undefined && grouping === this.grouping();
+    const next = isAlone ? this.nextGrouping() : undefined;
+    return { [grouping]: id, by: next ?? this.grouping() };
   }
 
-  /** Changes to who hurt the target, or with what, if the table would only have the target. */
-  protected chooseTarget(target?: string): Params {
-    const isAlone = target !== undefined && this.grouping() === 'target';
-    const next = this.player() ? 'ability' : 'player';
-    return { target, by: isAlone ? next : this.grouping() };
+  /** Every player, so that the list is the same for each analysis. */
+  private listPlayers(): FilterOption[] {
+    return this.fight()
+      .players.filter(({ name }) => name !== undefined)
+      .map(({ guid, name }) => ({ id: guid, name: namePlayer(name) }))
+      .sort((player, other) => player.name.localeCompare(other.name));
   }
 
-  /** Gives what the address has if it is one of the options. */
-  private findChoice(name: string, options: readonly FilterOption[]): FilterOption | undefined {
-    const choice = this.address().get(name);
-    return options.find(({ id }) => id === choice);
+  /** The most important ones come first. */
+  private listGroups(grouping: Grouping): FilterOption[] {
+    return groupHits(this.allHits(), grouping, this.players())
+      .sort((group, other) => other.amount - group.amount)
+      .map(({ id, name, detail, playerClass }) => ({
+        id,
+        name: detail && !playerClass ? `${name} (${detail})` : name,
+      }));
   }
 
   private showGroup(group: HitGroup): HitGroup & MeterRow {
-    const { playerClass, pet } = group;
+    const { playerClass } = group;
     return {
       ...group,
-      detail: playerClass ?? pet,
       color: playerClass && `var(--${playerClass.toLowerCase()})`,
       link: this.linkTo(group),
     };
   }
 
-  /** What shows more of a group. There is none for an ability, or for a player without a name. */
+  /**
+   * What shows more of a group. There is none for a player without a name, and none if the visitor chose
+   * one of everything.
+   */
   private linkTo({ id }: HitGroup): Params | undefined {
     const grouping = this.grouping();
-    switch (grouping) {
-      case 'player':
-        return this.playerOptions().some((option) => option.id === id)
-          ? this.choosePlayer(id)
-          : undefined;
-      case 'ability':
-        return undefined;
-      case 'target':
-        return this.chooseTarget(id);
-      default:
-        return assertNever(grouping);
-    }
+    const options = this.filters().find((filter) => filter.grouping === grouping)?.options;
+    const isOption = options?.some((option) => option.id === id);
+    return isOption && this.nextGrouping() ? this.choose(grouping, id) : undefined;
   }
 }

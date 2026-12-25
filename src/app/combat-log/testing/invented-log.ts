@@ -10,6 +10,7 @@ export const WARLOCK = 'Player-5001-0F0E0D0C';
 export const BOSS = 'Creature-0-5001-3052-41-250001-00004D5E6F';
 export const OTHER_BOSS = 'Creature-0-5001-3052-41-250002-00004D5E70';
 export const IMP = 'Creature-0-5001-3052-41-250003-00004D5E71';
+export const WOLF = 'Pet-0-5001-3052-41-165001-0100000001';
 
 const NAMES = new Map([
   [MAGE, 'Ilvara-Dawnwhisper-Normal-EU'],
@@ -17,6 +18,7 @@ const NAMES = new Map([
   [BOSS, 'Frost Warden'],
   [OTHER_BOSS, 'Ice Queen'],
   [IMP, 'Imp'],
+  [WOLF, 'Greyfang'],
 ]);
 
 export const START = 'ENCOUNTER_START,3999,"Frost Warden",243,10,3052';
@@ -53,6 +55,8 @@ export function state(
 }
 
 const FROSTBOLT = '116,"Frostbolt",16';
+const HEAL = '2054,"Heal",2';
+const SHIELD = '17,"Power Word: Shield",2';
 
 interface Damage {
   /** The fields of the spell. */
@@ -60,6 +64,8 @@ interface Damage {
   amount?: number;
   /** The log writes -1 when there is none. */
   overkill?: number;
+  resisted?: number;
+  blocked?: number;
   absorbed?: number;
   critical?: boolean;
 }
@@ -79,8 +85,40 @@ export function melee(source: string, target: string, damage: Damage = {}): stri
   return `SWING_DAMAGE,${source},${target},${state(source)},${amounts(damage)}`;
 }
 
-function amounts({ amount = 100, overkill = -1, absorbed = 0, critical = false }: Damage): string {
-  return [amount, amount, overkill, '16,0,0', absorbed, critical ? '1' : 'nil', 'nil,nil'].join();
+/** The other event of the same hit, which has the state of the target. */
+export function meleeLanded(source: string, target: string, damage: Damage = {}): string {
+  return `SWING_DAMAGE_LANDED,${source},${target},${state(target)},${amounts(damage)}`;
+}
+
+function amounts({
+  amount = 100,
+  overkill = -1,
+  resisted = 0,
+  blocked = 0,
+  absorbed = 0,
+  critical = false,
+}: Damage): string {
+  const parts = [amount, amount, overkill, 16, resisted, blocked, absorbed];
+  return [...parts, critical ? '1' : 'nil', 'nil,nil'].join();
+}
+
+export function heal(
+  source: string,
+  target: string,
+  { spell = HEAL, amount = 100, overhealing = 0, critical = false } = {},
+): string {
+  const parts = [amount, amount, overhealing, 0, critical ? '1' : 'nil'];
+  return `SPELL_HEAL,${source},${target},${spell},${state(target)},${parts.join()}`;
+}
+
+/** A shield absorbs this much of a melee hit. */
+export function absorb(attacker: string, target: string, caster: string, amount: number): string {
+  return `SPELL_ABSORBED,${attacker},${target},${caster},${SHIELD},${amount.toString()},900,1`;
+}
+
+/** The change to a shield, which can now absorb this much. */
+export function shield(change: string, caster: string, target: string, rest: number): string {
+  return `SPELL_AURA_${change},${caster},${target},${SHIELD},BUFF,${rest.toString()}`;
 }
 
 export function aura(change: string, source: string, target: string, spellId = 10157): string {

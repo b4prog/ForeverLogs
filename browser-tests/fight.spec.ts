@@ -46,7 +46,7 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
       'Frostbolt 700 100.0% 25.0 1 700 0.0%',
       'Total 700 100.0% 25.0 1 700 0.0%',
     );
-    await expect(page.getByRole('region', { name: /^Damage by ability/ })).toBeFocused();
+    await expect(page.getByRole('region', { name: /^Damage done by ability/ })).toBeFocused();
     await page.goBack();
     await expect(page.getByRole('link', { name: 'Ilvara Dawnwhisper' })).toBeVisible();
     await expect(page.getByText('0:17 to 0:45')).toBeVisible();

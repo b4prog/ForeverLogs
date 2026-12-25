@@ -37,7 +37,6 @@ describe('MeterTable', () => {
     const label = 'Damage by player';
     await setInputs({ label, nameLabel: 'Player', columns, rows: [mage, warlock, druid], total });
     const table = fixture.nativeElement as HTMLElement;
-    const buttons = [...table.querySelectorAll('button')];
     const texts = (parent: ParentNode, selector: string) =>
       [...parent.querySelectorAll(selector)].map((element) =>
         element.textContent.replace(/\s+/g, ' ').trim(),
@@ -59,6 +58,7 @@ describe('MeterTable', () => {
           (title) => `${title.textContent.trim()} ${title.getAttribute('aria-sort') ?? ''}`,
         ),
       sortBy: async (title: string) => {
+        const buttons = [...table.querySelectorAll('button')];
         buttons.find(({ textContent }) => textContent === title)?.click();
         await fixture.whenStable();
       },
@@ -96,6 +96,17 @@ describe('MeterTable', () => {
     await sortBy('Player');
     expect(names()).toEqual(['Élune', 'Ilvara Mage', 'Morthan']);
     expect(order()).toEqual(['Player ascending']);
+  });
+
+  it('keeps the order that the visitor chose until there are other columns', async () => {
+    const { sortBy, order, setInputs } = await render();
+    await sortBy('Hits');
+    await setInputs({ columns: [...columns] });
+    expect(order()).toEqual(['Hits descending']);
+    await setInputs({
+      columns: columns.map((column) => ({ ...column, label: `${column.label}!` })),
+    });
+    expect(order()).toEqual(['Damage! descending']);
   });
 
   it('keeps the focus when the link that has it goes away', async () => {
