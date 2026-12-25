@@ -34,6 +34,7 @@ const mageState = {
   x: 1210.25,
   y: -310.5,
   facing: 3.1416,
+  level: 60,
 };
 
 const BOSS_STATE =
@@ -46,6 +47,7 @@ const bossState = {
   x: 1198,
   y: -302.75,
   facing: 0.7854,
+  level: 63,
 };
 
 /** Reads an event that happened on December 24, 2026 at 20:30:15.250 in UTC+1. */

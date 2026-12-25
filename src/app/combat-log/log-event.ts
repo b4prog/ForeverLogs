@@ -37,6 +37,11 @@ export interface UnitState {
   y: number;
   /** In radians. */
   facing: number;
+  /**
+   * The level of a creature. The boss of a raid has 63, and so do some invisible creatures that only
+   * cast its spells. For a player, this is the average level of the equipped items instead.
+   */
+  level: number;
 }
 
 export type AuraType = 'BUFF' | 'DEBUFF';
@@ -341,7 +346,7 @@ export interface CombatantInfoEvent extends TimedEvent {
   auras: { casterGuid: string; spellId: number }[];
 }
 
-interface Encounter {
+export interface Encounter {
   encounterId: number;
   /** In the language of the game. */
   name: string;

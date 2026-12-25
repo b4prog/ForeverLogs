@@ -27,27 +27,27 @@ make start
 
 `make start` installs the dependencies the first time, then serves the site on <http://localhost:4200>.
 
-| Command             | What it does                                       |
-| ------------------- | -------------------------------------------------- |
-| `make`              | List the available tasks                           |
-| `make install`      | Install the dependencies                           |
-| `make start`        | Serve the site and reload on changes               |
-| `make build`        | Build the site into `dist/`                        |
-| `make test`         | Run the unit tests once                            |
-| `make test-watch`   | Run the unit tests again on every change           |
-| `make lint`         | Report code problems                               |
-| `make lint-fix`     | Fix the code problems that ESLint can fix          |
-| `make format`       | Format every file                                  |
-| `make format-check` | Report files that are not formatted                |
-| `make check`        | Run everything that CI runs                        |
-| `make check-logs`   | Read your own combat logs and report problems      |
-| `make clean`        | Remove every generated file, dependencies included |
+| Command             | What it does                                        |
+| ------------------- | --------------------------------------------------- |
+| `make`              | List the available tasks                            |
+| `make install`      | Install the dependencies                            |
+| `make start`        | Serve the site and reload on changes                |
+| `make build`        | Build the site into `dist/`                         |
+| `make test`         | Run the unit tests once                             |
+| `make test-watch`   | Run the unit tests again on every change            |
+| `make lint`         | Report code problems                                |
+| `make lint-fix`     | Fix the code problems that ESLint can fix           |
+| `make format`       | Format every file                                   |
+| `make format-check` | Report files that are not formatted                 |
+| `make check`        | Run everything that CI runs                         |
+| `make check-logs`   | List the tries in your own logs and report problems |
+| `make clean`        | Remove every generated file, dependencies included  |
 
 ### Combat logs
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
 
-`make check-logs` reads every log in that folder with the code of the site. It lists the types of lines that the site cannot read, for example after an update of the game, and fails if there are any or if 100 MB take more than 3 seconds. You can also give it another folder:
+`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds. It reports what the site cannot read or does not know, for example after an update of the game. It fails if there is anything to report or if 100 MB take more than 3 seconds. You can also give it another folder:
 
 ```bash
 make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"

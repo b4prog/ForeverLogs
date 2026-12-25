@@ -1,0 +1,66 @@
+import type { AuraEvent, Encounter, LogEvent, WorldMarkerPlacedEvent } from './log-event';
+
+export type PlayerClass =
+  'Druid' | 'Hunter' | 'Mage' | 'Paladin' | 'Priest' | 'Rogue' | 'Shaman' | 'Warlock' | 'Warrior';
+
+/** A member of the raid. */
+export interface Player {
+  guid: string;
+  /** As in `Unit`. Missing when the log does not name the player before the end of the fight. */
+  name?: string;
+  /** Missing for a class that the site does not know. */
+  playerClass?: PlayerClass;
+}
+
+export interface Boss {
+  guid: string;
+  /** In the language of the game. */
+  name: string;
+  /** What was left at the end of the fight. */
+  health: number;
+  maxHealth: number;
+}
+
+/** A fight is unfinished when the log does not have its end. It stops with the last event of a boss. */
+export type FightResult = 'kill' | 'wipe' | 'unfinished';
+
+/**
+ * A try at an encounter, from the pull to the kill or the wipe.
+ *
+ * The site keeps the fights of a log and drops the rest. So a fight also has everything from before the
+ * pull that the analysis needs: names, owners, auras and markers.
+ */
+export interface Fight extends Encounter {
+  instanceId: number;
+  /** As the time of an event. */
+  startTime: number;
+  /** As the time of an event. The last events come up to 100 ms later: see `events`. */
+  endTime: number;
+  result: FightResult;
+  players: Player[];
+  /**
+   * The bosses that the raid hurt, in that order. There is none if the raid did not hurt any, as in a
+   * pull by mistake.
+   */
+  bosses: Boss[];
+  /**
+   * The GUID of who controls a pet, a guardian, a totem or a trap, by the GUID of that unit. The
+   * enemies have some too.
+   *
+   * An enemy that a player took control of also has an owner, even at the times when nobody controls
+   * it. Use `isControlledByPlayer` to know whose side it is on.
+   */
+  owners: Map<string, string>;
+  /**
+   * The auras that the units of the fight already had at the pull. Each is the last event that changed
+   * the aura, so reading them before `events` gives the auras at any time of the fight.
+   */
+  auras: AuraEvent[];
+  /** The raid markers that were already on the ground at the pull. */
+  markers: WorldMarkerPlacedEvent[];
+  /**
+   * All the events from the start of the encounter to its end, and those of the next 100 ms. The log
+   * often has the killing blow after the end, and it always has the death of the boss after it.
+   */
+  events: LogEvent[];
+}
