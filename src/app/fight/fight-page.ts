@@ -6,6 +6,7 @@ import {
   input,
   numberAttribute,
   resource,
+  viewChild,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -34,20 +35,14 @@ const VIEWS = [...ANALYSES, { id: 'deaths', name: 'Deaths' }];
       <p class="lead">{{ describeTry(summary) }} · {{ formatStart(summary) }}</p>
       @if (fight.hasValue()) {
         <nav aria-label="Analyses of this try">
-          @for (option of views; track option.id) {
+          @for (link of links(); track link.id) {
             <a
               [routerLink]="[]"
-              [queryParams]="{
-                show: option.id,
-                ability: null,
-                target: null,
-                source: null,
-                death: null,
-              }"
+              [queryParams]="link.choices"
               queryParamsHandling="merge"
               scroll="manual"
-              [attr.aria-current]="option === view() ? 'page' : null"
-              >{{ option.name }}</a
+              [attr.aria-current]="link.id === view().id ? 'page' : null"
+              >{{ link.name }}</a
             >
           }
         </nav>
@@ -100,12 +95,26 @@ export class FightPage {
   /** What to show of the fight, which the address of the page can have. */
   readonly show = input<string>();
 
-  protected readonly views = VIEWS;
   protected readonly view = computed(
     () => VIEWS.find(({ id }) => id === this.show()) ?? DAMAGE_DONE,
   );
   /** Missing for a view that is not about adding up hits. */
   protected readonly analysis = computed(() => ANALYSES.find(({ id }) => id === this.view().id));
+
+  private readonly meter = viewChild(FightMeter);
+  /**
+   * The links to the views. The player and the part of the fight stay, and the other choices only fit the
+   * view that has them. The part can be so new that the address does not have it yet.
+   */
+  protected readonly links = computed(() => {
+    const forgotten = { ability: null, target: null, source: null, death: null };
+    const range = this.meter()?.rangeChoices();
+    return VIEWS.map(({ id, name }) => ({
+      id,
+      name,
+      choices: { show: id, ...forgotten, ...range },
+    }));
+  });
 
   protected readonly log = computed(() => this.library.find(this.startTime()));
   protected readonly summary = computed(

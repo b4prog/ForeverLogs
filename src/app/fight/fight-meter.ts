@@ -194,6 +194,8 @@ export class FightMeter {
     { equal: isSameRange },
   );
   protected readonly range = linkedSignal(() => this.savedRange());
+  /** What the address has for this range, or will have once it stays the same for a while. */
+  readonly rangeChoices = computed(() => writeRange(this.range(), this.duration()));
 
   /** What the visitor chose of the whole fight. The chart shows it. */
   protected readonly hits = computed(() => {
@@ -262,7 +264,7 @@ export class FightMeter {
 
   private saveRange(): void {
     if (!isSameRange(this.range(), this.savedRange())) {
-      this.address.change(writeRange(this.range(), this.duration()), { replaceUrl: true });
+      this.address.change(this.rangeChoices(), { replaceUrl: true });
     }
   }
 

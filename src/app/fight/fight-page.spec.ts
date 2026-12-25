@@ -95,6 +95,15 @@ describe('FightPage', () => {
           ?.click();
         await fixture.whenStable();
       },
+      /** Moves the end of the slider under the chart. */
+      slideTo: async (second: number) => {
+        const input = page.querySelector<HTMLInputElement>('[aria-label=End]');
+        if (input) {
+          input.valueAsNumber = second;
+          input.dispatchEvent(new Event('input'));
+        }
+        await fixture.whenStable();
+      },
       change: async (newQuery: string) => {
         await TestBed.inject(Router).navigateByUrl(address + newQuery);
         await fixture.whenStable();
@@ -151,6 +160,14 @@ describe('FightPage', () => {
     await page.change(`?${player}&show=deaths&death=0&death=2`);
     await page.follow('Damage done');
     expect(page.query()).toBe(`?${player}&show=damage-done`);
+  });
+
+  it('keeps a part of the fight that the address does not have yet', async () => {
+    const page = await open('?from=5&to=40');
+    await page.slideTo(30);
+    expect(page.query()).toBe('?from=5&to=40');
+    await page.follow('Deaths');
+    expect(page.query()).toBe('?from=5&to=30&show=deaths');
   });
 
   it('shows the damage done if the address has something unknown', async () => {
