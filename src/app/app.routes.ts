@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./library/log-page').then((module) => module.LogPage),
   },
   {
+    path: 'logs/:startTime/:position',
+    // The page sets its title. The router would replace it each time that a filter changes the address.
+    loadComponent: () => import('./fight/fight-page').then((module) => module.FightPage),
+  },
+  {
     path: 'guide',
     title: 'Record a combat log - ForeverLogs',
     loadComponent: () => import('./guide/guide').then((module) => module.Guide),

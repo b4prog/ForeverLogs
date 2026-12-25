@@ -1,7 +1,7 @@
 import type { Boss, Fight, FightResult, Player, PlayerClass } from './fight';
 import type { EncounterEndEvent, EncounterStartEvent, LogEvent, UnitState } from './log-event';
 import type { LogHistory } from './log-history';
-import { isControlledByPlayer, isCreature, namedUnits } from './unit';
+import { isControlledByPlayer, isCreature, isRaidMember, namedUnits } from './unit';
 
 /** The class of each specialization. There is no 1483 in any known log. */
 const CLASSES: ReadonlyMap<number, PlayerClass> = new Map([
@@ -122,14 +122,22 @@ function findUnits(event: LogEvent): string[] {
   return guids;
 }
 
+/** The log lists the raid with the class of each player. Someone who is not in that list still counts. */
 function findPlayers(events: LogEvent[], history: LogHistory): Player[] {
-  return events
-    .filter((event) => event.kind === 'combatantInfo')
-    .map(({ playerGuid, specializationId }) => ({
-      guid: playerGuid,
-      name: history.playerName(playerGuid),
-      playerClass: CLASSES.get(specializationId),
-    }));
+  const classes = new Map<string, PlayerClass | undefined>();
+  for (const event of events) {
+    if (event.kind === 'combatantInfo') {
+      classes.set(event.playerGuid, CLASSES.get(event.specializationId));
+    }
+    for (const { guid } of namedUnits(event).filter(isRaidMember)) {
+      classes.set(guid, classes.get(guid));
+    }
+  }
+  return [...classes].map(([guid, playerClass]) => ({
+    guid,
+    name: history.playerName(guid),
+    playerClass,
+  }));
 }
 
 /** The level alone does not make a boss: the invisible creatures that help it have the same one. */

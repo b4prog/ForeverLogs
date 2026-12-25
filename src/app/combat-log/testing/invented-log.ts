@@ -16,6 +16,7 @@ const NAMES = new Map([
   [WARLOCK, 'Morthan-Duskweaver-Normal-EU'],
   [BOSS, 'Frost Warden'],
   [OTHER_BOSS, 'Ice Queen'],
+  [IMP, 'Imp'],
 ]);
 
 export const START = 'ENCOUNTER_START,3999,"Frost Warden",243,10,3052';
@@ -51,10 +52,35 @@ export function state(
   return [guid, owner, health, '1000,0,0,0,0,0,0,0,0,0,0,1.00,2.00,0,3.0', level].join();
 }
 
-/** The source hurts the target, which has this state afterwards. */
-export function hit(source: string, target: string, targetState = {}): string {
-  const amounts = '100,100,-1,16,0,0,0,nil,nil,nil,ST';
-  return `SPELL_DAMAGE,${source},${target},116,"Frostbolt",16,${state(target, targetState)},${amounts}`;
+const FROSTBOLT = '116,"Frostbolt",16';
+
+interface Damage {
+  /** The fields of the spell. */
+  spell?: string;
+  amount?: number;
+  /** The log writes -1 when there is none. */
+  overkill?: number;
+  absorbed?: number;
+  critical?: boolean;
+}
+
+/** The source hurts the target with a spell. The target has this state afterwards. */
+export function hit(
+  source: string,
+  target: string,
+  targetState = {},
+  { spell = FROSTBOLT, ...damage }: Damage = {},
+): string {
+  return `SPELL_DAMAGE,${source},${target},${spell},${state(target, targetState)},${amounts(damage)},ST`;
+}
+
+/** The source hurts the target without a spell. The log has the state of the source. */
+export function melee(source: string, target: string, damage: Damage = {}): string {
+  return `SWING_DAMAGE,${source},${target},${state(source)},${amounts(damage)}`;
+}
+
+function amounts({ amount = 100, overkill = -1, absorbed = 0, critical = false }: Damage): string {
+  return [amount, amount, overkill, '16,0,0', absorbed, critical ? '1' : 'nil', 'nil,nil'].join();
 }
 
 export function aura(change: string, source: string, target: string, spellId = 10157): string {

@@ -1,5 +1,11 @@
-import type { Boss } from '../combat-log/fight';
-import type { FightSummary } from './stored-log';
+import type { Boss, FightResult } from '../combat-log/fight';
+import type { FightSummary, Try } from './stored-log';
+
+const RESULTS: Readonly<Record<FightResult, string>> = {
+  kill: 'Kill',
+  wipe: 'Wipe',
+  unfinished: 'Unfinished',
+};
 
 const TIME = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', hourCycle: 'h23' });
 
@@ -11,6 +17,21 @@ const PERCENTAGE = new Intl.NumberFormat('en-US', {
   style: 'percent',
   maximumSignificantDigits: 2,
 });
+
+/** Such as `Frost Warden, try 2`. */
+export function nameTry({ name, number }: Try): string {
+  return `${name}, try ${number.toString()}`;
+}
+
+/** How a try went, such as `Wipe · 42% left · 4 min 5 s`. */
+export function describeTry(fight: FightSummary): string {
+  const left = fight.result === 'kill' ? [] : describeHealth(fight);
+  return [nameResult(fight), ...left, formatDuration(fight)].join(' · ');
+}
+
+export function nameResult({ result }: FightSummary): string {
+  return RESULTS[result];
+}
 
 /** When the raid pulled the boss, such as `21:14`. */
 export function formatPull({ startTime }: FightSummary): string {

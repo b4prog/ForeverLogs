@@ -1,42 +1,12 @@
 import { expect, test } from '@playwright/test';
-import {
-  at,
-  BOSS,
-  header,
-  hit,
-  KILL,
-  MAGE,
-  START,
-  unit,
-  WIPE,
-} from '../src/app/combat-log/testing/invented-log';
-
-const LINES = [
-  at(0, header()),
-  at(1, 'ZONE_CHANGE,3052,"The Deeps",243'),
-  at(60, START),
-  at(90, hit(unit(MAGE), unit(BOSS), { health: 420 })),
-  at(120, WIPE),
-  at(300, START),
-  at(330, hit(unit(MAGE), unit(BOSS), { health: 0 })),
-  at(365, KILL),
-];
-
-const FILE = {
-  name: 'WoWCombatLog-122426_200000.txt',
-  mimeType: 'text/plain',
-  buffer: Buffer.from(LINES.map((line) => `${line}\r\n`).join('')),
-};
+import { importFile } from './invented-file';
 
 test('imports a log, opens it and deletes it', async ({ page }) => {
   const rows = page.getByRole('listitem');
   const log = rows.filter({ hasText: 'The Deeps' });
   const question = page.getByRole('dialog', { name: 'Delete this log?' });
   await test.step('import a file', async () => {
-    await page.goto('');
-    await page.getByLabel('Import combat logs').setInputFiles(FILE);
-    const status = page.getByRole('status').filter({ hasText: FILE.name });
-    await expect(status).toContainText('Imported: 2 tries, 1 kill.');
+    await importFile(page);
     await expect(log).toContainText('December 24, 2026 at 20:00');
   });
   await test.step('open the log, which stays in the browser', async () => {

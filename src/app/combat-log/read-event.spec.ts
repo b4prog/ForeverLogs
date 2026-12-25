@@ -177,6 +177,7 @@ describe('readEvent', () => {
           ...miss,
           missType: 'ABSORB',
           amount: 509,
+          critical: true,
           area: false,
         });
       },
@@ -194,6 +195,7 @@ describe('readEvent', () => {
         ...miss,
         missType: 'ABSORB',
         amount: 294,
+        critical: false,
       });
     });
 

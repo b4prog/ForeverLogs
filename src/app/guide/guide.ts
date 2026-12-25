@@ -50,7 +50,10 @@ import { RouterLink } from '@angular/router';
           On the <a routerLink="/">home page</a>, choose <b>Import combat logs</b> and select the
           file. You can select several at once.
         </p>
-        <p>Then open the log to see each wipe and kill, boss by boss.</p>
+        <p>
+          Then open the log to see each wipe and kill, boss by boss. Open one of them to see who did
+          how much damage, and with what.
+        </p>
       </li>
     </ol>
     <p>

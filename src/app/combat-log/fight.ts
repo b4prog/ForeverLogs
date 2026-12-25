@@ -8,7 +8,7 @@ export interface Player {
   guid: string;
   /** As in `Unit`. Missing when the log does not name the player before the end of the fight. */
   name?: string;
-  /** Missing for a class that the site does not know. */
+  /** Missing if the log does not have it, or for a class that the site does not know. */
   playerClass?: PlayerClass;
 }
 
@@ -51,7 +51,8 @@ export interface Fight extends Encounter {
    * for all the units in `events` and `auras`. The enemies have some too.
    *
    * An enemy that a player took control of also has an owner, even at the times when nobody controls
-   * it. Use `isControlledByPlayer` to know whose side it is on.
+   * it. Use `isControlledByPlayer` to know whose side it is on. If several players controlled it in
+   * turn, this is the last one. Give `auras` and then `events` to a `LogHistory` to follow them all.
    */
   owners: Map<string, string>;
   /**

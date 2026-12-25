@@ -21,6 +21,7 @@ import {
   WARLOCK,
   WIPE,
 } from './testing/invented-log';
+import { readFight } from './testing/read-fight';
 
 /** Finds the fights, with their lines. */
 function find(lines: string[], finder = new FightFinder()): FoundFight[] {
@@ -34,11 +35,7 @@ function findFights(...lines: string[]): Fight[] {
 }
 
 function findFight(...lines: string[]): Fight {
-  const [fight, ...others] = findFights(...lines);
-  if (!fight || others.length > 0) {
-    throw new Error('Expected a single fight');
-  }
-  return fight;
+  return readFight(...lines).fight;
 }
 
 /** A fight from 100 to 200 seconds with these events, after others that came before the pull. */
@@ -277,7 +274,21 @@ describe('FightFinder', () => {
     it('names a player who only shielded another one', () => {
       const shielded = `SPELL_ABSORBED,${unit(BOSS)},${unit(MAGE)},${unit(WARLOCK)},2,"Shield",8,50,60,nil`;
       const { players } = fightWith([combatantInfo(WARLOCK, 1490), shielded]);
-      expect(players).toMatchObject([{ guid: WARLOCK, name: 'Morthan-Duskweaver-Normal-EU' }]);
+      const name = 'Morthan-Duskweaver-Normal-EU';
+      expect(players).toContainEqual({ guid: WARLOCK, name, playerClass: 'Warlock' });
+    });
+
+    it('has a raid member that the log does not list, but nobody from outside', () => {
+      const stranger = 'Player-5001-0B0B0B0B';
+      const { players } = fightWith([
+        combatantInfo(WARLOCK, 1490),
+        hit(unit(MAGE, '0x514'), unit(BOSS)),
+        hit(unit(stranger, '0x518'), unit(BOSS)),
+      ]);
+      expect(players).toEqual([
+        { guid: WARLOCK, name: undefined, playerClass: 'Warlock' },
+        { guid: MAGE, name: 'Ilvara-Dawnwhisper-Normal-EU', playerClass: undefined },
+      ]);
     });
 
     it.each([

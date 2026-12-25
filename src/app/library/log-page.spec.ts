@@ -46,10 +46,14 @@ describe('LogPage', () => {
       heading: page.querySelector('h1')?.textContent,
       lead: page.querySelector('.lead')?.textContent.trim(),
       link: page.querySelector('a'),
+      tryLinks: [...page.querySelectorAll('li a')].map((link) => {
+        const heading = page.querySelector(`#${link.getAttribute('aria-describedby') ?? ''}`);
+        return [heading?.textContent, link.textContent.trim(), link.getAttribute('href')];
+      }),
       encounters: texts(page, 'h2'),
       /** What each row says, for each encounter. */
       tries: [...page.querySelectorAll('ol')].map((list) =>
-        [...list.querySelectorAll('li')].map((row) => texts(row, 'b, span:not(:has(span))')),
+        [...list.querySelectorAll('li')].map((row) => texts(row, 'a, span:not(:has(span))')),
       ),
     };
   }
@@ -88,6 +92,17 @@ describe('LogPage', () => {
         ['Try 1', '21:14', '24 s', 'Wipe', '84% left'],
         ['Try 2', '21:31', '1 min 0 s', 'Unfinished', '17% left'],
       ],
+    ]);
+  });
+
+  it('opens a try by its position in the log', async () => {
+    await store(fight(5, 125, {}), fight(14, 24, iceQueen), fight(20, 301, {}));
+    const page = await render();
+    const address = `/logs/${startTime.toString()}`;
+    expect(page.tryLinks).toEqual([
+      ['Frost Warden', 'Try 1', `${address}/0`],
+      ['Frost Warden', 'Try 2', `${address}/2`],
+      ['Ice Queen', 'Try 1', `${address}/1`],
     ]);
   });
 
