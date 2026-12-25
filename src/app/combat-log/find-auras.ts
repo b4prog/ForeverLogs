@@ -241,7 +241,8 @@ class AuraFinder {
     for (const { casterGuid, spellId } of auras) {
       const aura = this.named.get(spellId);
       const isKnown = this.spans.some(
-        ({ spell, target }) => spell.id === spellId && target.guid === playerGuid,
+        ({ spell, source, target }) =>
+          spell.id === spellId && source?.guid === casterGuid && target.guid === playerGuid,
       );
       if (aura && !isKnown) {
         const source = isPlayer(casterGuid) ? this.describePlayer(casterGuid) : undefined;

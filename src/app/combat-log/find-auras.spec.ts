@@ -123,18 +123,17 @@ describe('findAuras', () => {
       at(90, aura('APPLIED', mage, mage)),
       at(100, combatantInfo(MAGE, 1482, [10157, 1243969, 999])),
       at(100, combatantInfo(WARLOCK, 1490, [10157])),
+      // Another player cast the same on one who already had it.
+      at(100, combatantInfo(MAGE, 1482, [10157], WARLOCK)),
     );
-    expect(spans.map(({ player, spell }) => [player, spell.name])).toEqual([
-      [MAGE, 'Arcane Intellect'],
-      [MAGE, 'Well Fed'],
-      [WARLOCK, 'Arcane Intellect'],
+    expect(spans.map(({ player, spell, source }) => [player, spell.name, source?.guid])).toEqual([
+      [MAGE, 'Arcane Intellect', MAGE],
+      [MAGE, 'Well Fed', MAGE],
+      [WARLOCK, 'Arcane Intellect', WARLOCK],
+      [MAGE, 'Arcane Intellect', WARLOCK],
     ]);
     expect(spans[1]?.source).toMatchObject({ guid: MAGE, name: 'Ilvara-Dawnwhisper-Normal-EU' });
-    expect(times(spans)).toEqual([
-      [0, 60],
-      [0, 60],
-      [0, 60],
-    ]);
+    expect(times(spans)).toEqual(spans.map(() => [0, 60]));
   });
 
   it('keeps two of the same apart', () => {

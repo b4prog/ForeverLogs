@@ -151,13 +151,14 @@ export function debuff(change: string, source: string, target: string, stacks?: 
   return `SPELL_AURA_${change},${source},${target},11597,"Sunder Armor",1,DEBUFF${count}`;
 }
 
-/** What the game tells about a player at the pull, with the IDs of some auras that the player cast. */
+/** What the game tells about a player at the pull, with the IDs of some auras and who cast them. */
 export function combatantInfo(
   guid: string,
   specializationId: number,
   auras: number[] = [],
+  caster = guid,
 ): string {
   const statistics = Array.from({ length: 22 }, () => 0).join();
-  const list = auras.map((spellId) => [guid, spellId, 1].join()).join();
+  const list = auras.map((spellId) => [caster, spellId, 1].join()).join();
   return `COMBATANT_INFO,${guid},1,${statistics},${specializationId.toString()},[],(0,0,0,0),[],[${list}],1,0,0,0`;
 }
