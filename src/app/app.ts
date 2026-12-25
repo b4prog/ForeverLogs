@@ -94,7 +94,10 @@ import { ThemePicker } from './theme/theme-picker';
     }
     nav a[aria-current] {
       color: var(--text);
-      text-decoration: underline 3px var(--accent);
+      /* Older Safari versions ignore a color or a thickness in the text-decoration shorthand. */
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 3px;
       text-underline-offset: 0.5em;
     }
     app-theme-picker {

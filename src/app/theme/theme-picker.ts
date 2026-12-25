@@ -68,8 +68,6 @@ const OPTIONS: readonly ThemeOption[] = [
       background: var(--border);
     }
     input:checked {
-      /* The border only shows in forced colors mode, which removes the background. */
-      border: 2px solid transparent;
       background: var(--text);
     }
     svg {
@@ -84,6 +82,15 @@ const OPTIONS: readonly ThemeOption[] = [
     }
     input:checked + svg {
       color: var(--page);
+    }
+    /* This high contrast mode removes the background that marks the selected theme. */
+    @media (forced-colors: active) {
+      input:checked {
+        border: 2px solid;
+      }
+      input:checked + svg {
+        color: inherit;
+      }
     }
   `,
 })
