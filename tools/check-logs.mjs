@@ -34,7 +34,8 @@ const { timeInFight } = await import('../src/app/combat-log/hit');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
-const { isControlledByPlayer, isPlayer } = await import('../src/app/combat-log/unit');
+const { isControlledByPlayer, isCreature, isPet, isPlayer } =
+  await import('../src/app/combat-log/unit');
 
 const folder = process.argv[2] ?? '.';
 const reader = new LogReader();
@@ -191,17 +192,23 @@ function findLostBlows(fight) {
 /** Finds the events that tell something else about an aura than what the site shows. */
 function findWrongAuras(fight) {
   const auras = findAuras(fight);
-  // The site leaves out the auras of some units, such as totems.
-  const units = new Set(auras.map(({ target }) => target.guid));
+  const raid = new Set(fight.players.map(({ guid }) => guid));
   return fight.events.filter(
     (event) =>
       event.time <= fight.endTime &&
-      units.has(event.target?.guid) &&
+      event.target &&
+      showsAuras(event.target, raid) &&
       contradicts(event, auras, timeInFight(event, fight)),
   );
 }
 
-/** A shield is there when it absorbs damage. An aura that somebody removes or breaks changes then. */
+/** Whether the site shows the auras of a unit. It leaves out totems and enemies that a player controls. */
+function showsAuras(unit, raid) {
+  const { guid } = unit;
+  return raid.has(guid) || isPet(guid) || (isCreature(guid) && !isControlledByPlayer(unit));
+}
+
+/** A shield is there when it absorbs damage. An aura that somebody removes or breaks ends then. */
 function contradicts(event, auras, time) {
   const hasNone = (spell, isRight) =>
     !auras.some(
@@ -212,17 +219,18 @@ function contradicts(event, auras, time) {
     case 'absorb':
       return hasNone(event.shield, ({ from, to }) => from <= time && time <= to);
     case 'dispel':
-      return hasNone(event.removedAura, (aura) => changesAt(aura, time));
+      return hasNone(event.removedAura, (aura) => shrinksAt(aura, time));
     case 'auraBroken':
-      return hasNone(event.spell, (aura) => changesAt(aura, time));
+      return hasNone(event.spell, (aura) => shrinksAt(aura, time));
     default:
       return false;
   }
 }
 
-/** Whether an aura ends at that time or gets another number of stacks. */
-function changesAt({ to, stacks }, time) {
-  return [to, ...stacks.map((step) => step.time)].some(
+/** Whether an aura ends at that time or loses some of its stacks. */
+function shrinksAt({ to, stacks }, time) {
+  const losses = stacks.filter(({ count }, index) => count < (stacks[index - 1]?.count ?? 0));
+  return [to, ...losses.map((step) => step.time)].some(
     (change) => Math.abs(change - time) <= MAX_DELAY,
   );
 }
