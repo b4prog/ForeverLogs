@@ -21,6 +21,9 @@ import {
 /** In pixels. A pointer that moves less while it is pressed only clicks. */
 const MIN_DRAG = 5;
 
+/** In `buttons`, this bit is for the left button of a mouse, for a finger and for the tip of a pen. */
+const MAIN_BUTTON = 1;
+
 /**
  * Shows how much there was per second during a fight. The visitor can choose a part of the fight, by
  * dragging on the chart or with the slider under it.
@@ -363,12 +366,17 @@ export class TimeChart {
     const { pressed } = this;
     const time = this.timeAt(event);
     this.pointed.set(time);
-    // A menu that opens can hide that the button went up.
-    if (pressed?.pointerId === event.pointerId && event.buttons > 0) {
-      pressed.isDrag ||= Math.abs(event.clientX - pressed.x) >= MIN_DRAG;
-      if (pressed.isDrag) {
-        this.range.set(rangeBetween(pressed.time, time, this.duration()));
-      }
+    if (pressed?.pointerId !== event.pointerId) {
+      return;
+    }
+    if ((event.buttons & MAIN_BUTTON) === 0) {
+      // It went up. No other event always tells: not if a menu opens, or if another button is down.
+      this.pressed = undefined;
+      return;
+    }
+    pressed.isDrag ||= Math.abs(event.clientX - pressed.x) >= MIN_DRAG;
+    if (pressed.isDrag) {
+      this.range.set(rangeBetween(pressed.time, time, this.duration()));
     }
   }
 

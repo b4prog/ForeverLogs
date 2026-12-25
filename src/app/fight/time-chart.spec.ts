@@ -115,6 +115,14 @@ describe('TimeChart', () => {
       ],
     ],
     ['is another one', [['pointermove', 60, finger]]],
+    ['only has its right button down', [['pointermove', 60, { buttons: 2 }]]],
+    [
+      'went up in between, and has both buttons down now',
+      [
+        ['pointermove', 30, { buttons: 0 }],
+        ['pointermove', 60, { buttons: 3 }],
+      ],
+    ],
   ] as [string, [string, number, PointerEventInit?][]][])(
     'does not choose a part when the pointer %s',
     async (_, events) => {
@@ -127,11 +135,13 @@ describe('TimeChart', () => {
     },
   );
 
-  it('does not drag with the right button', async () => {
-    const { point, range } = await render({ from: 10, to: 90 });
+  it('does not drag with the right button, not even after a click', async () => {
+    const { point, range, capture } = await render({ from: 10, to: 90 });
+    await point('pointerdown', 20);
     await point('pointerdown', 30, { button: 2, buttons: 2 });
     await point('pointermove', 60, { buttons: 2 });
     expect(range()).toEqual({ from: 10, to: 90 });
+    expect(capture).toHaveBeenCalledOnce();
   });
 
   it('does not select text when a drag starts on the chart', async () => {
