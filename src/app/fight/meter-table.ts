@@ -165,6 +165,10 @@ const NAMES = -1;
     td:last-child {
       padding-right: 1.25rem;
     }
+    /* Room for the arrow that marks the order, or the names would cover it. */
+    thead th + th {
+      padding-left: 1.25rem;
+    }
     tbody tr {
       border-top: 1px solid var(--border);
     }
