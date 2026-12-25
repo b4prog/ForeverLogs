@@ -14,7 +14,7 @@ export const routes: Routes = [
   },
   {
     path: 'logs/:startTime/:position',
-    title: 'Try - ForeverLogs',
+    // The page sets its title. The router would replace it each time that a filter changes the address.
     loadComponent: () => import('./fight/fight-page').then((module) => module.FightPage),
   },
   {

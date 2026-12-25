@@ -77,12 +77,9 @@ export class FightPage {
 
   constructor() {
     const title = inject(Title);
-    // The title of the route stays until the log is there.
     effect(() => {
       const summary = this.summary();
-      if (summary) {
-        title.setTitle(`${nameTry(summary)} - ForeverLogs`);
-      }
+      title.setTitle(`${summary ? nameTry(summary) : 'Try'} - ForeverLogs`);
     });
   }
 }

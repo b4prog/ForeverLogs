@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { routes } from '../app.routes';
 import { packFight } from '../combat-log/pack-fight';
 import {
   at,
@@ -89,6 +91,18 @@ describe('FightPage', () => {
     expect(TestBed.inject(Title).getTitle()).toBe(`${heading} - ForeverLogs`);
   });
 
+  it('keeps its title when a filter changes the address', async () => {
+    await store();
+    const providers = [provideRouter(routes, withComponentInputBinding())];
+    TestBed.configureTestingModule({ providers });
+    const address = `/logs/${startTime.toString()}/1`;
+    const harness = await RouterTestingHarness.create(address);
+    await harness.fixture.whenStable();
+    await harness.navigateByUrl(`${address}?by=ability`);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Title).getTitle()).toBe('Frost Warden, try 2 - ForeverLogs');
+  });
+
   it.each([
     ['the log does not have it', '2', startTime.toString()],
     ['its position is not a number', 'last', startTime.toString()],
@@ -98,6 +112,7 @@ describe('FightPage', () => {
     const page = await render(position, address);
     expect(page.textBeforeLoading).toBe('');
     expect(page.heading).toBe('Try not found');
+    expect(TestBed.inject(Title).getTitle()).toBe('Try - ForeverLogs');
     expect(page.links.at(-1)).toEqual(['Go to your logs', '/']);
   });
 
