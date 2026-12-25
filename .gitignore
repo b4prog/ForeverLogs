@@ -10,6 +10,7 @@ WoWCombatLog*.txt
 /coverage/
 /dist/
 /out-tsc/
+/test-results/
 
 # Local settings and working copies
 /.claude/settings.local.json

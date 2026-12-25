@@ -1,0 +1,38 @@
+import type { Boss } from '../combat-log/fight';
+import type { FightSummary } from './stored-log';
+
+const TIME = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', hourCycle: 'h23' });
+
+/**
+ * Keeps two significant digits. So most numbers are as short as `42%`, but a boss that was almost
+ * dead has `0.42%` and not `0%`.
+ */
+const PERCENTAGE = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumSignificantDigits: 2,
+});
+
+/** When the raid pulled the boss, such as `21:14`. */
+export function formatPull({ startTime }: FightSummary): string {
+  return TIME.format(startTime);
+}
+
+/** Such as `4 min 5 s`. */
+export function formatDuration({ startTime, endTime }: FightSummary): string {
+  const total = Math.floor((endTime - startTime) / 1000);
+  const minutes = Math.floor(total / 60);
+  const seconds = `${(total % 60).toString()} s`;
+  return minutes > 0 ? `${minutes.toString()} min ${seconds}` : seconds;
+}
+
+/** What was left of each boss, such as `17% left`. It only names them if there are several. */
+export function describeHealth({ bosses }: FightSummary): string[] {
+  if (bosses.length === 0) {
+    return ['No boss was hurt'];
+  }
+  return bosses.map((boss) => (bosses.length > 1 ? `${boss.name} ` : '') + describeLeft(boss));
+}
+
+function describeLeft({ health, maxHealth }: Boss): string {
+  return `${PERCENTAGE.format(health / maxHealth)} left`;
+}

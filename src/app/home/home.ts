@@ -11,18 +11,14 @@ import { LogList } from '../library/log-list';
       ForeverLogs analyzes World of Warcraft Forever raid logs entirely in your browser. There is no
       account and no upload: the log you open never leaves your computer.
     </p>
-    <app-import-panel />
-    <app-log-list />
+    <app-import-panel #importPanel />
+    <app-log-list (noneLeft)="importPanel.focus()" />
     <h2>What comes next</h2>
     <p>
-      This site is still being built. It already finds and stores every try of your raids, but it
-      cannot show them yet.
+      This site is still being built. It already lists every wipe and kill of your raids, but it
+      cannot analyze them yet.
     </p>
     <ul>
-      <li>
-        <h3>Open and delete your logs</h3>
-        <p>See each wipe and kill of a raid, boss by boss.</p>
-      </li>
       <li>
         <h3>Analyze a try</h3>
         <p>Show damage done, damage taken, healing, buffs, debuffs, deaths and casts.</p>

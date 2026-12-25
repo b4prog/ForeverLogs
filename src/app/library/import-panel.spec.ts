@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { ImportPanel } from './import-panel';
 import type { ImportState } from './import-state';
+import { saveLog } from './log-database';
 import { LogLibrary } from './log-library';
 import type { StoredLog } from './stored-log';
 
@@ -34,6 +36,7 @@ describe('ImportPanel', () => {
   const persist = vi.fn(() => Promise.resolve(true));
 
   const log = {
+    startTime: 1000,
     fights: [{ result: 'wipe' }, { result: 'wipe' }, { result: 'kill' }],
   } as StoredLog;
 
@@ -55,6 +58,11 @@ describe('ImportPanel', () => {
           row.querySelector('[role=status]')?.textContent.trim().replace(/\s+/g, ' '),
         ),
       progress: () => panel.querySelector('progress'),
+      links: () => [...panel.querySelectorAll('li a')].map((link) => link.getAttribute('href')),
+      async delete(deleted: StoredLog) {
+        await TestBed.inject(LogLibrary).delete(deleted);
+        await fixture.whenStable();
+      },
       async choose(...files: File[]) {
         Object.defineProperty(input, 'files', { value: files, configurable: true });
         input.dispatchEvent(new Event('change'));
@@ -87,6 +95,8 @@ describe('ImportPanel', () => {
 
   beforeEach(() => {
     workers = [];
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.stubGlobal('IDBKeyRange', IDBKeyRange);
     vi.stubGlobal('Worker', FakeWorker);
     vi.stubGlobal('navigator', { storage: { persist } });
   });
@@ -144,6 +154,20 @@ describe('ImportPanel', () => {
     await panel.choose(monday);
     await panel.answer(state);
     expect(panel.messages()).toEqual([`monday.txt ${message}`]);
+  });
+
+  it.each<ImportState>([
+    { kind: 'stored', log, skippedFights: 0 },
+    { kind: 'known', log },
+  ])('has a link to a log that is $kind, until the visitor deletes it', async (state) => {
+    const panel = await render();
+    await panel.choose(monday);
+    expect(panel.links()).toEqual([]);
+    await saveLog(log, []);
+    await panel.answer(state);
+    expect(panel.links()).toEqual(['/logs/1000']);
+    await panel.delete(log);
+    expect(panel.links()).toEqual([]);
   });
 
   it('goes on with the next file when a worker does not start', async () => {

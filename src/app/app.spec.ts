@@ -55,6 +55,14 @@ describe('App', () => {
     expect(TestBed.inject(PlatformLocation).hash).toBe('#/guide');
   });
 
+  it('opens a log at the address that has the start of its recording', async () => {
+    const app = await open('#/logs/1');
+    // jsdom does not have the database that the logs are in.
+    expect(app.heading()).toBe('This log could not be opened');
+    expect(app.currentLinks()).toEqual([]);
+    expect(TestBed.inject(Title).getTitle()).toBe('Raid log - ForeverLogs');
+  });
+
   it('explains that an address has no page', async () => {
     const app = await open('#/no-such-page');
     expect(app.heading()).toBe('Page not found');

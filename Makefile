@@ -35,6 +35,11 @@ test: $(MODULES) ## Run the unit tests once
 test-watch: $(MODULES) ## Run the unit tests again on every change
 	npx ng test --watch=true
 
+.PHONY: test-browser
+test-browser: build ## Test the built site in Google Chrome
+	npx tsc --project browser-tests
+	npx playwright test --config browser-tests
+
 .PHONY: lint
 lint: $(MODULES) ## Report code problems
 	npx eslint . --max-warnings=0
@@ -52,7 +57,7 @@ format-check: $(MODULES) ## Report files that are not formatted
 	npx prettier --check .
 
 .PHONY: check
-check: format-check lint test build ## Run everything that CI runs
+check: format-check lint test build test-browser ## Run everything that CI runs
 
 .PHONY: check-logs
 check-logs: ## List the tries in your own logs and report problems
@@ -60,4 +65,4 @@ check-logs: ## List the tries in your own logs and report problems
 
 .PHONY: clean
 clean: ## Remove every generated file, dependencies included
-	rm -rf .angular coverage dist node_modules out-tsc
+	rm -rf .angular coverage dist node_modules out-tsc test-results

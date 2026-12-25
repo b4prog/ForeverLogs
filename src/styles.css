@@ -85,6 +85,7 @@ button:hover {
 
 .button {
   display: inline-block;
+  border-color: transparent;
   background: var(--accent);
   color: var(--surface);
   font-weight: 600;

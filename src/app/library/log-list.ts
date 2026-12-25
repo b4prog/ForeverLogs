@@ -1,18 +1,30 @@
-import { Component, computed, inject } from '@angular/core';
-import { countTries, formatStart, nameRaids } from './describe-log';
+import { Component, computed, inject, output, signal, viewChildren } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DeleteLog } from './delete-log';
+import { countTries, formatStart, nameLog, nameRaids, UNREADABLE_LOGS } from './describe-log';
 import { LogLibrary } from './log-library';
+import type { StoredLog } from './stored-log';
 
 @Component({
   selector: 'app-log-list',
+  imports: [DeleteLog, RouterLink],
   template: `
     @if (library.logs().length > 0) {
       <h2>Your logs</h2>
       <ul>
         @for (log of library.logs(); track log.startTime) {
+          @let dateId = 'date-' + log.startTime;
           <li>
-            <h3>{{ nameRaids(log) }}</h3>
-            <span>{{ formatStart(log) }}</span>
-            <span>{{ countTries(log) }}</span>
+            <h3>
+              <a [routerLink]="['/logs', log.startTime]" [attr.aria-describedby]="dateId">{{
+                nameRaids(log)
+              }}</a>
+            </h3>
+            <p>
+              <span [id]="dateId">{{ formatStart(log) }}</span>
+              <span>{{ countTries(log) }}</span>
+            </p>
+            <app-delete-log [log]="log" (deleted)="leaveRow($index, log)" />
           </li>
         }
       </ul>
@@ -20,7 +32,11 @@ import { LogLibrary } from './log-library';
         These logs are only in this browser, where they take {{ megabytes() }} MB. It can delete
         them if you do not visit this site for a while, so keep your files.
       </p>
+    } @else if (library.hasFailed()) {
+      <h2>Your logs</h2>
+      <p>{{ unreadable }}</p>
     }
+    <p role="status" class="visually-hidden">{{ message() }}</p>
   `,
   styles: `
     :host {
@@ -35,27 +51,50 @@ import { LogLibrary } from './log-library';
       list-style: none;
     }
     li {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 1.5rem;
-      align-items: baseline;
+      display: grid;
+      position: relative;
+      grid-template-columns: 1fr auto;
+      gap: 0 1rem;
+      align-items: center;
       padding: 0.75rem 1.25rem;
     }
     li + li {
       border-top: 1px solid var(--border);
     }
-    h3 {
-      flex: 1 1 100%;
+    h3,
+    li p {
       margin: 0;
     }
-    span,
+    /* Covers the row, so that a click anywhere on it opens the log. */
+    a::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+    }
     p {
       color: var(--text-muted);
+    }
+    li p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.5rem;
+    }
+    /* Stays above the link that covers the row. */
+    app-delete-log {
+      position: relative;
+      grid-area: 1 / 2 / span 2;
     }
   `,
 })
 export class LogList {
+  private readonly deleteButtons = viewChildren(DeleteLog);
+  private readonly lastDeleted = signal<StoredLog | undefined>(undefined);
+
+  /** The visitor deleted the last log, so nothing in this list can have the focus anymore. */
+  readonly noneLeft = output();
+
   protected readonly library = inject(LogLibrary);
+  protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;
   protected readonly countTries = countTries;
@@ -63,4 +102,25 @@ export class LogList {
     const bytes = this.library.logs().reduce((sum, log) => sum + log.storedSize, 0);
     return Math.ceil(bytes / 1_000_000);
   });
+
+  /**
+   * What a screen reader says once a log is deleted. Others see its row disappear. The message goes
+   * away when the log is back, because a screen reader does not say the same one twice.
+   */
+  protected readonly message = computed(() => {
+    const log = this.lastDeleted();
+    return log && !this.library.find(log.startTime) ? `Deleted ${nameLog(log)}` : '';
+  });
+
+  /** Moves the focus to the next log, because the button that had it disappears. */
+  protected leaveRow(row: number, log: StoredLog): void {
+    const buttons = this.deleteButtons();
+    const target = buttons[row + 1] ?? buttons[row - 1];
+    if (target) {
+      target.focus();
+    } else {
+      this.noneLeft.emit();
+    }
+    this.lastDeleted.set(log);
+  }
 }

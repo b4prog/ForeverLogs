@@ -3,7 +3,7 @@ import { FightFinder } from '../combat-log/fight-finder';
 import { LogReader } from '../combat-log/log-reader';
 import { packFight } from '../combat-log/pack-fight';
 import { at, KILL, START, WIPE } from '../combat-log/testing/invented-log';
-import { findLog, listLogs, openFight, saveLog } from './log-database';
+import { deleteLog, findLog, listLogs, openFight, saveLog } from './log-database';
 import type { StoredLog } from './stored-log';
 
 describe('log database', () => {
@@ -104,6 +104,17 @@ describe('log database', () => {
     put.mockRestore();
     expect(await listLogs()).toEqual([storedLog(monday)]);
     expect(await openFight(monday, 0)).toMatchObject({ result: 'wipe' });
+  });
+
+  it('deletes a log with all its fights, and leaves the other logs alone', async () => {
+    const wipe = await pack(at(10, START), at(40, WIPE));
+    await saveLog(storedLog(monday), [wipe, wipe]);
+    await saveLog(storedLog(tuesday), [wipe]);
+    await deleteLog(monday);
+    expect(await listLogs()).toEqual([storedLog(tuesday)]);
+    await expect(openFight(monday, 0)).rejects.toThrow('does not have this fight');
+    await expect(openFight(monday, 1)).rejects.toThrow('does not have this fight');
+    expect(await openFight(tuesday, 0)).toMatchObject({ result: 'wipe' });
   });
 
   it('tells that the browser blocks storage', async () => {
