@@ -1,0 +1,55 @@
+# Instructions for coding agents
+
+ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the visitor's browser. It is an Angular 22 and TypeScript site without any server.
+
+## Privacy and content
+
+- Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
+- Test data must be invented or anonymized.
+- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser.
+- Never add Blizzard artwork or other game files to the repository.
+
+## Workflow
+
+- Every task goes through the `Makefile`. Run `make` to list them.
+- Run `make check` before you call a change done. CI runs the same command.
+- `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
+- Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
+- TypeScript stays below 6.1 while the project is on Angular 22, which does not support newer versions.
+
+## TypeScript
+
+- Do not leave empty lines inside function bodies. Separate functions, types and imports with them instead.
+- Do not nest ternaries.
+- Keep functions small: ESLint rejects a cyclomatic complexity above 10 or a cognitive complexity above 15. Extract well-named helpers instead of disabling the rule.
+- Avoid `any`. Use `unknown` when the type is uncertain.
+- When a `switch` branches on a union type, give every member its own `case` and end with `default: return assertNever(value);`. In a function that returns nothing, use `default: assertNever(value);`. Never use `default` to group the remaining members. If the project has no `assertNever` helper yet, add it to a shared utility file:
+
+  ```typescript
+  export function assertNever(value: never): never {
+    throw new Error(`Unexpected value: ${String(value)}`);
+  }
+  ```
+
+## Angular
+
+- Components are standalone and use `OnPush` by default. Set neither explicitly.
+- Hold state in signals and derive it with `computed()`. Change a signal with `set` or `update`.
+- Use `input()`, `output()` and `model()` instead of decorators.
+- Use `inject()` instead of constructor injection, and `@Service` for new singleton services.
+- Put host bindings in the `host` object instead of `@HostBinding` and `@HostListener`.
+- Use `@if`, `@for` and `@switch` in templates, and `class` and `style` bindings instead of `ngClass` and `ngStyle`.
+- Prefer inline templates for small components.
+- Load feature routes lazily.
+
+## Accessibility
+
+Every page must meet WCAG 2.2 AA: keyboard access, visible focus, sufficient contrast and correct ARIA attributes. Never convey information by color alone.
+
+## Commits and pull requests
+
+- Write commit subjects as `[type] Subject in the imperative`, for example `[feat] Split a log into encounters`.
+- Use exactly one type: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
+- Keep a pull request to one topic, and describe what it changes and why.
+- After opening a pull request, comment `@coderabbitai review` on it. While the repository has fewer than 10 stars, CodeRabbit does not start by itself and allows about one review per hour. Push finished work before you comment, and comment again when later commits need a review.
+- Look for the review itself. The CodeRabbit check is also green when a review was skipped or rate limited.

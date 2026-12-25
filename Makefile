@@ -1,0 +1,56 @@
+# Every project task lives here. Run `make` to list them.
+
+.DEFAULT_GOAL := help
+
+# npm rewrites this file on every install, so it shows whether the dependencies are up to date.
+MODULES := node_modules/.package-lock.json
+
+.PHONY: help
+help: ## List the available tasks
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-13s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+$(MODULES): package.json package-lock.json
+	npm ci
+	@touch $@
+
+.PHONY: install
+install: $(MODULES) ## Install the dependencies
+
+.PHONY: start
+start: $(MODULES) ## Serve the site on http://localhost:4200 and reload on changes
+	npx ng serve
+
+.PHONY: build
+build: $(MODULES) ## Build the site into dist/
+	npx ng build
+
+.PHONY: test
+test: $(MODULES) ## Run the unit tests once
+	npx ng test --watch=false
+
+.PHONY: test-watch
+test-watch: $(MODULES) ## Run the unit tests again on every change
+	npx ng test --watch=true
+
+.PHONY: lint
+lint: $(MODULES) ## Report code problems
+	npx eslint . --max-warnings=0
+
+.PHONY: lint-fix
+lint-fix: $(MODULES) ## Fix the code problems that ESLint can fix
+	npx eslint . --max-warnings=0 --fix
+
+.PHONY: format
+format: $(MODULES) ## Format every file
+	npx prettier --write .
+
+.PHONY: format-check
+format-check: $(MODULES) ## Report files that are not formatted
+	npx prettier --check .
+
+.PHONY: check
+check: format-check lint test build ## Run everything that CI runs
+
+.PHONY: clean
+clean: ## Remove every generated file, dependencies included
+	rm -rf .angular coverage dist node_modules out-tsc

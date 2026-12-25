@@ -1,0 +1,61 @@
+# ForeverLogs
+
+[![CI](https://github.com/b4prog/ForeverLogs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/b4prog/ForeverLogs/actions/workflows/ci.yml)
+
+ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer.
+
+> **Early development:** the project has just been set up, and the page cannot open a log yet.
+
+## Planned features
+
+- **Open a combat log:** ForeverLogs finds every boss encounter and lists each wipe and kill separately.
+- **Keep your logs:** imported logs stay in your browser, where you can open them again or delete them.
+- **Analyze a try:** damage done, damage taken, healing, buffs, debuffs, deaths and casts.
+- **Replay a try:** watch the raid move, with health, deaths and raid markers.
+
+## Development
+
+You need [Node.js](https://nodejs.org/) 24 and Make.
+
+```bash
+git clone https://github.com/b4prog/ForeverLogs.git
+cd ForeverLogs
+make start
+```
+
+`make start` installs the dependencies the first time, then serves the site on <http://localhost:4200>.
+
+| Command             | What it does                                       |
+| ------------------- | -------------------------------------------------- |
+| `make`              | List the available tasks                           |
+| `make install`      | Install the dependencies                           |
+| `make start`        | Serve the site and reload on changes               |
+| `make build`        | Build the site into `dist/`                        |
+| `make test`         | Run the unit tests once                            |
+| `make test-watch`   | Run the unit tests again on every change           |
+| `make lint`         | Report code problems                               |
+| `make lint-fix`     | Fix the code problems that ESLint can fix          |
+| `make format`       | Format every file                                  |
+| `make format-check` | Report files that are not formatted                |
+| `make check`        | Run everything that CI runs                        |
+| `make clean`        | Remove every generated file, dependencies included |
+
+### Combat logs
+
+Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
+
+## Contributing
+
+1. Create a branch and keep it to one topic.
+2. Run `make check` before you push.
+3. Start each commit message with its type, for example `[fix] Count absorbed hits once`.
+4. Open a pull request. CI runs the same checks.
+5. Comment `@coderabbitai review` on it to start the [CodeRabbit](https://docs.coderabbit.ai/) review, which is not automatic while the repository has fewer than 10 stars. CodeRabbit approves the pull request once it has reviewed the latest commit, its comments are resolved and its own checks pass. If you push again and no review starts, repeat the comment.
+
+The coding rules are in [AGENTS.md](AGENTS.md). They apply to people and coding agents alike.
+
+## License
+
+ForeverLogs is available under the [MIT License](LICENSE).
+
+It is a fan project, not affiliated with or endorsed by Blizzard Entertainment or Warcraft Logs. World of Warcraft is a trademark of Blizzard Entertainment, Inc.
