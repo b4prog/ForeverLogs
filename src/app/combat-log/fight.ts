@@ -44,16 +44,20 @@ export interface Fight extends Encounter {
    */
   bosses: Boss[];
   /**
-   * The GUID of who controls a pet, a guardian, a totem or a trap, by the GUID of that unit. The
-   * enemies have some too.
+   * The GUID of who controls a pet, a guardian, a totem or a trap, by the GUID of that unit. This is
+   * for all the units in `events` and `auras`. The enemies have some too.
    *
    * An enemy that a player took control of also has an owner, even at the times when nobody controls
    * it. Use `isControlledByPlayer` to know whose side it is on.
    */
   owners: Map<string, string>;
   /**
-   * The auras that the units of the fight already had at the pull. Each is the last event that changed
-   * the aura, so reading them before `events` gives the auras at any time of the fight.
+   * The auras that the units of the fight already had at the pull. Each is the last event about the
+   * aura, so reading them before `events` gives the auras at any time of the fight. A refresh also
+   * has the number of stacks here, which it does not have in `events`.
+   *
+   * An aura from before the recording is missing when the log has had no event about it. The
+   * `combatantInfo` events list some of those, but only by the ID of the spell.
    */
   auras: AuraEvent[];
   /** The raid markers that were already on the ground at the pull. */

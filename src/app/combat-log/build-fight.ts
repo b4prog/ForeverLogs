@@ -8,7 +8,7 @@ import type {
   WorldMarkerPlacedEvent,
 } from './log-event';
 import type { LogHistory } from './log-history';
-import { isControlledByPlayer, isCreature } from './unit';
+import { isControlledByPlayer, isCreature, namedUnits } from './unit';
 
 /** The class of each specialization. There is no 1483 in any known log. */
 const CLASSES: ReadonlyMap<number, PlayerClass> = new Map([
@@ -52,6 +52,7 @@ export function buildFight(record: FightRecord, history: LogHistory): Fight | un
     return undefined;
   }
   const units = new Set(events.flatMap(findUnits));
+  const auras = record.auras.filter((aura) => units.has(aura.target.guid));
   return {
     encounterId: start.encounterId,
     name: start.name,
@@ -63,8 +64,9 @@ export function buildFight(record: FightRecord, history: LogHistory): Fight | un
     result: findResult(end),
     players: findPlayers(events, history),
     bosses,
-    owners: findOwners(units, history),
-    auras: record.auras.filter((aura) => units.has(aura.target.guid)),
+    // A totem may only be known as the source of one of the auras.
+    owners: findOwners([...units, ...auras.flatMap(findUnits)], history),
+    auras,
     markers: record.markers.filter((marker) => marker.instanceId === start.instanceId),
     events,
   };
@@ -94,14 +96,14 @@ function findResult(end?: EncounterEndEvent): FightResult {
 
 /** The GUIDs of the units that take part in the event. */
 function findUnits(event: LogEvent): string[] {
-  const guids = [
-    'source' in event && event.source?.guid,
-    'target' in event && event.target?.guid,
-    'state' in event && event.state.guid,
-    'shieldSource' in event && event.shieldSource?.guid,
-    'playerGuid' in event && event.playerGuid,
-  ];
-  return guids.filter((guid) => typeof guid === 'string');
+  const guids = namedUnits(event).map((unit) => unit.guid);
+  if ('state' in event) {
+    guids.push(event.state.guid);
+  }
+  if ('playerGuid' in event) {
+    guids.push(event.playerGuid);
+  }
+  return guids;
 }
 
 function findPlayers(events: LogEvent[], history: LogHistory): Player[] {
@@ -135,7 +137,7 @@ function findBosses(events: LogEvent[]): Boss[] {
   });
 }
 
-function findOwners(units: Set<string>, history: LogHistory): Map<string, string> {
+function findOwners(units: string[], history: LogHistory): Map<string, string> {
   const owners = new Map<string, string>();
   for (const guid of units) {
     const owner = history.owner(guid);

@@ -212,6 +212,12 @@ describe('FightFinder', () => {
       ]);
     });
 
+    it('names a player who only shielded another one', () => {
+      const shielded = `SPELL_ABSORBED,${unit(BOSS)},${unit(MAGE)},${unit(WARLOCK)},2,"Shield",8,50,60,nil`;
+      const { players } = fightWith([combatantInfo(WARLOCK, 1490), shielded]);
+      expect(players).toMatchObject([{ guid: WARLOCK, name: 'Morthan-Duskweaver-Normal-EU' }]);
+    });
+
     it.each([
       [1482, 'Mage'],
       [1483, undefined],
@@ -284,6 +290,13 @@ describe('FightFinder', () => {
       expect([...fightWith([event], [placed]).owners]).toEqual([[TOTEM, MAGE]]);
     });
 
+    it('knows who placed a totem whose aura was active at the pull', () => {
+      const placed = `SPELL_SUMMON,${unit(WARLOCK)},${unit(TOTEM)},1,"Placed",8`;
+      const given = aura('APPLIED', unit(TOTEM), unit(MAGE));
+      const { owners } = fightWith([mageHitsBoss], [placed, given]);
+      expect([...owners]).toEqual([[TOTEM, WARLOCK]]);
+    });
+
     it('takes the player who controls an enemy for its owner', () => {
       const subjugated = aura('APPLIED', unit(WARLOCK), unit(IMP), 11726);
       const { owners } = fightWith([hit(unit(IMP, '0x1112'), unit(BOSS))], [subjugated]);
@@ -347,6 +360,14 @@ describe('FightFinder', () => {
         ],
       );
       expect(auras).toMatchObject([{ stacks: 3 }]);
+    });
+
+    it('knows what a shield can still absorb after a refresh', () => {
+      const { auras } = fightWith(
+        [mageHitsBoss],
+        [`${aura('APPLIED', mage, mage)},100`, `${aura('REFRESH', mage, mage)},200`],
+      );
+      expect(auras).toMatchObject([{ type: 'SPELL_AURA_REFRESH', absorb: 200 }]);
     });
 
     it('ends the aura of a creature even if the log then names another one', () => {

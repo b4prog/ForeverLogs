@@ -1,6 +1,16 @@
-import type { Unit } from './log-event';
+import type { LogEvent, Unit } from './log-event';
 
 const CONTROLLED_BY_PLAYER = 0x100;
+
+/** The units that the event names: its source, its target and the source of a shield. */
+export function namedUnits(event: LogEvent): Unit[] {
+  const units = [
+    'source' in event ? event.source : undefined,
+    'target' in event ? event.target : undefined,
+    'shieldSource' in event ? event.shieldSource : undefined,
+  ];
+  return units.filter((unit) => unit !== undefined);
+}
 
 export function isPlayer(guid: string): boolean {
   return guid.startsWith('Player-');

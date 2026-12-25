@@ -1,6 +1,6 @@
 import { assertNever } from '../shared/assert-never';
-import type { AuraEvent, LogEvent, Unit, WorldMarkerPlacedEvent } from './log-event';
-import { isPlayer } from './unit';
+import type { AuraEvent, LogEvent, WorldMarkerPlacedEvent } from './log-event';
+import { isPlayer, namedUnits } from './unit';
 
 /**
  * Mind Control and Subjugate Demon. Whoever casts one of them controls the target, which the log does
@@ -15,7 +15,7 @@ export class LogHistory {
   private readonly auras = new Map<string, AuraEvent>();
   private readonly markers = new Map<number, WorldMarkerPlacedEvent>();
 
-  /** The auras that are active now. Each is the last event that changed it. */
+  /** The auras that are active now. Each is the last event about it, with its number of stacks. */
   get activeAuras(): AuraEvent[] {
     return [...this.auras.values()];
   }
@@ -49,17 +49,10 @@ export class LogHistory {
   }
 
   private addNames(event: LogEvent): void {
-    if ('source' in event) {
-      this.addName(event.source);
-    }
-    if ('target' in event) {
-      this.addName(event.target);
-    }
-  }
-
-  private addName(unit?: Unit): void {
-    if (unit && isPlayer(unit.guid)) {
-      this.playerNames.set(unit.guid, unit.name);
+    for (const { guid, name } of namedUnits(event)) {
+      if (isPlayer(guid)) {
+        this.playerNames.set(guid, name);
+      }
     }
   }
 
@@ -91,10 +84,8 @@ export class LogHistory {
         this.auras.set(key, event);
         break;
       case 'SPELL_AURA_REFRESH':
-        // The event that is already there can have the number of stacks, which this one never has.
-        if (!this.auras.has(key)) {
-          this.auras.set(key, event);
-        }
+        // A refresh does not change the number of stacks, which the log leaves out.
+        this.auras.set(key, { ...event, stacks: this.auras.get(key)?.stacks });
         break;
       case 'SPELL_AURA_REMOVED':
         this.auras.delete(key);
