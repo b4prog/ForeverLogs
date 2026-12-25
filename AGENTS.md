@@ -14,7 +14,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Every task goes through the `Makefile`. Run `make` to list them.
 - Run `make check` before you call a change done. CI runs the same command.
 - `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
-- Dependencies cannot run install scripts: `allowScripts` in `package.json` denies them. Allow one only when something fails without it.
+- Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
 - TypeScript stays below 6.1 while the project is on Angular 22, which does not support newer versions.
 
 ## TypeScript
