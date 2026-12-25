@@ -1,0 +1,190 @@
+import { TestBed } from '@angular/core/testing';
+import { TimeChart } from './time-chart';
+import type { TimeRange } from './time-range';
+
+describe('TimeChart', () => {
+  /** Renders a fight of 100 seconds, so that a second is also a percent of the chart. */
+  async function render(range: TimeRange = { from: 0, to: 100 }) {
+    const fixture = TestBed.createComponent(TimeChart);
+    fixture.componentRef.setInput('label', 'Damage per second');
+    fixture.componentRef.setInput('values', [100, 400, 300, 200]);
+    fixture.componentRef.setInput('duration', 100_000);
+    fixture.componentRef.setInput('range', range);
+    await fixture.whenStable();
+    const chart = fixture.nativeElement as HTMLElement;
+    const find = (selector: string) => {
+      const element = chart.querySelector<HTMLElement>(selector);
+      if (!element) {
+        throw new Error(`The chart does not have ${selector}`);
+      }
+      return element;
+    };
+    const text = (selector: string) =>
+      chart.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+    // jsdom does not have a layout, and does not know the pointers of the events below.
+    const plot = find('.plot');
+    plot.getBoundingClientRect = () => new DOMRect(50, 0, 1000, 200);
+    const capture = vi.fn();
+    plot.setPointerCapture = capture;
+    return {
+      find,
+      capture,
+      range: () => fixture.componentInstance.range(),
+      summary: () => plot.getAttribute('aria-label'),
+      reading: () => text('.plot p'),
+      caption: () => text('figcaption span'),
+      /** The name of each end of the slider, where it is, and how far it can go. */
+      slider: () =>
+        [...chart.querySelectorAll('input')].map((end) => [
+          end.getAttribute('aria-label'),
+          end.getAttribute('aria-valuetext'),
+          end.min,
+          end.max,
+        ]),
+      slide: async (name: string, second: number) => {
+        const end = find(`[aria-label=${name}]`) as HTMLInputElement;
+        end.valueAsNumber = second;
+        end.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+      },
+      act: async (action: () => void) => {
+        action();
+        await fixture.whenStable();
+      },
+      /** Sends an event of a mouse that is at a second of the fight, with its button down. */
+      point: async (type: string, second: number, init: PointerEventInit = {}) => {
+        const mouse = { pointerId: 1, pointerType: 'mouse', buttons: 1, bubbles: true };
+        const clientX = 50 + second * 10;
+        plot.dispatchEvent(new PointerEvent(type, { ...mouse, clientX, ...init }));
+        await fixture.whenStable();
+      },
+    };
+  }
+
+  const finger = { pointerType: 'touch', pointerId: 2 };
+
+  it('tells the highest value to those who do not see the chart', async () => {
+    const { summary } = await render();
+    expect(summary()).toBe('Damage per second: highest at 0:37, with 400');
+  });
+
+  it('reads the value under the pointer', async () => {
+    const { point, reading } = await render();
+    await point('pointermove', 60, { buttons: 0 });
+    expect(reading()).toBe('300 at 1:02');
+    await point('pointerleave', 60, { buttons: 0 });
+    expect(reading()).toBeUndefined();
+  });
+
+  it('keeps what a finger pointed at after it went up', async () => {
+    const { point, reading } = await render();
+    await point('pointerdown', 10, finger);
+    await point('pointerleave', 10, { ...finger, buttons: 0 });
+    expect(reading()).toBe('100 at 0:12');
+  });
+
+  it('chooses the part of the fight that the pointer drags over', async () => {
+    const { point, range, caption, capture } = await render();
+    await point('pointerdown', 70);
+    await point('pointermove', 50);
+    await point('pointermove', 30);
+    expect(range()).toEqual({ from: 30, to: 70 });
+    expect(caption()).toBe('0:30 to 1:10 Show whole fight');
+    // Out of the chart, which still gets the events of the pointer.
+    expect(capture).toHaveBeenCalledWith(1);
+    await point('pointermove', 130);
+    expect(range()).toEqual({ from: 70, to: 100 });
+  });
+
+  it('goes on with the drag of a finger while the mouse leaves the chart', async () => {
+    const { point, range } = await render();
+    await point('pointerdown', 30, finger);
+    await point('pointerleave', 5, { buttons: 0 });
+    await point('pointermove', 60, finger);
+    expect(range()).toEqual({ from: 30, to: 60 });
+  });
+
+  it.each([
+    ['only clicks', [['pointermove', 30.4]]],
+    ['is no longer down', [['pointermove', 60, { buttons: 0 }]]],
+    [
+      'left the chart in between',
+      [
+        ['pointerleave', 30],
+        ['pointermove', 60],
+      ],
+    ],
+    ['is another one', [['pointermove', 60, finger]]],
+  ] as [string, [string, number, PointerEventInit?][]][])(
+    'does not choose a part when the pointer %s',
+    async (_, events) => {
+      const { point, range } = await render({ from: 10, to: 90 });
+      await point('pointerdown', 30);
+      for (const event of events) {
+        await point(...event);
+      }
+      expect(range()).toEqual({ from: 10, to: 90 });
+    },
+  );
+
+  it('does not drag with the right button', async () => {
+    const { point, range } = await render({ from: 10, to: 90 });
+    await point('pointerdown', 30, { button: 2, buttons: 2 });
+    await point('pointermove', 60, { buttons: 2 });
+    expect(range()).toEqual({ from: 10, to: 90 });
+  });
+
+  it('does not select text when a drag starts on the chart', async () => {
+    const { find } = await render();
+    const event = new Event('selectstart', { bubbles: true, cancelable: true });
+    find('.tick span').dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('chooses the part with a slider, whose ends never cross', async () => {
+    const { slide, slider, range } = await render({ from: 20, to: 61 });
+    expect(slider()).toEqual([
+      ['Start', '0:20', '0', '40'],
+      ['End', '1:01', '41', '100'],
+    ]);
+    await slide('Start', 40);
+    await slide('End', 80);
+    expect(range()).toEqual({ from: 40, to: 80 });
+    expect(slider()).toEqual([
+      ['Start', '0:40', '0', '60'],
+      ['End', '1:20', '60', '100'],
+    ]);
+  });
+
+  it('reads the value at the end of the slider that has the focus', async () => {
+    const { act, find, point, slide, reading } = await render({ from: 20, to: 60 });
+    const start = find('[aria-label=Start]');
+    await act(() => {
+      start.focus();
+    });
+    expect(reading()).toBe('100 at 0:12');
+    await slide('Start', 30);
+    expect(reading()).toBe('400 at 0:37');
+    // The pointer can still read another one.
+    await point('pointermove', 90, { buttons: 0 });
+    expect(reading()).toBe('200 at 1:27');
+    await point('pointerleave', 90, { buttons: 0 });
+    expect(reading()).toBe('400 at 0:37');
+    await act(() => {
+      start.blur();
+    });
+    expect(reading()).toBeUndefined();
+  });
+
+  it('goes back to the whole fight and keeps the focus in the chart', async () => {
+    const { act, find, range, caption } = await render({ from: 10, to: 90 });
+    const button = find('button');
+    await act(() => {
+      button.focus();
+      button.click();
+    });
+    expect(range()).toEqual({ from: 0, to: 100 });
+    expect(caption()).toBe('Drag to choose a part of the fight');
+    expect(document.activeElement).toBe(find('figure'));
+  });
+});

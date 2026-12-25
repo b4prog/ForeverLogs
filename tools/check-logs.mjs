@@ -1,6 +1,6 @@
-// Reads the combat logs of a folder with the code of the site, and lists the tries that it finds. Fails
-// if it cannot read a line, if a fight misses something or changes when the site stores it, or if it is
-// too slow. Run it with `make check-logs`.
+// Reads the combat logs of a folder with the code of the site, and lists the tries that it finds, with
+// the damage of the raid. Fails if it cannot read a line, if a fight misses something or changes when
+// the site stores it, or if it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -22,6 +22,7 @@ registerHooks({
   },
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
+const { findDamageDone } = await import('../src/app/combat-log/find-damage');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
@@ -101,14 +102,16 @@ function toText(fight) {
   return JSON.stringify({ ...fight, owners: [...fight.owners] });
 }
 
-function describe({ name, startTime, endTime, result, bosses }) {
+function describe(fight) {
+  const { name, startTime, endTime, result, bosses } = fight;
   const clock = new Date(startTime).toTimeString().slice(0, 5);
   const duration = Math.floor((endTime - startTime) / 1000);
   const minutes = Math.floor(duration / 60).toString();
   const time = `${minutes.padStart(2)}:${(duration % 60).toString().padStart(2, '0')}`;
   const left = bosses.map((boss) => `${boss.name} ${percentage(boss.health, boss.maxHealth)}`);
   const end = result === 'kill' ? '' : ` (${left.join(', ') || 'no boss was hurt'})`;
-  return `  ${clock}  ${time}  ${result}  ${name}${end}`;
+  const damage = findDamageDone(fight).reduce((sum, { amount }) => sum + amount, 0);
+  return `  ${clock}  ${time}  ${damage.toLocaleString('en-US').padStart(9)}  ${result}  ${name}${end}`;
 }
 
 function percentage(part, total) {

@@ -8,7 +8,7 @@ export interface Player {
   guid: string;
   /** As in `Unit`. Missing when the log does not name the player before the end of the fight. */
   name?: string;
-  /** Missing for a class that the site does not know. */
+  /** Missing if the log does not have it, or for a class that the site does not know. */
   playerClass?: PlayerClass;
 }
 

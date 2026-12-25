@@ -414,9 +414,8 @@ function readMiss(fields: LogFields) {
   fields.skip(1);
   if (missType === 'ABSORB') {
     const amount = fields.number();
-    // The amount before any change, and whether the hit was critical.
-    fields.skip(2);
-    return { missType, amount };
+    // The amount before any change.
+    return { missType, amount, critical: fields.skip(1).flag() };
   }
   const amount = missType === 'BLOCK' || missType === 'RESIST' ? fields.number() : 0;
   return { missType, amount };

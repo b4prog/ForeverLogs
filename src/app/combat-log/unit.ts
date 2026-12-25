@@ -1,5 +1,10 @@
 import type { LogEvent, Unit } from './log-event';
 
+/** For the player who records, for others in the same party, and for others in the same raid. */
+const IN_RAID = 0x1 | 0x2 | 0x4;
+
+const HOSTILE = 0x40;
+
 const CONTROLLED_BY_PLAYER = 0x100;
 
 /** The units that the event names: its source, its target and the source of a shield. */
@@ -16,9 +21,19 @@ export function isPlayer(guid: string): boolean {
   return guid.startsWith('Player-');
 }
 
+/** Whether the unit is a player of the raid. This is false while an enemy controls that player. */
+export function isRaidMember(unit: Unit): boolean {
+  return isPlayer(unit.guid) && (unit.flags & IN_RAID) !== 0;
+}
+
 /** Not a pet, which has a GUID of its own type. A totem or another guardian is a creature. */
 export function isCreature(guid: string): boolean {
   return guid.startsWith('Creature-') || guid.startsWith('Vehicle-');
+}
+
+/** Tells the kind of a creature: all those with the same name have the same ID. */
+export function creatureId(guid: string): string {
+  return guid.split('-')[5] ?? '';
 }
 
 /**
@@ -29,4 +44,8 @@ export function isCreature(guid: string): boolean {
  */
 export function isControlledByPlayer(unit: Unit): boolean {
   return (unit.flags & CONTROLLED_BY_PLAYER) !== 0;
+}
+
+export function isHostile(unit: Unit): boolean {
+  return (unit.flags & HOSTILE) !== 0;
 }

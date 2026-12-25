@@ -1,17 +1,10 @@
 import { Component, computed, effect, inject, input, numberAttribute } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import type { FightResult } from '../combat-log/fight';
 import { countTries, formatStart, nameLog, nameRaids, UNREADABLE_LOGS } from './describe-log';
-import { describeHealth, formatDuration, formatPull } from './describe-try';
+import { describeHealth, formatDuration, formatPull, nameResult } from './describe-try';
 import { LogLibrary } from './log-library';
 import { groupTries } from './stored-log';
-
-const RESULTS: Readonly<Record<FightResult, string>> = {
-  kill: 'Kill',
-  wipe: 'Wipe',
-  unfinished: 'Unfinished',
-};
 
 /** Lists the tries of a stored log, boss by boss. */
 @Component({
@@ -23,15 +16,19 @@ const RESULTS: Readonly<Record<FightResult, string>> = {
       <h1>{{ nameRaids(log) }}</h1>
       <p class="lead">{{ formatStart(log) }} · {{ countTries(log) }}</p>
       @for (encounter of encounters(); track encounter.id) {
-        <h2>{{ encounter.name }}</h2>
+        <h2 [id]="'encounter-' + encounter.id">{{ encounter.name }}</h2>
         <ol>
-          @for (fight of encounter.tries; track fight.startTime) {
+          @for (fight of encounter.tries; track fight.position) {
             <li>
-              <b>Try {{ $index + 1 }}</b>
+              <a
+                [routerLink]="['/logs', log.startTime, fight.position]"
+                [attr.aria-describedby]="'encounter-' + encounter.id"
+                >Try {{ fight.number }}</a
+              >
               <span class="pull">{{ formatPull(fight) }}</span>
               <span class="duration">{{ formatDuration(fight) }}</span>
               <span class="result" [class.kill]="fight.result === 'kill'">
-                {{ results[fight.result] }}
+                {{ nameResult(fight) }}
               </span>
               @if (fight.result !== 'kill') {
                 <span class="health">
@@ -74,6 +71,7 @@ const RESULTS: Readonly<Record<FightResult, string>> = {
     /* The widths make columns. On a narrow screen, the last ones go to the next line. */
     li {
       display: flex;
+      position: relative;
       flex-wrap: wrap;
       gap: 0 1.25rem;
       padding: 0.625rem 1.25rem;
@@ -82,8 +80,15 @@ const RESULTS: Readonly<Record<FightResult, string>> = {
     li + li {
       border-top: 1px solid var(--border);
     }
-    b {
+    li a {
       width: 3.25rem;
+      font-weight: 700;
+    }
+    /* Covers the row, so that a click anywhere on it opens the try. */
+    li a::after {
+      position: absolute;
+      inset: 0;
+      content: '';
     }
     .pull {
       width: 2.75rem;
@@ -107,11 +112,11 @@ const RESULTS: Readonly<Record<FightResult, string>> = {
 })
 export class LogPage {
   protected readonly library = inject(LogLibrary);
-  protected readonly results = RESULTS;
   protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;
   protected readonly countTries = countTries;
+  protected readonly nameResult = nameResult;
   protected readonly formatPull = formatPull;
   protected readonly formatDuration = formatDuration;
   protected readonly describeHealth = describeHealth;

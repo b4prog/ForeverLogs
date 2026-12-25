@@ -10,8 +10,8 @@ const DATE = new Intl.DateTimeFormat('en-US', {
 export const UNREADABLE_LOGS =
   'Your browser does not let this site read stored logs. This can happen in a private window, or when you block cookies. Check that, then reload this page.';
 
-/** When the recording started, such as `December 17, 2026 at 20:59`. */
-export function formatStart({ startTime }: StoredLog): string {
+/** When a recording or a try started, such as `December 17, 2026 at 20:59`. */
+export function formatStart({ startTime }: { startTime: number }): string {
   return DATE.format(startTime);
 }
 

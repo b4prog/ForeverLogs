@@ -1,0 +1,122 @@
+import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { packFight } from '../combat-log/pack-fight';
+import {
+  at,
+  BOSS,
+  hit,
+  KILL,
+  MAGE,
+  START,
+  time,
+  unit,
+  WIPE,
+} from '../combat-log/testing/invented-log';
+import { readFight } from '../combat-log/testing/read-fight';
+import { formatStart } from '../library/describe-log';
+import { saveLog } from '../library/log-database';
+import { summarize } from '../library/stored-log';
+import { FightPage } from './fight-page';
+
+describe('FightPage', () => {
+  const startTime = time(0);
+  const zone = 'ZONE_CHANGE,3052,"The Deeps",243';
+
+  const wipe = readFight(
+    at(0, zone),
+    at(60, START),
+    at(90, hit(unit(MAGE), unit(BOSS), { health: 420 }, { amount: 250 })),
+    at(120, WIPE),
+  );
+  const kill = readFight(
+    at(0, zone),
+    at(300, START),
+    at(330, hit(unit(MAGE), unit(BOSS), { health: 0 }, { amount: 400 })),
+    at(365, KILL),
+  );
+
+  /** Stores a log with both tries, and what the browser keeps of each. */
+  async function store(packedFights?: ArrayBuffer[]) {
+    const fights = [wipe, kill].map(({ fight }) => summarize(fight));
+    const log = { startTime, fileName: 'WoWCombatLog.txt', fileSize: 1, storedSize: 1, fights };
+    await saveLog(log, packedFights ?? (await Promise.all([wipe, kill].map(packFight))));
+  }
+
+  async function render(position: string, address = startTime.toString()) {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(FightPage);
+    fixture.componentRef.setInput('startTime', address);
+    fixture.componentRef.setInput('position', position);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const text = (selector: string) =>
+      page.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+    const textBeforeLoading = page.textContent;
+    await fixture.whenStable();
+    return {
+      textBeforeLoading,
+      heading: text('h1'),
+      lead: text('.lead'),
+      damage: text('app-damage-done tfoot td'),
+      message: text('p:not(.lead)'),
+      links: [...page.querySelectorAll('a')].map((link) => [
+        link.textContent.trim(),
+        link.getAttribute('href'),
+      ]),
+    };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.stubGlobal('IDBKeyRange', IDBKeyRange);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['0', 'Frost Warden, try 1', 'Wipe · 42% left · 1 min 0 s', wipe, '250'],
+    ['1', 'Frost Warden, try 2', 'Kill · 1 min 5 s', kill, '400'],
+  ])('opens the try at the position %s', async (position, heading, summary, { fight }, damage) => {
+    await store();
+    const page = await render(position);
+    expect(page.textBeforeLoading).toBe('');
+    expect(page).toMatchObject({ heading, lead: `${summary} · ${formatStart(fight)}`, damage });
+    expect(page.links[0]).toEqual(['Back to The Deeps', `/logs/${startTime.toString()}`]);
+    expect(TestBed.inject(Title).getTitle()).toBe(`${heading} - ForeverLogs`);
+  });
+
+  it.each([
+    ['the log does not have it', '2', startTime.toString()],
+    ['its position is not a number', 'last', startTime.toString()],
+    ['the browser does not have the log', '0', '1'],
+  ])('says that there is no such try if %s', async (_, position, address) => {
+    await store();
+    const page = await render(position, address);
+    expect(page.textBeforeLoading).toBe('');
+    expect(page.heading).toBe('Try not found');
+    expect(page.links.at(-1)).toEqual(['Go to your logs', '/']);
+  });
+
+  it.each([
+    ['is damaged', [new ArrayBuffer(8), new ArrayBuffer(8)]],
+    ['is missing', []],
+  ])('explains what to do if what the browser keeps of the try %s', async (_, packedFights) => {
+    await store(packedFights);
+    const page = await render('0');
+    expect(page.heading).toBe('Frost Warden, try 1');
+    expect(page.damage).toBeUndefined();
+    expect(page.message).toContain('This browser could not open the try.');
+  });
+
+  it('does not say that a try is missing if the browser does not let the site read it', async () => {
+    await store();
+    vi.stubGlobal('indexedDB', undefined);
+    const page = await render('0');
+    expect(page.heading).toBe('This try could not be opened');
+    expect(page.lead).toContain('Your browser does not let this site read stored logs.');
+  });
+});

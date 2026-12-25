@@ -1,0 +1,122 @@
+import { findDamageDone, type Hit } from './find-damage';
+import {
+  at,
+  aura,
+  BOSS,
+  hit,
+  IMP,
+  KILL,
+  MAGE,
+  melee,
+  NOBODY,
+  START,
+  state,
+  unit,
+  WARLOCK,
+} from './testing/invented-log';
+import { readFight } from './testing/read-fight';
+
+describe('findDamageDone', () => {
+  const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
+  const [enemyImp, imp] = [unit(IMP), unit(IMP, '0x2112')];
+
+  /** Finds the damage of a fight that has one of these events every second. */
+  function find(...events: string[]): Hit[] {
+    const lines = events.map((fields, index) => at(101 + index, fields));
+    return findDamageDone(readFight(at(100, START), ...lines, at(160, KILL)).fight);
+  }
+
+  it('tells who hurt which enemy, with what and when', () => {
+    expect(find(hit(mage, boss, {}, { amount: 250, critical: true }))).toEqual([
+      {
+        time: 1000,
+        player: MAGE,
+        pet: undefined,
+        spell: { id: 116, name: 'Frostbolt', school: 16 },
+        target: { guid: BOSS, name: 'Frost Warden', flags: 0xa48, raidFlags: 0x80000000 },
+        amount: 250,
+        critical: true,
+      },
+    ]);
+  });
+
+  it('counts a melee hit once, although the log has it twice', () => {
+    const swing = melee(mage, boss, { amount: 40 });
+    const landed = `SWING_DAMAGE_LANDED,${mage},${boss},${state(boss)},40,40,-1,1,0,0,0,nil,nil,nil`;
+    expect(find(swing, landed)).toMatchObject([{ player: MAGE, amount: 40, critical: false }]);
+    expect(find(swing)[0]?.spell).toBeUndefined();
+  });
+
+  it('counts what the enemy lost: without the overkill, and with what its shield absorbed', () => {
+    const hits = find(
+      hit(mage, boss, {}, { amount: 300, overkill: 120 }),
+      hit(mage, boss, {}, { amount: 300, absorbed: 45 }),
+    );
+    expect(hits.map(({ amount }) => amount)).toEqual([180, 345]);
+  });
+
+  it('counts a hit that a shield absorbed completely, but not one that did nothing', () => {
+    const attack = `SPELL_MISSED,${mage},${boss},116,"Frostbolt",16`;
+    const hits = find(
+      `${attack},ABSORB,nil,509,565,1,ST`,
+      `${attack},ABSORB,nil,294,968,nil,ST`,
+      `${attack},RESIST,nil,120,ST`,
+      `${attack},IMMUNE,nil,ST`,
+    );
+    expect(hits).toMatchObject([
+      { player: MAGE, amount: 509, critical: true },
+      { player: MAGE, amount: 294, critical: false },
+    ]);
+  });
+
+  it('gives the damage of a pet to its owner, even if the pet is gone when it hits', () => {
+    const summon = `SPELL_SUMMON,${warlock},${imp},688,"Summon Imp",32`;
+    expect(find(summon, hit(imp, boss), hit(unit(IMP, '0xa28'), boss))).toMatchObject([
+      { player: WARLOCK, pet: { guid: IMP } },
+      { player: WARLOCK, pet: { guid: IMP } },
+    ]);
+  });
+
+  it('gives the damage of an enemy to the player who controls it, but not what it does later', () => {
+    const control = aura('APPLIED', mage, enemyImp, 605);
+    expect(find(control, hit(imp, boss), hit(enemyImp, boss))).toMatchObject([{ player: MAGE }]);
+  });
+
+  it('keeps the damage of a pet whose owner is unknown', () => {
+    const [found] = find(hit(imp, boss));
+    expect(found).toMatchObject({ pet: { guid: IMP }, amount: 100 });
+    expect(found?.player).toBeUndefined();
+  });
+
+  it('counts what a player does while an enemy controls that player', () => {
+    expect(find(hit(unit(MAGE, '0x1248'), boss))).toMatchObject([{ player: MAGE }]);
+  });
+
+  it('counts the damage to every creature that is not on the side of the raid', () => {
+    const neutral = unit(IMP, '0xa28');
+    expect(find(hit(mage, enemyImp), hit(mage, neutral))).toMatchObject([
+      { target: { guid: IMP } },
+      { target: { guid: IMP } },
+    ]);
+  });
+
+  it('leaves out all other damage', () => {
+    const hits = find(
+      `SPELL_SUMMON,${boss},${enemyImp},1,"Called",32`,
+      hit(boss, mage),
+      hit(boss, imp),
+      hit(enemyImp, boss),
+      hit(unit(IMP, '0xa28'), boss),
+      hit(mage, warlock),
+      hit(mage, unit(WARLOCK, '0x1248')),
+      hit(mage, imp),
+      hit(NOBODY, boss),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it('counts the killing blow as at the end, although the log has it after the end', () => {
+    const lines = [at(100, START), at(160, KILL), at(160.002, hit(mage, boss))];
+    expect(findDamageDone(readFight(...lines).fight)).toMatchObject([{ time: 60_000 }]);
+  });
+});

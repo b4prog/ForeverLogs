@@ -7,7 +7,12 @@ export interface Unit {
   guid: string;
   /** In the language of the game, except for players: `Name-Surname-Ruleset-Region`. */
   name: string;
-  /** Bits that tell what the unit is, who controls it and whose side it is on. */
+  /**
+   * Bits that tell what the unit is, who controls it, whose side it is on and if it is in the raid.
+   *
+   * Once a creature is gone, they call it neutral and no longer tell that a player controlled it. This
+   * can be a totem whose last bolt still flies.
+   */
   flags: number;
   /** Bits that tell which target icon the unit has, such as the skull. */
   raidFlags: number;
@@ -171,6 +176,8 @@ export interface MissEvent extends UnitEvent {
   missType: MissType;
   /** The damage that was absorbed, blocked or resisted. It is 0 for the other types. */
   amount: number;
+  /** Only for `ABSORB`. */
+  critical?: boolean;
   /** As in `DamageEvent`. */
   area?: boolean;
 }

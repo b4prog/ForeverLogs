@@ -15,13 +15,13 @@ import { LogList } from '../library/log-list';
     <app-log-list (noneLeft)="importPanel.focus()" />
     <h2>What comes next</h2>
     <p>
-      This site is still being built. It already lists every wipe and kill of your raids, but it
-      cannot analyze them yet.
+      This site is still being built. It already lists every wipe and kill of your raids, and shows
+      the damage that you did in each.
     </p>
     <ul>
       <li>
         <h3>Analyze a try</h3>
-        <p>Show damage done, damage taken, healing, buffs, debuffs, deaths and casts.</p>
+        <p>Show damage taken, healing, buffs, debuffs, deaths and casts.</p>
       </li>
       <li>
         <h3>Replay a try</h3>

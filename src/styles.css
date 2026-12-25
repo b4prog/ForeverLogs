@@ -11,6 +11,16 @@
   --text-muted: light-dark(#566075, #a7b0c3);
   --link: light-dark(#0b5f8c, #7cc4e8);
   --accent: light-dark(#9a6200, #f2b84b);
+  /* The classes of the game, for marks such as bars and not for text: these reach a contrast of 3. */
+  --druid: light-dark(#cf5f00, #ff7c0a);
+  --hunter: light-dark(#5f8f1f, #aad372);
+  --mage: light-dark(#0f87a8, #3fc7eb);
+  --paladin: light-dark(#d1477f, #f48cba);
+  --priest: light-dark(#6f7688, #e8ebf2);
+  --rogue: light-dark(#a08500, #fff468);
+  --shaman: light-dark(#0070dd, #3b93f5);
+  --warlock: light-dark(#6d6ee0, #8788ee);
+  --warrior: light-dark(#9a7145, #c69b6d);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }

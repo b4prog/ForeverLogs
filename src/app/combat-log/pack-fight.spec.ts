@@ -1,5 +1,3 @@
-import { FightFinder } from './fight-finder';
-import { LogReader } from './log-reader';
 import { packFight, unpackFight } from './pack-fight';
 import {
   at,
@@ -14,6 +12,7 @@ import {
   unit,
   WARLOCK,
 } from './testing/invented-log';
+import { readFight } from './testing/read-fight';
 
 describe('packFight', () => {
   const [mage, warlock] = [unit(MAGE), unit(WARLOCK)];
@@ -41,17 +40,6 @@ describe('packFight', () => {
     at(160.05, mageHitsBoss),
   ];
 
-  function find(...log: string[]) {
-    const finder = new FightFinder();
-    const reader = new LogReader();
-    log.forEach((line) => finder.add(line, reader.read(line)));
-    const found = finder.finish();
-    if (!found) {
-      throw new Error('Expected a fight');
-    }
-    return found;
-  }
-
   /** Compresses a text without the code under test. */
   function gzip(text: string): Promise<ArrayBuffer> {
     const stream = new Response(text).body?.pipeThrough(new CompressionStream('gzip'));
@@ -59,7 +47,7 @@ describe('packFight', () => {
   }
 
   it('gives back the same fight, with what it knows from before the pull', async () => {
-    const found = find(...linesBefore, ...lines);
+    const found = readFight(...linesBefore, ...lines);
     expect(found.fight).toMatchObject({
       instanceName: 'The Deeps',
       players: [{ name: 'Ilvara-Dawnwhisper-Normal-EU' }, { name: 'Morthan-Duskweaver-Normal-EU' }],
@@ -71,7 +59,7 @@ describe('packFight', () => {
   });
 
   it('gives back a fight whose end is missing', async () => {
-    const found = find(
+    const found = readFight(
       at(10, START),
       at(11, aura('APPLIED', warlock, unit(IMP), 11726)),
       at(12, hit(unit(IMP, '0x1112'), unit(BOSS))),
@@ -83,7 +71,7 @@ describe('packFight', () => {
   });
 
   it('keeps the characters of every language', async () => {
-    const found = find(at(10, START.replace('Frost Warden', 'Gardien 서리 🔥')), at(40, KILL));
+    const found = readFight(at(10, START.replace('Frost Warden', 'Gardien 서리 🔥')), at(40, KILL));
     expect((await unpackFight(await packFight(found))).name).toBe('Gardien 서리 🔥');
   });
 

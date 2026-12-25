@@ -33,19 +33,38 @@ export function summarize(fight: Fight): FightSummary {
   };
 }
 
+/** A try at a boss. */
+export interface Try extends FightSummary {
+  /** Counts the tries at this boss, from 1. */
+  number: number;
+  /** The position of the fight in the log. */
+  position: number;
+}
+
+/** Numbers the tries at each boss, in the order of the night. */
+export function numberTries(fights: readonly FightSummary[]): Try[] {
+  const counts = new Map<number, number>();
+  return fights.map((fight, position) => {
+    const number = (counts.get(fight.encounterId) ?? 0) + 1;
+    counts.set(fight.encounterId, number);
+    return { ...fight, number, position };
+  });
+}
+
 /** The tries at the same boss. */
 export interface EncounterTries {
   id: number;
   name: string;
-  tries: FightSummary[];
+  tries: Try[];
 }
 
 /** Puts the tries at each boss together, in the order in which the raid first pulled the bosses. */
 export function groupTries(fights: readonly FightSummary[]): EncounterTries[] {
   const names = new Map(fights.map(({ encounterId, name }) => [encounterId, name]));
+  const tries = numberTries(fights);
   return [...names].map(([id, name]) => ({
     id,
     name,
-    tries: fights.filter(({ encounterId }) => encounterId === id),
+    tries: tries.filter(({ encounterId }) => encounterId === id),
   }));
 }
