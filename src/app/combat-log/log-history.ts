@@ -1,6 +1,6 @@
 import { assertNever } from '../shared/assert-never';
 import type { Fight } from './fight';
-import type { AuraEvent, LogEvent, WorldMarkerPlacedEvent, ZoneChangeEvent } from './log-event';
+import type { AuraEvent, LogEvent, WorldMarkerPlacedEvent } from './log-event';
 import { isPlayer, namedUnits } from './unit';
 
 /**
@@ -25,11 +25,11 @@ const NO_CONTEXT: FightContext = {
 
 /** Remembers what the log said about things that can last from one fight to the next. */
 export class LogHistory {
-  private readonly instanceNames: Map<number, string | undefined>;
-  private readonly playerNames: Map<string, string | undefined>;
-  private readonly owners: Map<string, string>;
-  private readonly auras: Map<string, AuraEvent>;
-  private readonly markers: Map<number, WorldMarkerPlacedEvent>;
+  private instanceNames: Map<number, string | undefined>;
+  private playerNames: Map<string, string | undefined>;
+  private owners: Map<string, string>;
+  private auras: Map<string, AuraEvent>;
+  private markers: Map<number, WorldMarkerPlacedEvent>;
   private zoneName?: string;
 
   /** Starts with nothing, as a log does, or with the context of a single fight. */
@@ -39,6 +39,18 @@ export class LogHistory {
     this.owners = new Map(context.owners);
     this.auras = new Map(context.auras.map((aura) => [auraKey(aura), aura]));
     this.markers = new Map(context.markers.map((marker) => [marker.marker, marker]));
+  }
+
+  /** Gives a history that remembers the same, and that does not change with this one. */
+  copy(): LogHistory {
+    const copy = new LogHistory();
+    copy.instanceNames = new Map(this.instanceNames);
+    copy.playerNames = new Map(this.playerNames);
+    copy.owners = new Map(this.owners);
+    copy.auras = new Map(this.auras);
+    copy.markers = new Map(this.markers);
+    copy.zoneName = this.zoneName;
+    return copy;
   }
 
   /** The auras that are active now. Each is the last event about it, with its number of stacks. */
@@ -53,11 +65,11 @@ export class LogHistory {
 
   /**
    * The name of a raid. This is the first zone that the log names in it, because the next ones can be
-   * parts of the raid. There is none if the zone at the entrance has the same name: the log only names
-   * a zone when that name changes. The last zone has the name of the raid then.
+   * parts of the raid. The log only names a zone when that name changes. So if it has not named any by
+   * the first fight, the raid has the same name as the zone at its entrance.
    */
   instanceName(instanceId: number): string | undefined {
-    return this.instanceNames.get(instanceId) ?? this.zoneName;
+    return this.instanceNames.get(instanceId);
   }
 
   playerName(guid: string): string | undefined {
@@ -73,7 +85,10 @@ export class LogHistory {
     this.addNames(event);
     this.addOwners(event);
     if (event.kind === 'zoneChange') {
-      this.addZone(event);
+      this.zoneName = event.name;
+    }
+    if (event.kind === 'zoneChange' || event.kind === 'encounterStart') {
+      this.nameInstance(event.instanceId);
     }
     if (event.kind === 'aura') {
       this.addAura(event);
@@ -86,9 +101,9 @@ export class LogHistory {
     }
   }
 
-  private addZone({ instanceId, name }: ZoneChangeEvent): void {
-    this.instanceNames.set(instanceId, this.instanceNames.get(instanceId) ?? name);
-    this.zoneName = name;
+  /** Names the instance after the zone where the player is, unless it already has a name. */
+  private nameInstance(instanceId: number): void {
+    this.instanceNames.set(instanceId, this.instanceNames.get(instanceId) ?? this.zoneName);
   }
 
   private addNames(event: LogEvent): void {

@@ -1,12 +1,5 @@
 import type { Boss, Fight, FightResult, Player, PlayerClass } from './fight';
-import type {
-  AuraEvent,
-  EncounterEndEvent,
-  EncounterStartEvent,
-  LogEvent,
-  UnitState,
-  WorldMarkerPlacedEvent,
-} from './log-event';
+import type { EncounterEndEvent, EncounterStartEvent, LogEvent, UnitState } from './log-event';
 import type { LogHistory } from './log-history';
 import { isControlledByPlayer, isCreature, namedUnits } from './unit';
 
@@ -33,13 +26,11 @@ export interface LogLine {
 
 /** What the log has of a fight. */
 export interface FightRecord {
+  /** What the log said before the pull. */
+  history: LogHistory;
   start: EncounterStartEvent;
   /** Missing if the log does not have it, or not yet. */
   end?: EncounterEndEvent;
-  /** The auras that were active at the pull, on any unit. */
-  auras: AuraEvent[];
-  /** The raid markers that were placed at the pull, in any raid. */
-  markers: WorldMarkerPlacedEvent[];
   lines: LogLine[];
 }
 
@@ -50,13 +41,14 @@ export interface FoundFight {
 }
 
 /**
- * Puts a fight together. The history has to include its events, which can tell the owner of a pet.
+ * Puts a fight together from what the log said before the pull and from its own lines. What the log says
+ * later does not change it, so the site can put the same fight together from what it stores.
  *
  * Gives nothing if the log has neither the end of the fight nor a boss in it. Nothing tells then where
  * the fight stops.
  */
-export function buildFight(record: FightRecord, history: LogHistory): FoundFight | undefined {
-  const { start, end } = record;
+export function buildFight(record: FightRecord): FoundFight | undefined {
+  const { history, start, end } = record;
   const bosses = findBosses(findEvents(record.lines));
   const lines = end ? record.lines : untilLastEventOf(bosses, record.lines);
   const events = findEvents(lines);
@@ -65,7 +57,12 @@ export function buildFight(record: FightRecord, history: LogHistory): FoundFight
     return undefined;
   }
   const units = new Set(events.flatMap(findUnits));
-  const auras = record.auras.filter((aura) => units.has(aura.target.guid));
+  const auras = history.activeAuras.filter((aura) => units.has(aura.target.guid));
+  const markers = history.placedMarkers.filter((marker) => marker.instanceId === start.instanceId);
+  // The events can name a player, or tell the owner of a pet.
+  events.forEach((event) => {
+    history.add(event);
+  });
   const fight = {
     encounterId: start.encounterId,
     name: start.name,
@@ -81,7 +78,7 @@ export function buildFight(record: FightRecord, history: LogHistory): FoundFight
     // A totem may only be known as the source of one of the auras.
     owners: findOwners([...units, ...auras.flatMap(findUnits)], history),
     auras,
-    markers: record.markers.filter((marker) => marker.instanceId === start.instanceId),
+    markers,
     events,
   };
   return { fight, lines: lines.map((line) => line.text) };

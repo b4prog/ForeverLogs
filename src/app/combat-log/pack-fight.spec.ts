@@ -73,8 +73,9 @@ describe('packFight', () => {
   it('gives back a fight whose end is missing', async () => {
     const found = find(
       at(10, START),
-      at(12, mageHitsBoss),
-      at(13, hit(mage, unit(IMP), { level: 61 })),
+      at(11, aura('APPLIED', warlock, unit(IMP), 11726)),
+      at(12, hit(unit(IMP, '0x1112'), unit(BOSS))),
+      at(13, aura('APPLIED', mage, unit(IMP), 11726)),
     );
     const fight = await unpackFight(await packFight(found));
     expect(fight).toEqual(found.fight);

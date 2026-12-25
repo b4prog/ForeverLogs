@@ -1,5 +1,5 @@
 import { buildFight, type FightRecord, type FoundFight } from './build-fight';
-import type { EncounterStartEvent, LogEvent } from './log-event';
+import type { EncounterStartEvent, HeaderEvent, LogEvent } from './log-event';
 import { LogHistory } from './log-history';
 
 /**
@@ -11,8 +11,8 @@ const AFTERMATH = 100;
 /** Finds the fights of a log, which needs all of its lines in their order. */
 export class FightFinder {
   private readonly history: LogHistory;
+  private readonly headers: HeaderEvent[] = [];
   private record?: FightRecord;
-  private isAdvanced = true;
   private skipped = 0;
 
   constructor(history = new LogHistory()) {
@@ -38,7 +38,7 @@ export class FightFinder {
       return undefined;
     }
     if (event.kind === 'header') {
-      this.isAdvanced = event.advanced;
+      this.headers.push(event);
       return undefined;
     }
     const fight = this.isPastFight(event) ? this.finish() : undefined;
@@ -52,7 +52,7 @@ export class FightFinder {
 
   /** Gives the fight that is still open, if there is one. Call it after the last line of the log. */
   finish(): FoundFight | undefined {
-    const fight = this.record && buildFight(this.record, this.history);
+    const fight = this.record && buildFight(this.record);
     this.record = undefined;
     return fight;
   }
@@ -63,16 +63,20 @@ export class FightFinder {
   }
 
   private start(event: EncounterStartEvent): void {
-    if (!this.isAdvanced) {
+    if (!this.isAdvanced(event)) {
       this.skipped += 1;
       return;
     }
-    this.record = {
-      start: event,
-      auras: this.history.activeAuras,
-      markers: this.history.placedMarkers,
-      lines: [],
-    };
+    this.record = { history: this.history.copy(), start: event, lines: [] };
+  }
+
+  /**
+   * Whether the recording that has this event was advanced. The time tells which one that is, because
+   * the header of a recording can come before the last events of the previous one.
+   */
+  private isAdvanced({ time }: LogEvent): boolean {
+    const header = this.headers.filter((start) => start.time <= time).at(-1);
+    return header?.advanced ?? true;
   }
 
   private addToFight(text: string, event: LogEvent): void {

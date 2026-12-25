@@ -171,6 +171,23 @@ describe('FightFinder', () => {
     expect(finder.skippedFights).toBe(2);
   });
 
+  it('knows how a fight was recorded, even if the next recording has its header before it', () => {
+    const finder = new FightFinder();
+    const lines = [
+      at(0, header({ advanced: false })),
+      at(90, header()),
+      at(10, START),
+      at(40, WIPE),
+      at(290, header({ advanced: false })),
+      at(100, START),
+      at(160, KILL),
+      at(300, START),
+      at(340, WIPE),
+    ];
+    expect(find(lines, finder)).toMatchObject([{ fight: { startTime: time(100) } }]);
+    expect(finder.skippedFights).toBe(2);
+  });
+
   describe('when the end is missing', () => {
     it('gives a fight that stops with the log', () => {
       expect(findFight(at(10, START), at(12, mageHitsBoss))).toMatchObject({
@@ -203,6 +220,20 @@ describe('FightFinder', () => {
       expect(found?.lines).toEqual(lines);
     });
 
+    it('ignores what the log says later', () => {
+      const [mage, warlock, imp] = [unit(MAGE), unit(WARLOCK), unit(IMP)];
+      const { instanceName, owners } = findFight(
+        at(0, 'ZONE_CHANGE,1,"The Deeps",0'),
+        at(10, START),
+        at(11, aura('APPLIED', warlock, imp, 11726)),
+        at(12, hit(unit(IMP, '0x1112'), unit(BOSS))),
+        at(60, 'ZONE_CHANGE,1,"The Woods",0'),
+        at(61, aura('APPLIED', mage, imp, 11726)),
+      );
+      expect(instanceName).toBe('The Deeps');
+      expect([...owners]).toEqual([[IMP, WARLOCK]]);
+    });
+
     it('gives nothing if the raid did not hurt a boss', () => {
       expect(findFights(at(10, START), at(12, mageHitsImp))).toEqual([]);
     });
@@ -215,6 +246,18 @@ describe('FightFinder', () => {
     ])('%s', (_, ...zones) => {
       const changes = zones.map((zone) => `ZONE_CHANGE,${zone}`);
       expect(fightWith([mageHitsBoss], changes).instanceName).toBe('The Deeps');
+    });
+
+    it('stays the same when the raid then goes to a part with a name of its own', () => {
+      const fights = findFights(
+        at(0, 'ZONE_CHANGE,1,"The Deeps",0'),
+        at(10, START),
+        at(40, WIPE),
+        at(50, 'ZONE_CHANGE,3052,"A Cave",243'),
+        at(100, START),
+        at(160, KILL),
+      );
+      expect(fights.map(({ instanceName }) => instanceName)).toEqual(['The Deeps', 'The Deeps']);
     });
 
     it('is missing if the log does not name any zone', () => {
