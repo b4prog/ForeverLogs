@@ -1,6 +1,6 @@
 // Reads the combat logs of a folder with the code of the site, and lists the tries that it finds, with
-// the damage and the healing of the raid. Fails if it cannot read a line, if a fight misses something or
-// changes when the site stores it, or if it is too slow. Run it with `make check-logs`.
+// the damage, the healing and the deaths of the raid. Fails if it cannot read a line, if a fight misses
+// something or changes when the site stores it, or if it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -23,6 +23,7 @@ registerHooks({
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
 const { findDamageDone, findDamageTaken } = await import('../src/app/combat-log/find-damage');
+const { findDeaths } = await import('../src/app/combat-log/find-deaths');
 const { findHealing } = await import('../src/app/combat-log/find-healing');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
@@ -41,7 +42,7 @@ let tries = 0;
 let kills = 0;
 for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
   console.log(log);
-  console.log('   pull   time  damage done  damage taken    healing');
+  console.log('   pull   time  damage done  damage taken    healing  deaths');
   const file = await openAsBlob(join(folder, log));
   megabytes += file.size / 1_000_000;
   for await (const found of findFights(file)) {
@@ -116,7 +117,8 @@ function describe(fight) {
     addUp(find(fight)).toLocaleString('en-US'),
   );
   const amounts = `${done.padStart(11)}  ${taken.padStart(12)}  ${healing.padStart(9)}`;
-  return `  ${clock}  ${time}  ${amounts}  ${result}  ${name}${end}`;
+  const deaths = findDeaths(fight).length.toString().padStart(6);
+  return `  ${clock}  ${time}  ${amounts}  ${deaths}  ${result}  ${name}${end}`;
 }
 
 function addUp(hits, key = 'amount') {
@@ -141,6 +143,7 @@ function findProblems(fight) {
     ...(doShieldsMatch(fight)
       ? []
       : ['Tries whose shields absorbed more or less than the hits say']),
+    ...findLostBlows(fight).map(() => 'Deadly hits that are not the killing blow of a death'),
   ];
 }
 
@@ -156,6 +159,18 @@ function doShieldsMatch(fight) {
   // Blessing of Sacrifice also takes away a part of a hit, and is no shield.
   const hasSplitDamage = events.some(({ type }) => type === 'DAMAGE_SPLIT');
   return hasSplitDamage || addUp(shields, 'amount') === addUp(findDamageTaken(fight), 'absorbed');
+}
+
+/**
+ * Finds the hits that took more than the health that a player had left, and that no death has as its
+ * killing blow. If there are any, the site misses deaths or blames the wrong hit.
+ */
+function findLostBlows(fight) {
+  const keys = ['player', 'time', 'amount'];
+  const blows = findDeaths(fight).map(({ killingBlow }) => killingBlow);
+  return findDamageTaken(fight).filter(
+    (hit) => hit.overkill > 0 && !blows.some((blow) => keys.every((key) => blow[key] === hit[key])),
+  );
 }
 
 /** Whether a player controls the unit and the site does not know which one. */

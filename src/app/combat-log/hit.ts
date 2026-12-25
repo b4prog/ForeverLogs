@@ -16,7 +16,7 @@ export interface Hit {
   pet?: Unit;
   /** Who the player did it to. Missing for damage taken. */
   target?: Unit;
-  /** Who did it to the player. Only for damage taken, and missing if the log does not tell. */
+  /** Who did it to the player. Only for what a player took, and missing if the log does not tell. */
   source?: Unit;
   /** Missing for a melee hit and for damage from the environment. */
   spell?: Spell;
@@ -26,6 +26,8 @@ export interface Hit {
   amount: number;
   /** The part of `amount` that shields absorbed. */
   absorbed: number;
+  /** The part of `amount` that exceeded the health of the player. Only for damage taken. */
+  overkill?: number;
   /** Damage that the target avoided, on top of `amount`. */
   blocked?: number;
   /** As `blocked`. */
@@ -38,6 +40,14 @@ export interface Hit {
    * shield did not do anything then.
    */
   isLeftover?: boolean;
+}
+
+/**
+ * When something happened, in milliseconds after the pull. The last hits and deaths can come just after
+ * the end of the fight, and count as at the end.
+ */
+export function timeInFight({ time }: LogEvent, { startTime, endTime }: Fight): number {
+  return Math.min(time, endTime) - startTime;
 }
 
 /** Finds hits in the events of a fight. The history has who controls each unit at that time. */

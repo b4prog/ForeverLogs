@@ -3,6 +3,10 @@ const DECIMAL = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+const CHANGE = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 0,
+  signDisplay: 'exceptZero',
+});
 const PERCENTAGE = new Intl.NumberFormat('en-US', {
   style: 'percent',
   minimumFractionDigits: 1,
@@ -12,6 +16,12 @@ const PERCENTAGE = new Intl.NumberFormat('en-US', {
 /** Such as `1,235`. */
 export function formatWhole(value: number): string {
   return WHOLE.format(value);
+}
+
+/** Such as `+1,235` or `−1,235`. */
+export function formatChange(value: number): string {
+  // A real minus sign is as wide as the plus sign.
+  return CHANGE.format(value).replace('-', '−');
 }
 
 /** Such as `1,234.6`. */

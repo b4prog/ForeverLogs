@@ -1,6 +1,6 @@
 import type { Fight } from './fight';
 import { findAuthor, findHits, type Hit } from './hit';
-import type { LogEvent, Unit } from './log-event';
+import type { HealEvent, LogEvent, Unit } from './log-event';
 
 /** What an event says about healing, and which unit did it. */
 interface Healing extends Omit<Hit, 'time' | 'player' | 'pet' | 'source'> {
@@ -25,11 +25,15 @@ export function findHealing(fight: Fight): Hit[] {
   });
 }
 
+export function readHeal(event: HealEvent) {
+  const { source: healer, target, spell, overhealing, critical } = event;
+  const amount = event.amount - overhealing;
+  return { healer, target, spell, amount, absorbed: 0, overhealing, critical };
+}
+
 function readHealing(event: LogEvent): Healing | undefined {
   if (event.kind === 'heal') {
-    const { source: healer, target, spell, overhealing, critical } = event;
-    const amount = event.amount - overhealing;
-    return { healer, target, spell, amount, absorbed: 0, overhealing, critical };
+    return readHeal(event);
   }
   if (event.kind === 'absorb') {
     // The event tells whether the attack was critical, which a shield never is.

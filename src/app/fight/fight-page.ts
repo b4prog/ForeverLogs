@@ -15,12 +15,16 @@ import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
+import { DeathList } from './death-list';
 import { FightMeter } from './fight-meter';
+
+/** What the page can show of a try, in the order of its links. */
+const VIEWS = [...ANALYSES, { id: 'deaths', name: 'Deaths' }];
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [FightMeter, RouterLink],
+  imports: [DeathList, FightMeter, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -30,18 +34,28 @@ import { FightMeter } from './fight-meter';
       <p class="lead">{{ describeTry(summary) }} · {{ formatStart(summary) }}</p>
       @if (fight.hasValue()) {
         <nav aria-label="Analyses of this try">
-          @for (option of analyses; track option.id) {
+          @for (option of views; track option.id) {
             <a
               [routerLink]="[]"
-              [queryParams]="{ show: option.id, ability: null, target: null, source: null }"
+              [queryParams]="{
+                show: option.id,
+                ability: null,
+                target: null,
+                source: null,
+                death: null,
+              }"
               queryParamsHandling="merge"
               scroll="manual"
-              [attr.aria-current]="option === analysis() ? 'page' : null"
+              [attr.aria-current]="option === view() ? 'page' : null"
               >{{ option.name }}</a
             >
           }
         </nav>
-        <app-fight-meter [fight]="fight.value()" [analysis]="analysis()" />
+        @if (analysis(); as analysis) {
+          <app-fight-meter [fight]="fight.value()" [analysis]="analysis" />
+        } @else {
+          <app-death-list [fight]="fight.value()" />
+        }
       } @else if (fight.error()) {
         <p>
           This browser could not open the try. If that happens again, delete the log and import its
@@ -86,10 +100,12 @@ export class FightPage {
   /** What to show of the fight, which the address of the page can have. */
   readonly show = input<string>();
 
-  protected readonly analyses = ANALYSES;
-  protected readonly analysis = computed(
-    () => ANALYSES.find(({ id }) => id === this.show()) ?? DAMAGE_DONE,
+  protected readonly views = VIEWS;
+  protected readonly view = computed(
+    () => VIEWS.find(({ id }) => id === this.show()) ?? DAMAGE_DONE,
   );
+  /** Missing for a view that is not about adding up hits. */
+  protected readonly analysis = computed(() => ANALYSES.find(({ id }) => id === this.view().id));
 
   protected readonly log = computed(() => this.library.find(this.startTime()));
   protected readonly summary = computed(
@@ -104,7 +120,7 @@ export class FightPage {
     const title = inject(Title);
     effect(() => {
       const summary = this.summary();
-      const name = summary && `${nameTry(summary)}, ${this.analysis().name.toLowerCase()}`;
+      const name = summary && `${nameTry(summary)}, ${this.view().name.toLowerCase()}`;
       title.setTitle(`${name ?? 'Try'} - ForeverLogs`);
     });
   }

@@ -11,6 +11,9 @@
   --text-muted: light-dark(#566075, #a7b0c3);
   --link: light-dark(#0b5f8c, #7cc4e8);
   --accent: light-dark(#9a6200, #f2b84b);
+  /* What a player loses and gains. People who are color blind can tell them apart too. */
+  --loss: light-dark(#b32517, #ea615c);
+  --gain: light-dark(#017c5d, #4bbf9d);
   /* The classes of the game, for marks such as bars and not for text: these reach a contrast of 3. */
   --druid: light-dark(#cf5f00, #ff7c0a);
   --hunter: light-dark(#5f8f1f, #aad372);

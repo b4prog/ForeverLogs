@@ -1,5 +1,5 @@
 import type { Fight } from './fight';
-import { findAuthor, findHits, type Hit } from './hit';
+import { findAuthor, findHits, type Hit, timeInFight } from './hit';
 import type { DamageEvent, DamageLandedEvent, LogEvent, MissEvent, Unit } from './log-event';
 import { isControlledByPlayer, isCreature, isPlayer } from './unit';
 
@@ -15,15 +15,14 @@ export function findDamageDone(fight: Fight): Hit[] {
       return undefined;
     }
     const author = findAuthor(event.source, history);
-    const damage = readDamage(event);
+    const { overkill, ...damage } = readDamage(event);
     return (
       author && {
         ...author,
         ...damage,
-        // The killing blow can come just after the end of the fight.
-        time: Math.min(event.time, fight.endTime) - fight.startTime,
+        time: timeInFight(event, fight),
         target: event.target,
-        amount: damage.amount - (event.kind === 'miss' ? 0 : event.overkill),
+        amount: damage.amount - overkill,
       }
     );
   });
@@ -60,7 +59,9 @@ function isDamageDone(event: LogEvent): event is DamageEvent | MissEvent {
   return isDamage(event) && event.kind !== 'damageLanded';
 }
 
-function isDamageTaken(event: LogEvent): event is DamageEvent | DamageLandedEvent | MissEvent {
+export function isDamageTaken(
+  event: LogEvent,
+): event is DamageEvent | DamageLandedEvent | MissEvent {
   return isDamage(event) && event.type !== 'SWING_DAMAGE' && event.type !== 'SWING_MISSED';
 }
 
@@ -69,13 +70,13 @@ function isEnemy(target: Unit): boolean {
   return isCreature(target.guid) && !isControlledByPlayer(target);
 }
 
-function readDamage(event: DamageEvent | DamageLandedEvent | MissEvent) {
+export function readDamage(event: DamageEvent | DamageLandedEvent | MissEvent) {
   const { spell, critical = false } = event;
   if (event.kind === 'miss') {
-    return { spell, amount: event.amount, absorbed: event.amount, critical };
+    return { spell, amount: event.amount, absorbed: event.amount, overkill: 0, critical };
   }
-  const { absorbed, blocked, resisted } = event;
+  const { absorbed, overkill, blocked, resisted } = event;
   const environment = event.kind === 'damage' ? event.environment : undefined;
   const amount = event.amount + absorbed;
-  return { spell, environment, amount, absorbed, blocked, resisted, critical };
+  return { spell, environment, amount, absorbed, overkill, blocked, resisted, critical };
 }

@@ -6,17 +6,18 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 
 **Site:** <https://b4prog.github.io/ForeverLogs/>
 
-> **Early development:** the site already lists every wipe and kill of your logs and shows the damage and the healing in each. The rest of the analysis comes next. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
+> **Early development:** the site already lists every wipe and kill of your logs and shows the damage, the healing and the deaths in each. The rest of the analysis comes next. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
 ## Features
 
 - **Open a combat log:** ForeverLogs finds every boss encounter and lists each wipe and kill separately.
 - **See the damage and the healing of a try:** who did how much, what hurt the raid, and what shields absorbed. Look at the whole raid or at one player, ability or target, for the whole fight or for a part that you choose on a chart.
+- **See why players died:** the killing blow of each death, and everything that hurt or healed the player in the 10 seconds before it.
 - **Keep your logs:** imported logs stay in your browser, where you can open them again or delete them.
 
 Planned:
 
-- **Analyze a try:** deaths, buffs, debuffs and casts.
+- **Analyze a try:** buffs, debuffs and casts.
 - **Replay a try:** watch the raid move, with health, deaths and raid markers.
 
 ## Development
@@ -52,7 +53,7 @@ make start
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
 
-`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds, with the damage and the healing of the raid. It reports what the site cannot read or does not know, for example after an update of the game. It checks that shields absorbed as much as the hits say. It also stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
+`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds, with the damage, the healing and the deaths of the raid. It reports what the site cannot read or does not know, for example after an update of the game. It checks that shields absorbed as much as the hits say, and that every deadly hit is the killing blow of a death. It also stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
 
 ```bash
 make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"

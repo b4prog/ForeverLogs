@@ -1,0 +1,177 @@
+import { assertNever } from '../shared/assert-never';
+import type { Fight } from './fight';
+import { isDamageTaken, readDamage } from './find-damage';
+import { readHeal } from './find-healing';
+import { type Hit, timeInFight } from './hit';
+import type { DeathEvent, LogEvent, UnitState } from './log-event';
+import { isPlayer } from './unit';
+
+/** In milliseconds. How long before the killing blow the recap of a death starts. */
+const RECAP = 10_000;
+
+const NO_AMOUNT = { amount: 0, absorbed: 0, critical: false };
+
+type KnownHealth = Pick<UnitState, 'health' | 'maxHealth'>;
+
+/** The health of a player when something changed it. */
+export interface Health {
+  before: number;
+  after: number;
+  max: number;
+}
+
+/** Something that changed the health of a player, or that shields absorbed. */
+export interface HealthChange extends Hit {
+  /**
+   * An `instakill` takes all the health that is left, and has no amount. An `unknown` change is a loss
+   * that the log does not explain: see `UnitState`.
+   */
+  kind: 'damage' | 'healing' | 'instakill' | 'unknown';
+  /** Missing if the log did not tell the health of the player yet. */
+  health?: Health;
+}
+
+export interface Death {
+  /** In milliseconds after the pull. */
+  time: number;
+  /** The GUID of the player. */
+  player: string;
+  /** What took the last health of the player. */
+  killingBlow: HealthChange;
+  /**
+   * What changed the health of the player in the 10 seconds before the killing blow, which comes last.
+   * It starts later if the player also died in that time.
+   */
+  recap: HealthChange[];
+}
+
+/** Finds the deaths of players, in the order of the fight. Feign Death does not count. */
+export function findDeaths(fight: Fight): Death[] {
+  const lives = new Map<string, Life>();
+  return fight.events.flatMap((event) => {
+    const time = timeInFight(event, fight);
+    const change = readChange(event, time);
+    const state = 'state' in event ? event.state : undefined;
+    const player = isDeath(event) ? event.target.guid : (change?.player ?? state?.guid ?? '');
+    if (!isPlayer(player)) {
+      return [];
+    }
+    const life = lives.get(player) ?? new Life(player);
+    lives.set(player, life);
+    if (!isDeath(event)) {
+      life.add(time, change, state);
+      return [];
+    }
+    lives.delete(player);
+    return life.end(time);
+  });
+}
+
+/** Follows the health of a player from the pull, or from an earlier death, until the next death. */
+class Life {
+  private readonly player: string;
+  private readonly changes: HealthChange[] = [];
+  /** The last health that the log told. */
+  private known?: KnownHealth;
+  /** The loss that this last health led to, if the log does not explain it. */
+  private latestLoss?: HealthChange;
+
+  constructor(player: string) {
+    this.player = player;
+  }
+
+  /** Takes what changed the health, how much there is after it, or both. */
+  add(time: number, change?: HealthChange, state = this.known): void {
+    // More hits can follow until the log has the death, but there is no health left to take.
+    if (this.findKillingBlow() && !state?.health) {
+      return;
+    }
+    const health = state && findHealth(state, change);
+    if (health) {
+      this.follow(time, health);
+    }
+    if (change) {
+      this.changes.push({ ...change, health });
+    }
+  }
+
+  end(time: number): Death {
+    const killingBlow = this.findKillingBlow() ?? this.addLoss(time, 0);
+    const recap = this.changes.filter((change) => killingBlow.time - change.time <= RECAP);
+    return { time, player: this.player, killingBlow, recap };
+  }
+
+  private findKillingBlow(): HealthChange | undefined {
+    const last = this.changes.at(-1);
+    return last?.kind === 'instakill' || last?.health?.after === 0 ? last : undefined;
+  }
+
+  /** Remembers the health, and adds a loss if there was more of it before. */
+  private follow(time: number, { before, after, max }: Health): void {
+    const { known, latestLoss } = this;
+    const hasSameMaximum = known?.maxHealth === max;
+    // A new maximum changes the health too, and the log can have the new health first: see `UnitState`.
+    if (!hasSameMaximum && latestLoss) {
+      this.changes.splice(this.changes.indexOf(latestLoss), 1);
+    }
+    const isLoss = hasSameMaximum && before < known.health;
+    this.latestLoss = isLoss ? this.addLoss(time, before) : undefined;
+    this.known = { health: after, maxHealth: max };
+  }
+
+  /** Adds a loss that the log does not explain. */
+  private addLoss(time: number, after: number): HealthChange {
+    const { player, known } = this;
+    const health = known && { before: known.health, after, max: known.maxHealth };
+    const amount = health ? health.before - after : 0;
+    const loss: HealthChange = { ...NO_AMOUNT, kind: 'unknown', time, player, amount, health };
+    this.changes.push(loss);
+    return loss;
+  }
+}
+
+function isDeath(event: LogEvent): event is DeathEvent {
+  return event.kind === 'death' && !event.feigned;
+}
+
+/** Reads what the event did to its target. Gives nothing if the target is as healthy as before. */
+function readChange(event: LogEvent, time: number): HealthChange | undefined {
+  if (event.kind === 'instakill') {
+    const { source, target, spell } = event;
+    return { ...NO_AMOUNT, kind: 'instakill', time, player: target.guid, source, spell };
+  }
+  const change = readDamageOrHeal(event);
+  return change && change.amount > 0 ? { ...change, time } : undefined;
+}
+
+function readDamageOrHeal(event: LogEvent): Omit<HealthChange, 'time'> | undefined {
+  if (event.kind === 'heal') {
+    const { healer: source, target, ...heal } = readHeal(event);
+    return { kind: 'healing', player: target.guid, source, ...heal };
+  }
+  if (isDamageTaken(event)) {
+    const { source, target } = event;
+    return { kind: 'damage', player: target.guid, source, ...readDamage(event) };
+  }
+  return undefined;
+}
+
+/** The log has the health after damage and after a heal, but the one before an `instakill`. */
+function findHealth({ health, maxHealth: max }: KnownHealth, change?: HealthChange): Health {
+  if (!change) {
+    return { before: health, after: health, max };
+  }
+  const { kind, amount, absorbed, overkill = 0 } = change;
+  switch (kind) {
+    case 'damage':
+      return { before: health + amount - absorbed - overkill, after: health, max };
+    case 'healing':
+      return { before: health - amount, after: health, max };
+    case 'unknown':
+      return { before: health + amount, after: health, max };
+    case 'instakill':
+      return { before: health, after: 0, max };
+    default:
+      return assertNever(kind);
+  }
+}

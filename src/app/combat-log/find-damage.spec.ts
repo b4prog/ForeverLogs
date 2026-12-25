@@ -170,6 +170,7 @@ describe('findDamageTaken', () => {
         spell: { id: 116, name: 'Frostbolt', school: 16 },
         amount: 250,
         absorbed: 0,
+        overkill: 0,
         blocked: 30,
         resisted: 50,
         critical: true,
@@ -183,8 +184,8 @@ describe('findDamageTaken', () => {
       hit(boss, mage, {}, { amount: 300, absorbed: 45 }),
     );
     expect(hits).toMatchObject([
-      { amount: 300, absorbed: 0 },
-      { amount: 345, absorbed: 45 },
+      { amount: 300, absorbed: 0, overkill: 120 },
+      { amount: 345, absorbed: 45, overkill: 0 },
     ]);
   });
 
