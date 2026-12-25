@@ -32,3 +32,20 @@ export function summarize(fight: Fight): FightSummary {
     bosses: fight.bosses,
   };
 }
+
+/** The tries at the same boss. */
+export interface EncounterTries {
+  id: number;
+  name: string;
+  tries: FightSummary[];
+}
+
+/** Puts the tries at each boss together, in the order in which the raid first pulled the bosses. */
+export function groupTries(fights: readonly FightSummary[]): EncounterTries[] {
+  const names = new Map(fights.map(({ encounterId, name }) => [encounterId, name]));
+  return [...names].map(([id, name]) => ({
+    id,
+    name,
+    tries: fights.filter(({ encounterId }) => encounterId === id),
+  }));
+}

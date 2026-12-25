@@ -8,6 +8,11 @@ export const routes: Routes = [
     loadComponent: () => import('./home/home').then((module) => module.Home),
   },
   {
+    path: 'logs/:startTime',
+    title: 'Raid log - ForeverLogs',
+    loadComponent: () => import('./library/log-page').then((module) => module.LogPage),
+  },
+  {
     path: 'guide',
     title: 'Record a combat log - ForeverLogs',
     loadComponent: () => import('./guide/guide').then((module) => module.Guide),

@@ -2,6 +2,7 @@ import { type ApplicationConfig, provideBrowserGlobalErrorListeners } from '@ang
 import {
   PreloadAllModules,
   provideRouter,
+  withComponentInputBinding,
   withHashLocation,
   withInMemoryScrolling,
   withPreloading,
@@ -16,6 +17,7 @@ export const appConfig: ApplicationConfig = {
       // GitHub Pages only serves files. Browsers never send it what follows the `#`.
       withHashLocation(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      withComponentInputBinding(),
       // A new version replaces the files. An open tab keeps working if it has loaded every page.
       withPreloading(PreloadAllModules),
     ),

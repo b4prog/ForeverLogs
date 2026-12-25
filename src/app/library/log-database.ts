@@ -58,11 +58,23 @@ function getLog(stores: IDBTransaction, startTime: number): IDBRequest<StoredLog
 }
 
 function replaceLog(stores: IDBTransaction, log: StoredLog, fights: ArrayBuffer[]): void {
+  deleteFights(stores, log.startTime);
   const fightStore = stores.objectStore(FIGHTS);
-  // An array comes after every number.
-  fightStore.delete(IDBKeyRange.bound([log.startTime], [log.startTime, []]));
   fights.forEach((fight, position) => fightStore.put(fight, [log.startTime, position]));
   stores.objectStore(LOGS).put(log);
+}
+
+function deleteFights(stores: IDBTransaction, startTime: number): void {
+  // An array comes after every number.
+  stores.objectStore(FIGHTS).delete(IDBKeyRange.bound([startTime], [startTime, []]));
+}
+
+/** Deletes a log and its fights. */
+export async function deleteLog(startTime: number): Promise<void> {
+  await access('readwrite', (stores) => {
+    deleteFights(stores, startTime);
+    return stores.objectStore(LOGS).delete(startTime);
+  });
 }
 
 /** Reads a fight of a stored log. The position is the one in `StoredLog.fights`. */

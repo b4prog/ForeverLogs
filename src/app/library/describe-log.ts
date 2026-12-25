@@ -17,6 +17,11 @@ export function nameRaids({ fights }: StoredLog): string {
   return [...new Set(names)].join(', ');
 }
 
+/** What tells a log apart from the others, such as `Hyjal Summit, December 17, 2026 at 20:59`. */
+export function nameLog(log: StoredLog): string {
+  return `${nameRaids(log)}, ${formatStart(log)}`;
+}
+
 /** Such as `12 tries, 6 kills`. */
 export function countTries({ fights }: StoredLog): string {
   const kills = fights.filter(({ result }) => result === 'kill').length;

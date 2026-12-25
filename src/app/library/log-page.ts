@@ -1,0 +1,131 @@
+import { Component, computed, effect, inject, input, numberAttribute } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import type { FightResult } from '../combat-log/fight';
+import { countTries, formatStart, nameLog, nameRaids } from './describe-log';
+import { describeHealth, formatDuration, formatPull } from './describe-try';
+import { LogLibrary } from './log-library';
+import { groupTries } from './stored-log';
+
+const RESULTS: Readonly<Record<FightResult, string>> = {
+  kill: 'Kill',
+  wipe: 'Wipe',
+  unfinished: 'Unfinished',
+};
+
+/** Lists the tries of a stored log, boss by boss. */
+@Component({
+  selector: 'app-log-page',
+  imports: [RouterLink],
+  template: `
+    @if (log(); as log) {
+      <a routerLink="/">Back to your logs</a>
+      <h1>{{ nameRaids(log) }}</h1>
+      <p class="lead">{{ formatStart(log) }} · {{ countTries(log) }}</p>
+      @for (encounter of encounters(); track encounter.id) {
+        <h2>{{ encounter.name }}</h2>
+        <ol>
+          @for (fight of encounter.tries; track fight.startTime) {
+            <li>
+              <b>Try {{ $index + 1 }}</b>
+              <span class="pull">{{ formatPull(fight) }}</span>
+              <span class="duration">{{ formatDuration(fight) }}</span>
+              <span class="result" [class.kill]="fight.result === 'kill'">
+                {{ results[fight.result] }}
+              </span>
+              @if (fight.result !== 'kill') {
+                <span class="health">
+                  @for (boss of describeHealth(fight); track $index) {
+                    <span>{{ boss }}</span>
+                  }
+                </span>
+              }
+            </li>
+          }
+        </ol>
+      }
+    } @else if (!library.isLoading()) {
+      <h1>Log not found</h1>
+      <p class="lead">
+        This browser does not have this log. A log only opens in the browser that imported it.
+        <a routerLink="/">Go to your logs</a>
+      </p>
+    }
+  `,
+  styles: `
+    h1 {
+      margin-top: 1rem;
+    }
+    h2 {
+      margin-block: 2.5rem 0.75rem;
+    }
+    ol {
+      max-width: 44rem;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      list-style: none;
+    }
+    /* The widths make columns. On a narrow screen, the last ones go to the next line. */
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.25rem;
+      padding: 0.625rem 1.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+    li + li {
+      border-top: 1px solid var(--border);
+    }
+    b {
+      width: 3.25rem;
+    }
+    .pull {
+      width: 2.75rem;
+    }
+    .duration,
+    .result {
+      width: 5.25rem;
+    }
+    .kill {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .health {
+      flex: 1 1 8rem;
+      color: var(--text-muted);
+    }
+    .health span {
+      display: block;
+    }
+  `,
+})
+export class LogPage {
+  protected readonly library = inject(LogLibrary);
+  protected readonly results = RESULTS;
+  protected readonly nameRaids = nameRaids;
+  protected readonly formatStart = formatStart;
+  protected readonly countTries = countTries;
+  protected readonly formatPull = formatPull;
+  protected readonly formatDuration = formatDuration;
+  protected readonly describeHealth = describeHealth;
+
+  /** The start of the recording, which the address of the page has. */
+  readonly startTime = input.required({ transform: numberAttribute });
+
+  protected readonly log = computed(() => this.library.find(this.startTime()));
+  protected readonly encounters = computed(() => groupTries(this.log()?.fights ?? []));
+
+  constructor() {
+    const title = inject(Title);
+    // The title of the route stays until the log is there.
+    effect(() => {
+      const log = this.log();
+      if (log) {
+        title.setTitle(`${nameLog(log)} - ForeverLogs`);
+      }
+    });
+  }
+}

@@ -6,12 +6,15 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 
 **Site:** <https://b4prog.github.io/ForeverLogs/>
 
-> **Early development:** the site already imports logs and keeps them in your browser, but it cannot show their tries yet. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
+> **Early development:** the site already lists every wipe and kill of your logs, but it cannot analyze them yet. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
-## Planned features
+## Features
 
 - **Open a combat log:** ForeverLogs finds every boss encounter and lists each wipe and kill separately.
 - **Keep your logs:** imported logs stay in your browser, where you can open them again or delete them.
+
+Planned:
+
 - **Analyze a try:** damage done, damage taken, healing, buffs, debuffs, deaths and casts.
 - **Replay a try:** watch the raid move, with health, deaths and raid markers.
 

@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { count, countTries } from './describe-log';
 import type { ImportProblem } from './import-state';
 import { LogImporter } from './log-importer';
+import { LogLibrary } from './log-library';
+import type { StoredLog } from './stored-log';
 
 const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
   notALog:
@@ -78,6 +80,11 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
               Cancel<span class="visually-hidden"> the import of {{ name }}</span>
             </button>
           }
+          @if ((state.kind === 'stored' || state.kind === 'known') && isStored(state.log)) {
+            <a [routerLink]="['/logs', state.log.startTime]">
+              Open<span class="visually-hidden"> {{ name }}</span>
+            </a>
+          }
         </li>
       }
     </ul>
@@ -144,12 +151,14 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
       width: 100%;
       accent-color: var(--accent);
     }
-    li button {
+    li button,
+    li a {
       grid-area: 1 / 2 / span 2;
     }
   `,
 })
 export class ImportPanel {
+  private readonly library = inject(LogLibrary);
   protected readonly importer = inject(LogImporter);
   protected readonly problems = PROBLEMS;
   protected readonly count = count;
@@ -159,6 +168,11 @@ export class ImportPanel {
     this.importer.add([...(input.files ?? [])]);
     // The visitor can choose the same file again, for example once the raid is over.
     input.value = '';
+  }
+
+  /** The visitor may have deleted a log since its import. */
+  protected isStored({ startTime }: StoredLog): boolean {
+    return this.library.find(startTime) !== undefined;
   }
 
   /** Without this, the browser would leave the site to show the file. */
