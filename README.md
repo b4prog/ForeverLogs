@@ -4,7 +4,9 @@
 
 ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer.
 
-> **Early development:** the project has just been set up, and the page cannot open a log yet.
+**Site:** <https://b4prog.github.io/ForeverLogs/>
+
+> **Early development:** the site cannot open a log yet. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) already explains how to record one.
 
 ## Planned features
 
@@ -43,6 +45,12 @@ make start
 ### Combat logs
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
+
+### Deployment
+
+Every change merged into `main` is published to GitHub Pages as soon as its checks pass in CI. There is nothing to run by hand.
+
+GitHub Pages only serves files, so the address of a page comes after a `#`, as in `/ForeverLogs/#/guide`. This is what makes refreshing or sharing any page work.
 
 ## Contributing
 

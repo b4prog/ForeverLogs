@@ -42,6 +42,13 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Prefer inline templates for small components.
 - Load feature routes lazily.
 
+## Site
+
+- GitHub Pages serves the site as static files under `/ForeverLogs/`. Keep the address of a page after the `#`, and the address of a file relative.
+- The router opens every link that starts with `#` as a page. To jump to a part of a page, focus it from a button, as "Skip to content" does.
+- Take colors from the variables in `src/styles.css`, which have a light and a dark value. Check the contrast of a new color in both themes.
+- All sites on `b4prog.github.io` share the same browser storage. Start every storage key and database name with `foreverlogs`.
+
 ## Accessibility
 
 Every page must meet WCAG 2.2 AA: keyboard access, visible focus, sufficient contrast and correct ARIA attributes. Never convey information by color alone.
