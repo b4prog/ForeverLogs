@@ -40,11 +40,8 @@ let kills = 0;
 for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
   console.log(log);
   const file = await openAsBlob(join(folder, log));
-  const start = performance.now();
-  const fights = await findFights(file);
-  seconds += (performance.now() - start) / 1000;
   megabytes += file.size / 1_000_000;
-  for (const found of fights) {
+  for await (const found of findFights(file)) {
     await report(found);
   }
 }
@@ -66,15 +63,21 @@ for (const [problem, count] of problems) {
 }
 process.exitCode = seconds > limit || problems.size > 0 ? 1 : 0;
 
-async function findFights(file) {
+/** Finds the fights of a log. The clock stops while the caller works with them. */
+async function* findFights(file) {
   const finder = new FightFinder();
-  const fights = [];
+  let start = performance.now();
   for await (const piece of readLines(file)) {
     lines += piece.length;
-    fights.push(...piece.map((line) => finder.add(line, reader.read(line))));
+    const fights = piece.map((line) => finder.add(line, reader.read(line)));
+    seconds += (performance.now() - start) / 1000;
+    yield* fights.filter((found) => found !== undefined);
+    start = performance.now();
   }
-  fights.push(finder.finish());
-  return fights.filter((found) => found !== undefined);
+  const last = finder.finish();
+  if (last) {
+    yield last;
+  }
 }
 
 async function report(found) {
