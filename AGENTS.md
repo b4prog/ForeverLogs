@@ -67,3 +67,4 @@ Every page must meet WCAG 2.2 AA: keyboard access, visible focus, sufficient con
 - Keep a pull request to one topic, and describe what it changes and why.
 - After opening a pull request, comment `@coderabbitai review` on it. While the repository has fewer than 10 stars, CodeRabbit does not start by itself and allows about one review per hour. Push finished work before you comment, and comment again when later commits need a review.
 - Look for the review itself. The CodeRabbit check is also green when a review was skipped or rate limited.
+- Answer every CodeRabbit comment in its thread. Say what you changed and in which commit, or why you did not change anything.
