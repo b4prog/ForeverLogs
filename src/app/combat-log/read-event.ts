@@ -22,7 +22,8 @@ const NO_GUID = '0000000000000000';
 const MILLISECONDS_PER_HOUR = 3_600_000;
 
 /** The local time, then its distance to UTC in hours: `12/24/2026 20:30:15.2501` is in UTC+1. */
-const TIME = /^(\d+)\/(\d+)\/(\d{4}) (\d+):(\d+):(\d+)\.(\d{3})(-?\d+(?:\.\d+)?)$/;
+const TIME =
+  /^(0?[1-9]|1[0-2])\/(\d\d?)\/(\d{4}) ([01]?\d|2[0-3]):([0-5]\d):([0-5]\d)\.(\d{3})(-?\d\d?(?:\.\d+)?)$/;
 
 const AURA_TYPES: readonly AuraType[] = ['BUFF', 'DEBUFF'];
 
@@ -193,7 +194,7 @@ const READERS: { readonly [T in EventType]: Reader<T> } = {
     ...head,
     kind: 'instakill',
     ...readSpellUse(fields),
-    feigned: fields.number() === 1,
+    feigned: fields.flag(),
   }),
   SPELL_EXTRA_ATTACKS: (head, fields) => ({
     ...head,
@@ -223,7 +224,7 @@ const READERS: { readonly [T in EventType]: Reader<T> } = {
     name: fields.text(),
     difficultyId: fields.number(),
     groupSize: fields.number(),
-    kill: fields.number() === 1,
+    kill: fields.flag(),
     duration: fields.number(),
   }),
   ZONE_CHANGE: (head, fields) => ({
@@ -261,7 +262,7 @@ const READERS: { readonly [T in EventType]: Reader<T> } = {
     kind: 'header',
     version: fields.number(),
     // Each of the next values comes after its name.
-    advanced: fields.skip(1).number() === 1,
+    advanced: fields.skip(1).flag(),
     gameVersion: fields.skip(1).next(),
     projectId: fields.skip(1).number(),
   }),
@@ -297,6 +298,10 @@ function readTime(text: string): number {
     .slice(1)
     .map(Number) as [number, number, number, number, number, number, number, number];
   const localTime = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
+  // A day that the month does not have would count as one of the next month.
+  if (new Date(localTime).getUTCDate() !== day) {
+    throw new LogFormatError(`Expected a date instead of ${text}`);
+  }
   return localTime - utcOffset * MILLISECONDS_PER_HOUR;
 }
 
@@ -464,7 +469,7 @@ function readEnchant(head: Head<EnchantEvent['type']>, fields: LogFields): Encha
 }
 
 function readDeath(fields: LogFields) {
-  return { ...readUnits(fields), feigned: fields.number() === 1 };
+  return { ...readUnits(fields), feigned: fields.flag() };
 }
 
 function readCombatantInfo(

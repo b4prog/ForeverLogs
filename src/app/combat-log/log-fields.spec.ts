@@ -18,6 +18,16 @@ describe('LogFields', () => {
     expect(fields.number()).toBe(7);
   });
 
+  it('keeps the quotation marks inside of a text', () => {
+    expect(new LogFields('""Cold Eye" Warden",7').text()).toBe('"Cold Eye" Warden');
+  });
+
+  it('reads both ways to write no', () => {
+    const fields = new LogFields('nil,0');
+    expect(fields.flag()).toBe(false);
+    expect(fields.flag()).toBe(false);
+  });
+
   it('reads a list as one field', () => {
     const fields = new LogFields('[(1,2,(3)),(4,5,())],[6,7],(0,0),[],8');
     expect(fields.next()).toBe('[(1,2,(3)),(4,5,())]');
@@ -36,19 +46,30 @@ describe('LogFields', () => {
     expect(fields.peek()).toBe('P');
   });
 
-  it('refuses what it does not expect', () => {
-    expect(() => new LogFields('nil').number()).toThrow(LogFormatError);
-    expect(() => new LogFields(',1').number()).toThrow(LogFormatError);
-    expect(() => new LogFields('nil').text()).toThrow(LogFormatError);
-    expect(() => new LogFields('2').flag()).toThrow(LogFormatError);
-    expect(() => new LogFields('"Frostbolt').text()).toThrow(LogFormatError);
+  it.each(['nil', '', ' ', 'Infinity', '12 yards'])('refuses "%s" as a number', (field) => {
+    expect(() => new LogFields(`${field},1`).number()).toThrow(LogFormatError);
   });
 
-  it('refuses a line with too few or too many fields', () => {
-    const fields = new LogFields('1,2');
+  it.each(['nil', '"Frostbolt', '"Frostbolt"16', 'Frostbolt"'])('refuses %s as a text', (field) => {
+    expect(() => new LogFields(`${field},1`).text()).toThrow(LogFormatError);
+  });
+
+  it.each(['0', '(6,7)', '[6,7', '[6,7]8'])('refuses %s as a list', (field) => {
+    expect(() => new LogFields(`${field},1`).list()).toThrow(LogFormatError);
+  });
+
+  it('refuses an unknown flag', () => {
+    expect(() => new LogFields('2').flag()).toThrow(LogFormatError);
+  });
+
+  it('refuses a line with too few fields', () => {
+    expect(() => new LogFields('1,2').skip(3)).toThrow(LogFormatError);
+  });
+
+  it.each(['1,2,3', '1,2,'])('refuses %s when two fields are expected', (line) => {
+    const fields = new LogFields(line).skip(2);
     expect(() => {
       fields.end();
     }).toThrow(LogFormatError);
-    expect(() => fields.skip(3)).toThrow(LogFormatError);
   });
 });

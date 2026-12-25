@@ -18,8 +18,12 @@ export class LogFields {
     this.position = position;
   }
 
+  /**
+   * Whether every field was read. After a comma there is always one more field, even if it is empty.
+   * An empty list does not have any.
+   */
   get isAtEnd(): boolean {
-    return this.position >= this.line.length;
+    return this.line === '' || this.position > this.line.length;
   }
 
   /** The first character of the next field, which stays the next one. */
@@ -45,20 +49,17 @@ export class LogFields {
   /** A number, either decimal or hexadecimal. */
   number(): number {
     const field = this.next();
-    const value = Number(field);
-    if (field === '' || Number.isNaN(value)) {
+    // A blank field would count as 0.
+    const value = field.trim() === '' ? NaN : Number(field);
+    if (!Number.isFinite(value)) {
       throw new LogFormatError(`Expected a number instead of ${field}`);
     }
     return value;
   }
 
-  /** A text in quotation marks. */
+  /** A text in quotation marks. It can contain more of them, as the names of some creatures do. */
   text(): string {
-    const field = this.next();
-    if (!field.startsWith('"')) {
-      throw new LogFormatError(`Expected a text in quotation marks instead of ${field}`);
-    }
-    return field.slice(1, -1);
+    return this.inside('"', '"');
   }
 
   oneOf<T extends string>(values: readonly T[]): T {
@@ -70,14 +71,14 @@ export class LogFields {
     return value;
   }
 
-  /** The log writes 1 for yes and nil for no. */
+  /** The log writes 1 for yes, and nil or 0 for no. */
   flag(): boolean {
-    return this.oneOf(['1', 'nil']) === '1';
+    return this.oneOf(['1', 'nil', '0']) === '1';
   }
 
   /** The fields of a list, which is in brackets. */
   list(): LogFields {
-    return new LogFields(this.next().slice(1, -1));
+    return new LogFields(this.inside('[', ']'));
   }
 
   /** Checks that every field was read. A field that nobody expects means that the format changed. */
@@ -85,6 +86,15 @@ export class LogFields {
     if (!this.isAtEnd) {
       throw new LogFormatError(`Unexpected fields: ${this.line.slice(this.position)}`);
     }
+  }
+
+  /** The next field without the characters around it. */
+  private inside(opening: string, closing: string): string {
+    const field = this.next();
+    if (!field.startsWith(opening) || !field.endsWith(closing)) {
+      throw new LogFormatError(`Expected ${opening} and ${closing} around ${field}`);
+    }
+    return field.slice(1, -1);
   }
 
   private findEnd(): number {

@@ -61,6 +61,7 @@ describe('readEvent', () => {
     ['7/4/2027 01:05:09.0072', '2027-07-03T23:05:09.007Z'],
     ['1/1/2027 00:10:00.500-5', '2027-01-01T05:10:00.500Z'],
     ['1/1/2027 00:10:00.5005.5', '2026-12-31T18:40:00.500Z'],
+    ['2/29/2028 9:59:59.9990', '2028-02-29T09:59:59.999Z'],
   ])('reads the time %s, which ends with the distance to UTC', (text, expected) => {
     const { time } = readEvent(`${text}  WORLD_MARKER_REMOVED,3`);
     expect(new Date(time).toISOString()).toBe(expected);
@@ -535,9 +536,23 @@ describe('readEvent', () => {
   });
 
   it.each([
+    '2/29/2027 20:30:15.2501',
+    '4/31/2027 20:30:15.2501',
+    '1/0/2027 20:30:15.2501',
+    '13/1/2027 20:30:15.2501',
+    '1/1/2027 24:30:15.2501',
+    '1/1/2027 20:60:15.2501',
+    '1/1/2027 20:30:60.2501',
+    '1/1/2027 20:30:15.250100',
+  ])('refuses the time %s', (text) => {
+    expect(() => readEvent(`${text}  WORLD_MARKER_REMOVED,3`)).toThrow(LogFormatError);
+  });
+
+  it.each([
     ['an unknown event', '12/24/2026 20:30:15.2501  SPELL_JUGGLED,1'],
     ['a line that is cut', '12/24/2026 20:30:15.2501  WORLD_MARKER_PLACED,3052,7,1198.50'],
     ['a field too many', '12/24/2026 20:30:15.2501  WORLD_MARKER_REMOVED,7,1'],
+    ['a comma too many', '12/24/2026 20:30:15.2501  WORLD_MARKER_REMOVED,7,'],
     ['a field of another type', '12/24/2026 20:30:15.2501  WORLD_MARKER_REMOVED,nil'],
     ['a spell without a target', `12/24/2026 20:30:15.2501  UNIT_DIED,${MAGE},${NOBODY},0`],
     ['another format for the time', '12/24 20:30:15.250  WORLD_MARKER_REMOVED,7'],
