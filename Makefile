@@ -5,6 +5,9 @@
 # npm rewrites this file on every install, so it shows whether the dependencies are up to date.
 MODULES := node_modules/.package-lock.json
 
+# The folder of the logs for `make check-logs`. Git ignores it.
+LOGS ?= WoWCombatLog
+
 .PHONY: help
 help: ## List the available tasks
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-13s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -50,6 +53,10 @@ format-check: $(MODULES) ## Report files that are not formatted
 
 .PHONY: check
 check: format-check lint test build ## Run everything that CI runs
+
+.PHONY: check-logs
+check-logs: ## Read your own combat logs and report problems
+	node tools/check-logs.mjs "$(LOGS)"
 
 .PHONY: clean
 clean: ## Remove every generated file, dependencies included

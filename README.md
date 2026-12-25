@@ -40,11 +40,18 @@ make start
 | `make format`       | Format every file                                  |
 | `make format-check` | Report files that are not formatted                |
 | `make check`        | Run everything that CI runs                        |
+| `make check-logs`   | Read your own combat logs and report problems      |
 | `make clean`        | Remove every generated file, dependencies included |
 
 ### Combat logs
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
+
+`make check-logs` reads every log in that folder with the code of the site. It lists the types of lines that the site cannot read, for example after an update of the game, and fails if there are any or if 100 MB take more than 3 seconds. You can also give it another folder:
+
+```bash
+make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"
+```
 
 ### Deployment
 

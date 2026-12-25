@@ -13,6 +13,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - Every task goes through the `Makefile`. Run `make` to list them.
 - Run `make check` before you call a change done. CI runs the same command.
+- After a change to `src/app/combat-log/`, also run `make check-logs`. It reads the local logs, which CI does not have. In a git worktree, add `LOGS=` and the path of the folder that has them.
 - `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
 - Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
 - TypeScript stays below 6.1 while the project is on Angular 22, which does not support newer versions.
@@ -30,6 +31,12 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
     throw new Error(`Unexpected value: ${String(value)}`);
   }
   ```
+
+## Combat log
+
+- `src/app/combat-log/` has to work in a web worker and in Node, so it must not use Angular or the DOM.
+- `log-event.ts` documents what the log means. Check a new statement against real logs before you add it there.
+- Compare spells, creatures, encounters and places by ID. Their names are in the language of the game.
 
 ## Angular
 
@@ -60,3 +67,4 @@ Every page must meet WCAG 2.2 AA: keyboard access, visible focus, sufficient con
 - Keep a pull request to one topic, and describe what it changes and why.
 - After opening a pull request, comment `@coderabbitai review` on it. While the repository has fewer than 10 stars, CodeRabbit does not start by itself and allows about one review per hour. Push finished work before you comment, and comment again when later commits need a review.
 - Look for the review itself. The CodeRabbit check is also green when a review was skipped or rate limited.
+- Answer every CodeRabbit comment in its thread. Say what you changed and in which commit, or why you did not change anything.
