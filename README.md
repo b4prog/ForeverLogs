@@ -49,7 +49,8 @@ Combat logs contain real player names, so they must never be committed. Put your
 1. Create a branch and keep it to one topic.
 2. Run `make check` before you push.
 3. Start each commit message with its type, for example `[fix] Count absorbed hits once`.
-4. Open a pull request. CI runs the same checks and [CodeRabbit](https://docs.coderabbit.ai/) reviews the change. CodeRabbit approves the pull request once its comments are resolved.
+4. Open a pull request. CI runs the same checks.
+5. Comment `@coderabbitai review` on it to start the [CodeRabbit](https://docs.coderabbit.ai/) review, which is not automatic while the repository has fewer than 10 stars. CodeRabbit approves the pull request once its comments are resolved.
 
 The coding rules are in [AGENTS.md](AGENTS.md). They apply to people and coding agents alike.
 
