@@ -1,14 +1,13 @@
-import { Component, computed, ElementRef, inject, signal, viewChildren } from '@angular/core';
+import { Component, computed, inject, output, signal, viewChildren } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DeleteLog } from './delete-log';
-import { countTries, formatStart, nameLog, nameRaids } from './describe-log';
+import { countTries, formatStart, nameLog, nameRaids, UNREADABLE_LOGS } from './describe-log';
 import { LogLibrary } from './log-library';
 import type { StoredLog } from './stored-log';
 
 @Component({
   selector: 'app-log-list',
   imports: [DeleteLog, RouterLink],
-  host: { tabindex: '-1' },
   template: `
     @if (library.logs().length > 0) {
       <h2>Your logs</h2>
@@ -33,6 +32,9 @@ import type { StoredLog } from './stored-log';
         These logs are only in this browser, where they take {{ megabytes() }} MB. It can delete
         them if you do not visit this site for a while, so keep your files.
       </p>
+    } @else if (library.hasFailed()) {
+      <h2>Your logs</h2>
+      <p>{{ unreadable }}</p>
     }
     <p role="status" class="visually-hidden">{{ message() }}</p>
   `,
@@ -40,9 +42,6 @@ import type { StoredLog } from './stored-log';
     :host {
       display: block;
       max-width: 44rem;
-    }
-    :host(:focus-visible) {
-      outline: none;
     }
     ul {
       padding: 0;
@@ -88,9 +87,14 @@ import type { StoredLog } from './stored-log';
   `,
 })
 export class LogList {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly deleteButtons = viewChildren(DeleteLog);
+  private readonly lastDeleted = signal<StoredLog | undefined>(undefined);
+
+  /** The visitor deleted the last log, so nothing in this list can have the focus anymore. */
+  readonly noneLeft = output();
+
   protected readonly library = inject(LogLibrary);
+  protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;
   protected readonly countTries = countTries;
@@ -99,14 +103,24 @@ export class LogList {
     return Math.ceil(bytes / 1_000_000);
   });
 
-  /** What a screen reader says once a log is deleted. Others see its row disappear. */
-  protected readonly message = signal('');
+  /**
+   * What a screen reader says once a log is deleted. Others see its row disappear. The message goes
+   * away when the log is back, because a screen reader does not say the same one twice.
+   */
+  protected readonly message = computed(() => {
+    const log = this.lastDeleted();
+    return log && !this.library.find(log.startTime) ? `Deleted ${nameLog(log)}` : '';
+  });
 
   /** Moves the focus to the next log, because the button that had it disappears. */
   protected leaveRow(row: number, log: StoredLog): void {
     const buttons = this.deleteButtons();
-    const target = buttons[row + 1] ?? buttons[row - 1] ?? this.host;
-    target.focus();
-    this.message.set(`Deleted ${nameLog(log)}`);
+    const target = buttons[row + 1] ?? buttons[row - 1];
+    if (target) {
+      target.focus();
+    } else {
+      this.noneLeft.emit();
+    }
+    this.lastDeleted.set(log);
   }
 }

@@ -3,7 +3,10 @@ import type { FightSummary } from './stored-log';
 
 const TIME = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', hourCycle: 'h23' });
 
-/** With two digits, a boss that was almost dead has `0.42%` and not `0%`. */
+/**
+ * Keeps two significant digits. So most numbers are as short as `42%`, but a boss that was almost
+ * dead has `0.42%` and not `0%`.
+ */
 const PERCENTAGE = new Intl.NumberFormat('en-US', {
   style: 'percent',
   maximumSignificantDigits: 2,

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, type ElementRef, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { count, countTries } from './describe-log';
 import type { ImportProblem } from './import-state';
@@ -76,7 +76,7 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
             <progress [value]="state.progress" [attr.aria-label]="'Reading ' + name"></progress>
           }
           @if (state.kind === 'waiting' || state.kind === 'reading') {
-            <button type="button" (click)="cancel(item.file, input)">
+            <button type="button" (click)="cancel(item.file)">
               Cancel<span class="visually-hidden"> the import of {{ name }}</span>
             </button>
           }
@@ -159,10 +159,16 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
 })
 export class ImportPanel {
   private readonly library = inject(LogLibrary);
+  private readonly input = viewChild.required<ElementRef<HTMLElement>>('input');
   protected readonly importer = inject(LogImporter);
   protected readonly problems = PROBLEMS;
   protected readonly count = count;
   protected readonly countTries = countTries;
+
+  /** Moves the focus to the button that imports logs. */
+  focus(): void {
+    this.input().nativeElement.focus();
+  }
 
   protected importChosen(input: HTMLInputElement): void {
     this.importer.add([...(input.files ?? [])]);
@@ -191,8 +197,8 @@ export class ImportPanel {
   }
 
   /** Moves the focus, because the button that had it disappears. */
-  protected cancel(file: File, input: HTMLInputElement): void {
+  protected cancel(file: File): void {
     this.importer.cancel(file);
-    input.focus();
+    this.focus();
   }
 }

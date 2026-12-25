@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, numberAttribute } from '@an
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import type { FightResult } from '../combat-log/fight';
-import { countTries, formatStart, nameLog, nameRaids } from './describe-log';
+import { countTries, formatStart, nameLog, nameRaids, UNREADABLE_LOGS } from './describe-log';
 import { describeHealth, formatDuration, formatPull } from './describe-try';
 import { LogLibrary } from './log-library';
 import { groupTries } from './stored-log';
@@ -44,6 +44,9 @@ const RESULTS: Readonly<Record<FightResult, string>> = {
           }
         </ol>
       }
+    } @else if (library.hasFailed()) {
+      <h1>This log could not be opened</h1>
+      <p class="lead">{{ unreadable }}</p>
     } @else if (!library.isLoading()) {
       <h1>Log not found</h1>
       <p class="lead">
@@ -105,6 +108,7 @@ const RESULTS: Readonly<Record<FightResult, string>> = {
 export class LogPage {
   protected readonly library = inject(LogLibrary);
   protected readonly results = RESULTS;
+  protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;
   protected readonly countTries = countTries;

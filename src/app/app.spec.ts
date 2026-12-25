@@ -57,8 +57,8 @@ describe('App', () => {
 
   it('opens a log at the address that has the start of its recording', async () => {
     const app = await open('#/logs/1');
-    // jsdom does not store any log.
-    expect(app.heading()).toBe('Log not found');
+    // jsdom does not have the database that the logs are in.
+    expect(app.heading()).toBe('This log could not be opened');
     expect(app.currentLinks()).toEqual([]);
     expect(TestBed.inject(Title).getTitle()).toBe('Raid log - ForeverLogs');
   });

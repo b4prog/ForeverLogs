@@ -32,7 +32,6 @@ test('imports a log, opens it and deletes it', async ({ page }) => {
   const rows = page.getByRole('listitem');
   const log = rows.filter({ hasText: 'The Deeps' });
   const question = page.getByRole('dialog', { name: 'Delete this log?' });
-
   await test.step('import a file', async () => {
     await page.goto('');
     await page.getByLabel('Import combat logs').setInputFiles(FILE);
@@ -40,7 +39,6 @@ test('imports a log, opens it and deletes it', async ({ page }) => {
     await expect(status).toContainText('Imported: 2 tries, 1 kill.');
     await expect(log).toContainText('December 24, 2026 at 20:00');
   });
-
   await test.step('open the log, which stays in the browser', async () => {
     await log.getByRole('link').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Deeps');
@@ -52,7 +50,6 @@ test('imports a log, opens it and deletes it', async ({ page }) => {
       { useInnerText: true },
     );
   });
-
   await test.step('cancel, then delete the log', async () => {
     await page.getByRole('link', { name: 'Back to your logs' }).click();
     await log.getByRole('button', { name: 'Delete' }).click();
@@ -62,9 +59,8 @@ test('imports a log, opens it and deletes it', async ({ page }) => {
     await log.getByRole('button', { name: 'Delete' }).click();
     await question.getByRole('button', { name: 'Delete' }).click();
     await expect(log).toBeHidden();
-    await expect(page.locator('app-log-list')).toBeFocused();
+    await expect(page.getByLabel('Import combat logs')).toBeFocused();
   });
-
   await test.step('the browser no longer has the log', async () => {
     await page.goBack();
     await page.reload();

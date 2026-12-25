@@ -6,6 +6,10 @@ const DATE = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
 });
 
+/** What a page says in the place of the logs if the browser did not let the site read them. */
+export const UNREADABLE_LOGS =
+  'Your browser does not let this site read stored logs. This can happen in a private window, or when you block cookies. Check that, then reload this page.';
+
 /** When the recording started, such as `December 17, 2026 at 20:59`. */
 export function formatStart({ startTime }: StoredLog): string {
   return DATE.format(startTime);

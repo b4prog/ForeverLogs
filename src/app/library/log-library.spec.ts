@@ -42,6 +42,20 @@ describe('LogLibrary', () => {
     expect(library.find(wednesday.startTime)).toBeUndefined();
   });
 
+  it('tells when the browser does not let it read the logs, and can read them later', async () => {
+    const { library, settle } = await open(monday);
+    const database = indexedDB;
+    vi.stubGlobal('indexedDB', undefined);
+    await settle();
+    expect(library.hasFailed()).toBe(true);
+    expect(library.logs()).toEqual([]);
+    vi.stubGlobal('indexedDB', database);
+    library.reload();
+    await settle();
+    expect(library.hasFailed()).toBe(false);
+    expect(library.logs()).toEqual([monday]);
+  });
+
   it('deletes a log from the browser and from its list', async () => {
     const { library, settle } = await open(monday, tuesday);
     await settle();

@@ -112,6 +112,15 @@ describe('LogPage', () => {
     expect(title).toBe('The Deeps, December 17, 2026 at 20:59 - ForeverLogs');
   });
 
+  it('does not say that a log is missing if the browser does not let the site read it', async () => {
+    await store(fight(5, 125, {}));
+    vi.stubGlobal('indexedDB', undefined);
+    const page = await render();
+    expect(page.textBeforeLoading).toBe('');
+    expect(page.heading).toBe('This log could not be opened');
+    expect(page.lead).toContain('Your browser does not let this site read stored logs.');
+  });
+
   it.each(['1', 'last-night'])(
     'explains that the browser does not have the log %s',
     async (address) => {

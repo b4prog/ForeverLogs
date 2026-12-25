@@ -40,13 +40,15 @@ describe('LogList', () => {
   async function render() {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(LogList);
+    const noneLeft = vi.fn();
+    fixture.componentInstance.noneLeft.subscribe(noneLeft);
     await fixture.whenStable();
     const list = fixture.nativeElement as HTMLElement;
     const texts = (selector: string, parent: Element = list) =>
       [...parent.querySelectorAll(selector)].map((element) => element.textContent.trim());
     const dialog = () => list.querySelector<HTMLDialogElement>('dialog[open]');
     return {
-      element: list,
+      noneLeft,
       text: () => list.textContent,
       rows: () => [...list.querySelectorAll('li')].map((row) => texts('h3, li > p > span', row)),
       links: () => [...list.querySelectorAll('h3 a')].map((link) => link.getAttribute('href')),
@@ -113,10 +115,10 @@ describe('LogList', () => {
     expect(list.rows()).toEqual([['Unknown raid', 'December 14, 2026 at 20:59', '1 try, 0 kills']]);
   });
 
-  it('stays empty when the browser blocks storage', async () => {
+  it('does not hide that the browser does not let the site read the logs', async () => {
     vi.stubGlobal('indexedDB', undefined);
     const list = await render();
-    expect(list.text()).toBe('');
+    expect(list.text()).toContain('Your browser does not let this site read stored logs.');
   });
 
   describe('when the visitor deletes a log', () => {
@@ -154,7 +156,21 @@ describe('LogList', () => {
       expect(await listLogs()).toEqual([barrowDeeps]);
     });
 
-    it('moves the focus to the next log, or to the list after the last one', async () => {
+    it('tells screen readers again if the visitor imports the log, then deletes it again', async () => {
+      const list = await render();
+      for (const time of ['first', 'second']) {
+        await saveLog(barrowDeeps, []);
+        await list.reload();
+        expect(list.status(), time).toBe('');
+        await list.askToDelete(barrowDeeps);
+        await list.answer('Delete', () => {
+          expect(list.rows()).toHaveLength(0);
+        });
+        expect(list.status(), time).toBe('Deleted The Barrow Deeps, December 14, 2026 at 20:59');
+      }
+    });
+
+    it('moves the focus to the next log, and tells when there is none left', async () => {
       await saveLog(barrowDeeps, []);
       await saveLog(twoRaids, []);
       await saveLog(hyjalSummit, []);
@@ -170,7 +186,9 @@ describe('LogList', () => {
       expect(next?.textContent.trim()).toBe('Delete The Barrow Deeps, December 14, 2026 at 20:59');
       const previous = await deleteAndFindFocus(barrowDeeps, 1);
       expect(previous?.textContent.trim()).toBe('Delete Hyjal Summit, December 20, 2026 at 20:59');
-      expect(await deleteAndFindFocus(hyjalSummit, 0)).toBe(list.element);
+      expect(list.noneLeft).not.toHaveBeenCalled();
+      await deleteAndFindFocus(hyjalSummit, 0);
+      expect(list.noneLeft).toHaveBeenCalledOnce();
     });
 
     it('explains that the browser did not delete the log, until the visitor tries again', async () => {
