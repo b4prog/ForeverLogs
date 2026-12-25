@@ -60,9 +60,12 @@ const MAX_BOLT_GAP = 1200;
 /** In milliseconds. The slowest cast in the logs took 6.3 seconds. */
 const MAX_CAST_TIME = 10_000;
 
+/** In milliseconds. The longest channels take a minute, such as Mind Control. */
+const MAX_CHANNEL_TIME = 60_000;
+
 /**
  * Finds what the players and the enemies cast, in the order of time. It leaves out the casts of pets, of
- * totems and of friends of the raid, and those that go on at the end of the fight.
+ * totems and of friends of the raid, and those that can still go on at the end of the fight.
  */
 export function findCasts(fight: Fight): Cast[] {
   const finder = new CastFinder(fight);
@@ -118,7 +121,11 @@ class CastFinder {
 
   finish(): Cast[] {
     const start = this.fight.endTime - this.fight.startTime - MAX_CAST_TIME;
-    const goingOn = new Set([...this.open.values()].filter(({ from }) => from >= start));
+    const goingOn = new Set(
+      [...this.open].flatMap(([track, cast]) =>
+        cast.from >= start && !this.hasFinishedSince(track, cast.from) ? cast : [],
+      ),
+    );
     return this.casts
       .filter((cast) => !goingOn.has(cast))
       .sort((cast, other) => cast.time - other.time);
@@ -155,11 +162,10 @@ class CastFinder {
     const { source, target, spell, interruptedSpell } = event;
     const time = timeInFight(event, this.fight);
     const track = trackOf(target.guid, interruptedSpell);
-    const known = [this.open.get(track), this.last.get(track)?.cast].find(
-      (cast) => cast?.spell.id === interruptedSpell.id && !cast.interrupt,
-    );
     const interrupted = { source: target, spell: interruptedSpell };
-    const cast = known ?? this.addCast(interrupted, target.guid, time);
+    const cast =
+      this.findStopped(track, interruptedSpell, time) ??
+      this.addCast(interrupted, target.guid, time);
     if (cast) {
       cast.interrupt = { time, source, player: findAuthor(source, this.history)?.player, spell };
       this.close(track, cast);
@@ -186,6 +192,22 @@ class CastFinder {
     return cast?.spell.id === spell.id && time - cast.from <= MAX_CAST_TIME ? cast : undefined;
   }
 
+  /** Finds the cast that somebody interrupts now, or the channel, which the unit already finished. */
+  private findStopped(track: string, { id }: Spell, time: number): Cast | undefined {
+    const last = this.last.get(track)?.cast;
+    const channel = last && canBeChannel(last, time) ? last : undefined;
+    return [this.open.get(track), channel].find((cast) => cast?.spell.id === id && !cast.interrupt);
+  }
+
+  /**
+   * If so, the unit stopped what it started to cast before. No player finishes another spell during a cast,
+   * and creatures hardly ever do.
+   */
+  private hasFinishedSince(track: string, time: number): boolean {
+    const last = this.last.get(track);
+    return last !== undefined && last.time > time;
+  }
+
   /** Adds an unfinished cast, or nothing if the site leaves out what this unit casts. */
   private addCast(
     { source, spell }: Pick<CastStartEvent, 'source' | 'spell'>,
@@ -210,6 +232,11 @@ class CastFinder {
 /** Tells which casts of a unit come one after the other. */
 function trackOf(guid: string, { id }: Spell): string {
   return id === AUTO_SHOT ? `${guid} ${id.toString()}` : guid;
+}
+
+/** Whether a finished cast can be a channel that goes on now. The log does not tell, but it has no cast time. */
+function canBeChannel({ from, time }: Cast, now: number): boolean {
+  return from === time && now - time <= MAX_CHANNEL_TIME;
 }
 
 function isSoonAfter(

@@ -132,20 +132,36 @@ describe('findCasts', () => {
     ]);
   });
 
-  it('leaves out what goes on at the end, unless the unit died', () => {
+  it('leaves out what can still go on at the end, unless the unit died', () => {
     const casts = find(
       at(149, castStart(boss)),
+      at(154, finish(mage, FIREBALL)),
       at(155, castStart(mage)),
       at(156, castStart(warlock, AUTO_SHOT)),
       at(157, castStart(warlock)),
       at(158, death(warlock)),
-      at(160, finish(mage, FIREBALL)),
     );
     expect(summarize(casts)).toEqual([
       ['Frostbolt', 49, 49, 'unfinished'],
+      ['Fireball', 54, 54, 'finished'],
       ['Auto Shot', 56, 56, 'unfinished'],
       ['Frostbolt', 57, 57, 'unfinished'],
-      ['Fireball', 60, 60, 'finished'],
+    ]);
+  });
+
+  it('knows at the end that a unit stopped a cast to do something else', () => {
+    const casts = find(
+      at(154, castStart(mage, AUTO_SHOT)),
+      at(155, castStart(mage)),
+      at(156, finish(mage, FIREBALL)),
+      // At the same time, so the cast can still go on.
+      at(157, castStart(warlock)),
+      at(157, finish(warlock, FIREBALL)),
+    );
+    expect(summarize(casts)).toEqual([
+      ['Frostbolt', 55, 55, 'unfinished'],
+      ['Fireball', 56, 56, 'finished'],
+      ['Fireball', 57, 57, 'finished'],
     ]);
   });
 
@@ -263,6 +279,31 @@ describe('findCasts', () => {
       expect(casts.map(({ from, interrupt }) => [from, interrupt?.time])).toEqual([
         [10_000, undefined],
         [12_000, 13_000],
+      ]);
+    });
+
+    it('does not take a cast for a channel, nor one from too long ago', () => {
+      const { fight } = readFight(
+        at(100, START),
+        at(101, finish(warlock)),
+        at(110, castStart(mage)),
+        at(112, finish(mage)),
+        at(140, interrupt(boss, mage)),
+        at(162, interrupt(boss, warlock)),
+        at(170, KILL),
+      );
+      const casts = findCasts(fight);
+      expect(summarize(casts)).toEqual([
+        ['Frostbolt', 1, 1, 'finished'],
+        ['Frostbolt', 10, 12, 'finished'],
+        ['Frostbolt', 40, 40, 'unfinished'],
+        ['Frostbolt', 62, 62, 'unfinished'],
+      ]);
+      expect(casts.map(({ interrupt }) => interrupt?.time)).toEqual([
+        undefined,
+        undefined,
+        40_000,
+        62_000,
       ]);
     });
 
