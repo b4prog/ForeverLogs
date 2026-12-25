@@ -73,7 +73,7 @@ class Life {
   private readonly changes: HealthChange[] = [];
   /** The last health that the log told. */
   private known?: KnownHealth;
-  /** The loss that this last health led to, if the log does not explain it. */
+  /** A loss that the log does not explain, until it tells the health again. */
   private latestLoss?: HealthChange;
 
   constructor(player: string) {
@@ -81,16 +81,20 @@ class Life {
   }
 
   /** Takes what changed the health, how much there is after it, or both. */
-  add(time: number, change?: HealthChange, state = this.known): void {
-    // More hits can follow until the log has the death, but there is no health left to take.
-    if (this.findKillingBlow() && !state?.health) {
+  add(time: number, change?: HealthChange, state?: KnownHealth): void {
+    const latest = state ?? this.known;
+    if (this.isOver(latest)) {
       return;
     }
-    const health = state && findHealth(state, change);
+    if (state) {
+      this.checkLatestLoss(state);
+    }
+    const health = latest && findHealth(latest, change);
     if (health) {
       this.follow(time, health);
     }
-    if (change) {
+    // The health can show that something else already killed the player.
+    if (change && !this.isOver(latest)) {
       this.changes.push({ ...change, health });
     }
   }
@@ -101,21 +105,34 @@ class Life {
     return { time, player: this.player, killingBlow, recap };
   }
 
+  /** More hits can follow until the log has the death, but there is no health left to take. */
+  private isOver(latest?: KnownHealth): boolean {
+    return this.findKillingBlow() !== undefined && !latest?.health;
+  }
+
   private findKillingBlow(): HealthChange | undefined {
     const last = this.changes.at(-1);
     return last?.kind === 'instakill' || last?.health?.after === 0 ? last : undefined;
   }
 
+  /**
+   * Takes back the latest loss if the log now has another maximum. A new maximum changes the health too,
+   * and the log can have the new health first: see `UnitState`.
+   */
+  private checkLatestLoss({ maxHealth }: KnownHealth): void {
+    const { changes, known, latestLoss } = this;
+    if (latestLoss && known?.maxHealth !== maxHealth) {
+      changes.splice(changes.indexOf(latestLoss), 1);
+    }
+    this.latestLoss = undefined;
+  }
+
   /** Remembers the health, and adds a loss if there was more of it before. */
   private follow(time: number, { before, after, max }: Health): void {
-    const { known, latestLoss } = this;
-    const hasSameMaximum = known?.maxHealth === max;
-    // A new maximum changes the health too, and the log can have the new health first: see `UnitState`.
-    if (!hasSameMaximum && latestLoss) {
-      this.changes.splice(this.changes.indexOf(latestLoss), 1);
+    const { known } = this;
+    if (known?.maxHealth === max && before < known.health) {
+      this.latestLoss = this.addLoss(time, before);
     }
-    const isLoss = hasSameMaximum && before < known.health;
-    this.latestLoss = isLoss ? this.addLoss(time, before) : undefined;
     this.known = { health: after, maxHealth: max };
   }
 
@@ -156,7 +173,10 @@ function readDamageOrHeal(event: LogEvent): Omit<HealthChange, 'time'> | undefin
   return undefined;
 }
 
-/** The log has the health after damage and after a heal, but the one before an `instakill`. */
+/**
+ * The log has the health after damage and after a heal, but none for an `instakill`. That one gets the
+ * last health before it.
+ */
 function findHealth({ health, maxHealth: max }: KnownHealth, change?: HealthChange): Health {
   if (!change) {
     return { before: health, after: health, max };

@@ -24,6 +24,12 @@ import { readFight } from './testing/read-fight';
 describe('findDeaths', () => {
   const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
+  /** An attack on the mage that shields absorbed completely. The log has no health for it. */
+  const ABSORBED = `SPELL_MISSED,${boss},${mage},116,"Frostbolt",16,ABSORB,nil,509,565,nil,ST`;
+
+  /** The same line, while the mage is a bear with twice as much health. */
+  const asBear = (line: string) => line.replace(',1000,', ',2000,');
+
   /** Finds the deaths in a fight that has one of these events every second. */
   function find(...events: string[]): Death[] {
     const lines = events.map((fields, index) => at(101 + index, fields));
@@ -116,7 +122,7 @@ describe('findDeaths', () => {
   it('keeps a hit that shields absorbed completely, with the health that the player had', () => {
     const [first] = find(
       cast(mage, { health: 600 }),
-      `SPELL_MISSED,${boss},${mage},116,"Frostbolt",16,ABSORB,nil,509,565,nil,ST`,
+      ABSORBED,
       hit(boss, mage, { health: 0 }, { amount: 600 }),
       death(mage),
     );
@@ -130,10 +136,22 @@ describe('findDeaths', () => {
     const [first] = find(
       hit(boss, mage, { health: 0 }, { amount: 500, overkill: 200 }),
       meleeLanded(unit(IMP), mage, { amount: 80 }, { health: 0 }),
-      `SPELL_MISSED,${boss},${mage},116,"Frostbolt",16,ABSORB,nil,509,565,nil,ST`,
+      ABSORBED,
       death(mage),
     );
     expect(summarize(first)).toEqual([['damage', 500, 300, 0]]);
+  });
+
+  it.each([
+    ['only has overkill', { amount: 500, overkill: 500 }],
+    ['was absorbed', { amount: 0, absorbed: 100 }],
+  ])('does not blame a hit that %s, because there was no health left', (_, blow) => {
+    const [first] = find(
+      cast(mage, { health: 900 }),
+      hit(boss, mage, { health: 0 }, blow),
+      death(mage),
+    );
+    expect(summarize(first)).toEqual([['unknown', 900, 900, 0]]);
   });
 
   it('does not blame a hit after which a heal still came', () => {
@@ -148,7 +166,7 @@ describe('findDeaths', () => {
   });
 
   it('knows spells that kill whatever the health is', () => {
-    const [first] = find(cast(mage, { health: 640 }), instakill(mage, mage), death(mage));
+    const [first] = find(cast(mage, { health: 640 }), instakill(mage, mage), ABSORBED, death(mage));
     expect(first?.killingBlow).toMatchObject({
       kind: 'instakill',
       source: { guid: MAGE },
@@ -176,17 +194,18 @@ describe('findDeaths', () => {
   });
 
   it('does not show a loss when the maximum of the health changes', () => {
-    const asBear = (line: string) => line.replace(',1000,', ',2000,');
     const [first] = find(
       asBear(cast(mage, { health: 1500 })),
       // This has the health of the new maximum already.
       asBear(hit(boss, mage, { health: 1200 }, { amount: 100 })),
+      ABSORBED,
       cast(mage, { health: 700 }),
       hit(boss, mage, { health: 0 }, { amount: 700 }),
       death(mage),
     );
     expect(summarize(first)).toEqual([
       ['damage', 100, 1300, 1200],
+      ['damage', 509, 1200, 1200],
       ['damage', 700, 700, 0],
     ]);
     const [other] = find(
@@ -204,9 +223,19 @@ describe('findDeaths', () => {
     ]);
   });
 
+  it('keeps the loss that killed a player when the maximum changes after it', () => {
+    const [first] = find(
+      asBear(cast(mage, { health: 1800 })),
+      asBear(cast(mage, { health: 0 })),
+      // Death ends the bear form.
+      cast(mage, { health: 0 }),
+      death(mage),
+    );
+    expect(summarize(first)).toEqual([['unknown', 1800, 1800, 0]]);
+  });
+
   it('finds a death without any health in the log before it', () => {
-    const attack = `SPELL_MISSED,${boss},${mage},116,"Frostbolt",16,ABSORB,nil,509,565,nil,ST`;
-    const [first] = find(attack, death(mage));
+    const [first] = find(ABSORBED, death(mage));
     expect(first?.killingBlow).toMatchObject({ kind: 'unknown', time: 2000, amount: 0 });
     expect(summarize(first)).toEqual([
       ['damage', 509, undefined, undefined],
