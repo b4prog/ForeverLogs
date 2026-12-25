@@ -1,4 +1,5 @@
 import { assertNever } from '../shared/assert-never';
+import type { Fight } from './fight';
 import type { AuraEvent, LogEvent, WorldMarkerPlacedEvent } from './log-event';
 import { isPlayer, namedUnits } from './unit';
 
@@ -8,12 +9,49 @@ import { isPlayer, namedUnits } from './unit';
  */
 const CONTROL_SPELLS: ReadonlySet<number> = new Set([605, 10911, 10912, 1098, 11725, 11726]);
 
+/** What a fight knows from before the pull, which its own lines do not tell. */
+export type FightContext = Pick<
+  Fight,
+  'instanceId' | 'instanceName' | 'players' | 'owners' | 'auras' | 'markers'
+>;
+
+const NO_CONTEXT: FightContext = {
+  instanceId: 0,
+  players: [],
+  owners: new Map(),
+  auras: [],
+  markers: [],
+};
+
 /** Remembers what the log said about things that can last from one fight to the next. */
 export class LogHistory {
-  private readonly playerNames = new Map<string, string>();
-  private readonly owners = new Map<string, string>();
-  private readonly auras = new Map<string, AuraEvent>();
-  private readonly markers = new Map<number, WorldMarkerPlacedEvent>();
+  private instanceNames: Map<number, string | undefined>;
+  private playerNames: Map<string, string | undefined>;
+  private owners: Map<string, string>;
+  private auras: Map<string, AuraEvent>;
+  private markers: Map<number, WorldMarkerPlacedEvent>;
+  private zoneName?: string;
+
+  /** Starts with nothing, as a log does, or with the context of a single fight. */
+  constructor(context = NO_CONTEXT) {
+    this.instanceNames = new Map([[context.instanceId, context.instanceName]]);
+    this.playerNames = new Map(context.players.map(({ guid, name }) => [guid, name]));
+    this.owners = new Map(context.owners);
+    this.auras = new Map(context.auras.map((aura) => [auraKey(aura), aura]));
+    this.markers = new Map(context.markers.map((marker) => [marker.marker, marker]));
+  }
+
+  /** Gives a history that remembers the same, and that does not change with this one. */
+  copy(): LogHistory {
+    const copy = new LogHistory();
+    copy.instanceNames = new Map(this.instanceNames);
+    copy.playerNames = new Map(this.playerNames);
+    copy.owners = new Map(this.owners);
+    copy.auras = new Map(this.auras);
+    copy.markers = new Map(this.markers);
+    copy.zoneName = this.zoneName;
+    return copy;
+  }
 
   /** The auras that are active now. Each is the last event about it, with its number of stacks. */
   get activeAuras(): AuraEvent[] {
@@ -23,6 +61,15 @@ export class LogHistory {
   /** The raid markers that are on the ground now. */
   get placedMarkers(): WorldMarkerPlacedEvent[] {
     return [...this.markers.values()];
+  }
+
+  /**
+   * The name of a raid. This is the first zone that the log names in it, because the next ones can be
+   * parts of the raid. The log only names a zone when that name changes. So if it has not named any by
+   * the first fight, the raid has the same name as the zone at its entrance.
+   */
+  instanceName(instanceId: number): string | undefined {
+    return this.instanceNames.get(instanceId);
   }
 
   playerName(guid: string): string | undefined {
@@ -37,6 +84,12 @@ export class LogHistory {
   add(event: LogEvent): void {
     this.addNames(event);
     this.addOwners(event);
+    if (event.kind === 'zoneChange') {
+      this.zoneName = event.name;
+    }
+    if (event.kind === 'zoneChange' || event.kind === 'encounterStart') {
+      this.nameInstance(event.instanceId);
+    }
     if (event.kind === 'aura') {
       this.addAura(event);
     }
@@ -46,6 +99,11 @@ export class LogHistory {
     if (event.kind === 'worldMarkerRemoved') {
       this.markers.delete(event.marker);
     }
+  }
+
+  /** Names the instance after the zone where the player is, unless it already has a name. */
+  private nameInstance(instanceId: number): void {
+    this.instanceNames.set(instanceId, this.instanceNames.get(instanceId) ?? this.zoneName);
   }
 
   private addNames(event: LogEvent): void {

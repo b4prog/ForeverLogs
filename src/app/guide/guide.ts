@@ -1,12 +1,14 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-guide',
+  imports: [RouterLink],
   template: `
     <h1>Record a combat log</h1>
     <p class="lead">
       The game can write everything that happens in a raid to a text file, called a combat log. That
-      file is what ForeverLogs will read.
+      file is what ForeverLogs reads.
     </p>
     <ol>
       <li>
@@ -40,6 +42,13 @@ import { Component } from '@angular/core';
         <p>
           Its name gives the date, month first, and the time when the recording started. For
           example, <code>WoWCombatLog-010327_203000.txt</code> started on January 3, 2027 at 20:30.
+        </p>
+      </li>
+      <li>
+        <h2>Import the file</h2>
+        <p>
+          On the <a routerLink="/">home page</a>, choose <b>Import combat logs</b> and select the
+          file. You can select several at once.
         </p>
       </li>
     </ol>

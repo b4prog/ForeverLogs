@@ -418,8 +418,8 @@ export interface WorldMarkerRemovedEvent extends TimedEvent {
 /**
  * The start of a recording. A log has several of them if the player started to record again.
  *
- * Ignore the time of this event. The game can write it before the last events of the previous
- * recording, which are up to a few minutes older. All other events are in order.
+ * The game can write it before the last events of the previous recording, which are up to a few minutes
+ * older. So its time tells which events the recording has, not its place. All other events are in order.
  */
 export interface HeaderEvent extends TimedEvent {
   kind: 'header';

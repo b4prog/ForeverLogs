@@ -50,12 +50,6 @@ import { ThemePicker } from './theme/theme-picker';
       top: 0.75rem;
       left: 0.75rem;
       z-index: 1;
-      padding: 0.5rem 1rem;
-      border: 1px solid var(--text);
-      border-radius: 0.375rem;
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
     }
     header,
     main,
