@@ -216,7 +216,7 @@ describe('DeathList', () => {
   });
 
   it('shows the deaths of one player, or of all of them again', async () => {
-    const page = await render('?death=2');
+    const page = await render('?by=player&death=2');
     expect(page.players()).toEqual(['All players', 'Ilvara Dawnwhisper', 'Morthan Duskweaver']);
     expect(page.chosen()).toBe('All players');
     await page.choose(WARLOCK);

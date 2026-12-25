@@ -23,7 +23,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
           all="All players"
           [options]="options()"
           [selected]="player()?.id"
-          (chosen)="address.change({ player: $event })"
+          (chosen)="choosePlayer($event)"
         />
         @if (!isWhole()) {
           <span class="range">
@@ -181,7 +181,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
   `,
 })
 export class DeathList {
-  protected readonly address = inject(PageAddress);
+  private readonly address = inject(PageAddress);
   private readonly region = viewChild.required<ElementRef<HTMLElement>>('region');
 
   readonly fight = input.required<Fight>();
@@ -226,6 +226,14 @@ export class DeathList {
     const who = player ? `${player.name} did not die` : 'Nobody died';
     return `${who} in this ${this.isWhole() ? 'try' : 'part of the fight'}.`;
   });
+
+  /**
+   * Shows only one player, or all of them again if there is no ID. Forgets how the other analyses were
+   * grouped, because a table by player would only have a single row now.
+   */
+  protected choosePlayer(player?: string): void {
+    this.address.change({ player, by: null });
+  }
 
   protected showWholeFight(): void {
     this.address.change({ from: null, to: null }, { replaceUrl: true });
