@@ -1,0 +1,83 @@
+import { Component } from '@angular/core';
+
+@Component({
+  selector: 'app-guide',
+  template: `
+    <h1>Record a combat log</h1>
+    <p class="lead">
+      The game can write everything that happens in a raid to a text file, called a combat log. That
+      file is what ForeverLogs will read.
+    </p>
+    <ol>
+      <li>
+        <h2>Turn on Advanced Combat Logging</h2>
+        <p>
+          In the game, open <b>Options</b>, then <b>System</b>, then <b>Network</b>, and tick
+          <b>Advanced Combat Logging</b>. The setting stays on, so you only do this once. Without
+          it, the log does not contain anyone’s health or position.
+        </p>
+      </li>
+      <li>
+        <h2>Start recording</h2>
+        <p>
+          Before the first boss, type <code>/combatlog</code> in the chat. The game answers “Combat
+          being logged to Logs/WoWCombatLog”. Type it again to stop.
+        </p>
+        <p>Recording ends when you log out, so start it again for every raid.</p>
+      </li>
+      <li>
+        <h2>Find the file</h2>
+        <p>
+          The file is in the <b>Logs</b> folder of the game. Unless you installed the game somewhere
+          else, that is:
+        </p>
+        <dl>
+          <dt>Windows</dt>
+          <dd><code>C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Logs</code></dd>
+          <dt>Mac</dt>
+          <dd><code>/Applications/World of Warcraft/_forever_/Logs</code></dd>
+        </dl>
+        <p>
+          Its name gives the date, month first, and the time when the recording started. For
+          example, <code>WoWCombatLog-010327_203000.txt</code> started on January 3, 2027 at 20:30.
+        </p>
+      </li>
+    </ol>
+    <p>
+      A combat log contains the character names of everyone in the raid. Keep that in mind if you
+      share the file.
+    </p>
+  `,
+  styles: `
+    :host {
+      display: block;
+      max-width: 44rem;
+    }
+    ol {
+      margin-block: 2.5rem;
+      padding-left: 1.75rem;
+    }
+    li + li {
+      margin-top: 2.5rem;
+    }
+    li::marker {
+      color: var(--accent);
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    li h2 {
+      margin-bottom: 0.5rem;
+    }
+    li p,
+    dl {
+      margin-block: 0.75rem;
+    }
+    dt {
+      font-weight: 600;
+    }
+    dd {
+      margin: 0.25rem 0 0.75rem;
+    }
+  `,
+})
+export class Guide {}

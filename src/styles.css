@@ -1,4 +1,77 @@
+/*
+ * Each color has a light and a dark value. Text, links and the accent reach the WCAG AA contrast on
+ * the page and on surfaces, in both themes. Borders do not: they are only decoration.
+ */
 :root {
   color-scheme: light dark;
+  --page: light-dark(#f5f6f8, #11151d);
+  --surface: light-dark(#ffffff, #1b2230);
+  --border: light-dark(#d6dbe4, #303a4d);
+  --text: light-dark(#1b2230, #e8ebf2);
+  --text-muted: light-dark(#566075, #a7b0c3);
+  --link: light-dark(#0b5f8c, #7cc4e8);
+  --accent: light-dark(#9a6200, #f2b84b);
   font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  margin-block: 0 1rem;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+}
+
+h2 {
+  font-size: 1.375rem;
+}
+
+h3 {
+  font-size: 1.0625rem;
+}
+
+.lead {
+  max-width: 44rem;
+  margin-block: 0;
+  color: var(--text-muted);
+  font-size: 1.1875rem;
+}
+
+code {
+  padding: 0.125em 0.375em;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: var(--surface);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.visually-hidden:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
