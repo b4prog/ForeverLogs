@@ -50,12 +50,20 @@ const WELL_FED: Pick<Aura, 'auraType' | 'spell'> = {
   spell: { id: 1243969, name: 'Well Fed', school: 1 },
 };
 
-/** In milliseconds. The game may no longer see a creature whose auras have no event for this long. */
-const MIN_SILENCE = 3000;
-/** In milliseconds. The log takes no longer to list all the auras of a creature. */
+/** When the log had something about a unit: an event about one of its auras, or its state. */
+interface Sighting {
+  /** The last one, in milliseconds after the pull. */
+  time: number;
+  /** The last long time without any, until the auras of the unit show what happened then. */
+  absence?: { from: number; to: number };
+}
+
+/** In milliseconds. For a shorter time, a creature is not out of sight. */
+const MIN_ABSENCE = 3000;
+/** In milliseconds. The log takes no longer to list all the auras of a creature that comes back. */
 const MAX_LISTING = 10;
-/** See `endLostAuras`. */
-const MIN_LOST_AURAS = 5;
+/** In milliseconds. The raid can ignore an enemy for a while, but it hardly does so until the end. */
+const MIN_GONE = 20_000;
 
 /**
  * Finds the buffs and the debuffs of the raid and of its enemies, with those from before the pull. It
@@ -77,9 +85,8 @@ class AuraFinder {
   private readonly spans: AuraSpan[] = [];
   /** The spans that go on, by aura and caster. There is an empty list for an aura that ended. */
   private readonly active = new Map<string, AuraSpan[]>();
-  private readonly ended = new Set<AuraSpan>();
-  /** When each creature last came back into sight, by GUID. As `from` of a span. */
-  private readonly returns = new Map<string, number>();
+  /** By GUID. */
+  private readonly sightings = new Map<string, Sighting>();
   /** The last event that renewed each span. */
   private readonly renewed = new Map<AuraSpan, AuraEvent>();
   /** The auras that the events name, by the ID of the spell. */
@@ -111,31 +118,47 @@ class AuraFinder {
     if (event.kind === 'combatantInfo') {
       this.addListed(event);
     }
-    if (event.kind === 'aura' && event.time <= this.fight.endTime) {
-      this.addAura(event);
+    if (event.time > this.fight.endTime) {
+      return;
+    }
+    // The log can have an event from just before the pull after it.
+    const time = Math.max(0, timeInFight(event, this.fight));
+    if (event.kind === 'aura') {
+      this.see(event.target.guid, time);
+      this.addAura(event, time);
+    } else if (event.kind === 'death' && !isPlayer(event.target.guid)) {
+      this.endLostAuras(event.target.guid, time);
+    } else if ('state' in event) {
+      this.see(event.state.guid, time);
     }
   }
 
   finish(): AuraSpan[] {
-    const units = new Map<string, AuraSpan[]>();
+    this.endGoneEnemies();
     for (const span of this.spans) {
       if (span.stacks.length === 0) {
         span.stacks.push({ time: span.from, count: this.guessFirstStacks(span) });
-      }
-      const { guid } = span.target;
-      units.set(guid, [...(units.get(guid) ?? []), span]);
-    }
-    for (const [guid, spans] of units) {
-      if (!isPlayer(guid)) {
-        this.endLostAuras(spans);
       }
     }
     return this.spans;
   }
 
-  private addAura(event: AuraEvent): void {
-    // The log can have an event from just before the pull after it.
-    const time = Math.max(0, timeInFight(event, this.fight));
+  /**
+   * The log can have nothing about an enemy that is gone, not even the end of its auras. If the raid had
+   * cast some of them, it fought that enemy and would not have ignored it.
+   */
+  private endGoneEnemies(): void {
+    const active = [...this.active.values()].flat();
+    const fought = active.filter(({ isOnEnemy, player }) => isOnEnemy && player);
+    for (const guid of new Set(fought.map(({ target }) => target.guid))) {
+      const { time }: Sighting = this.sightings.get(guid) ?? { time: 0 };
+      if (this.duration - time >= MIN_GONE) {
+        this.endLostAuras(guid, time);
+      }
+    }
+  }
+
+  private addAura(event: AuraEvent, time: number): void {
     switch (event.type) {
       case 'SPELL_AURA_APPLIED':
         this.apply(event, time);
@@ -159,65 +182,58 @@ class AuraFinder {
   }
 
   /**
-   * A player can have the same aura twice. But a creature that seems to get it twice has just come into
-   * sight: then the log starts all the auras that it has, also those that it already had.
+   * A player can have the same aura twice. If one starts on a creature that already has it, the log has the
+   * start twice, or the creature was out of sight.
    */
   private apply(event: AuraEvent, time: number): void {
-    const { source, target } = event;
-    const known = isPlayer(target.guid)
-      ? undefined
-      : this.findActive(event)?.find((span) => span.source?.guid === source?.guid);
-    if (!known) {
+    const { guid } = event.target;
+    if (isPlayer(guid)) {
       this.start(event, time);
       return;
     }
-    if (known.from < time - MAX_LISTING) {
-      this.endUnlisted(event, time);
+    const known = this.findKnown(event);
+    const absence = this.sightings.get(guid)?.absence;
+    if (known && absence && this.lastTime(known) <= absence.from) {
+      this.endLostAuras(guid, absence.from, this.findListed(guid, absence.to));
+      this.sightings.set(guid, { time });
     }
-    this.renew(event, time);
-  }
-
-  /**
-   * Ends what a creature no longer has when it comes back into sight, which is what the log does not start
-   * again at that moment. It ended after the last event about the creature, and nothing tells when.
-   */
-  private endUnlisted(event: AuraEvent, time: number): void {
-    const { guid } = event.target;
-    // The other auras of the same list come here too.
-    if ((this.returns.get(guid) ?? -Infinity) >= time - MAX_LISTING) {
-      return;
-    }
-    const times = this.spans
-      .filter(({ target }) => target.guid === guid)
-      .flatMap((span) => this.listTimes(span))
-      .filter((other) => other < time - MAX_LISTING);
-    const lastSeen = Math.max(...times);
-    if (time - lastSeen < MIN_SILENCE) {
-      return;
-    }
-    this.returns.set(guid, time);
-    const listed = new Set(this.findListed(event));
-    for (const [key, spans] of this.active) {
-      const gone = spans.filter((span) => span.target.guid === guid && !listed.has(span));
-      gone.forEach((span) => {
-        this.close(span, lastSeen);
-      });
-      this.active.set(
-        key,
-        spans.filter((span) => !gone.includes(span)),
-      );
+    if (this.findKnown(event)) {
+      this.renew(event, time);
+    } else {
+      this.start(event, time);
     }
   }
 
-  /** Finds the auras of a creature that the log starts together with this one. */
-  private findListed({ target, time }: AuraEvent): AuraSpan[] {
+  private findKnown(event: AuraEvent): AuraSpan | undefined {
+    return this.findActive(event)?.find((span) => span.source?.guid === event.source?.guid);
+  }
+
+  private see(guid: string, time: number): void {
+    const { time: from, absence }: Sighting = this.sightings.get(guid) ?? { time: 0 };
+    const isBack = time - from >= MIN_ABSENCE;
+    this.sightings.set(guid, { time, absence: isBack ? { from, to: time } : absence });
+  }
+
+  /** Finds the auras that a creature still has when it comes back into sight. The log starts them again. */
+  private findListed(guid: string, time: number): AuraSpan[] {
     return this.fight.events.flatMap((event) =>
-      event.type === 'SPELL_AURA_APPLIED' &&
-      event.target.guid === target.guid &&
-      Math.abs(event.time - time) <= MAX_LISTING
-        ? (this.findActive(event) ?? [])
+      event.kind === 'aura' &&
+      event.target.guid === guid &&
+      Math.abs(timeInFight(event, this.fight) - time) <= MAX_LISTING
+        ? (this.findKnown(event) ?? [])
         : [],
     );
+  }
+
+  /** Ends what a creature lost at that time: each of its auras without a later event, except for some. */
+  private endLostAuras(guid: string, time: number, others: readonly AuraSpan[] = []): void {
+    for (const spans of this.active.values()) {
+      const span = spans.at(-1);
+      if (span?.target.guid === guid && this.lastTime(span) <= time && !others.includes(span)) {
+        span.to = time;
+        spans.pop();
+      }
+    }
   }
 
   /** Adds what the player had from before the recording, if another event tells what the spell is. */
@@ -335,42 +351,13 @@ class AuraFinder {
   private end(event: AuraEvent, time: number): void {
     const span = this.findActive(event)?.pop();
     if (span) {
-      this.close(span, time);
+      span.to = time;
     }
   }
 
-  private close(span: AuraSpan, time: number): void {
-    span.to = time;
-    this.ended.add(span);
-  }
-
-  /**
-   * Ends the auras of a creature that the game no longer sees, such as one that fog hides, and that does
-   * not come back with any of them. The log has nothing about it then, not even the end of its auras. So if
-   * several auras have no event for a while and none of them ever has one again, they are gone since the
-   * last event about the creature.
-   */
-  private endLostAuras(spans: AuraSpan[]): void {
-    const times = spans.flatMap((span) => this.listTimes(span)).sort((a, b) => a - b);
-    times.forEach((time, index) => {
-      if ((times[index + 1] ?? this.duration) - time < MIN_SILENCE) {
-        return;
-      }
-      const active = spans.filter(({ from, to }) => from <= time && time < to);
-      const areLost = active.every((span) => Math.max(...this.listTimes(span)) <= time);
-      if (areLost && active.length >= MIN_LOST_AURAS) {
-        active.forEach((span) => {
-          span.to = time;
-        });
-      }
-    });
-  }
-
-  /** When the log had an event about the aura. */
-  private listTimes(span: AuraSpan): number[] {
-    const { from, to, renewals, stacks } = span;
-    const changes = stacks.map(({ time }) => time);
-    return [from, ...renewals, ...changes, ...(this.ended.has(span) ? [to] : [])];
+  /** When the log last had an event about the aura. */
+  private lastTime({ from, renewals, stacks }: AuraSpan): number {
+    return Math.max(from, renewals.at(-1) ?? 0, stacks.at(-1)?.time ?? 0);
   }
 }
 

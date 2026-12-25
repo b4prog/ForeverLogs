@@ -5,7 +5,9 @@ import {
   BOSS,
   cast,
   combatantInfo,
+  death,
   debuff,
+  hit,
   IMP,
   KILL,
   MAGE,
@@ -167,9 +169,10 @@ describe('findAuras', () => {
       at(122, aura('APPLIED', boss, otherBoss)),
       at(123, aura('APPLIED', otherBoss, otherBoss)),
       at(130, aura('REMOVED', mage, pet)),
+      at(150, debuff('REMOVED', warlock, boss)),
     );
     expect(times(spans)).toEqual([
-      [10, 60],
+      [10, 50],
       [15, 20],
       [21, 30],
       [22, 60],
@@ -275,42 +278,61 @@ describe('findAuras', () => {
     ]);
   });
 
-  describe('when the game no longer sees an enemy', () => {
-    const casters = ['01', '02', '03', '04', '05'].map((end) => unit(MAGE.replace('3D', end)));
+  describe('when an enemy is out of sight', () => {
+    const otherBoss = unit(OTHER_BOSS);
 
-    function weaken(second: number, change: string, sources = casters) {
-      return sources.map((source) => at(second, debuff(change, source, boss)));
+    /** The log only has the state of an enemy, such as after a hit, while the game sees it. */
+    function see(second: number, enemy = boss) {
+      return at(second, hit(mage, enemy));
     }
 
-    it('ends its auras at the last event about it', () => {
-      const lost = casters.map(() => [10, 10]);
-      expect(times(find(...weaken(110, 'APPLIED')))).toEqual(lost);
-      const spans = find(...weaken(110, 'APPLIED'), at(140, debuff('APPLIED', mage, boss)));
-      expect(times(spans)).toEqual([...lost, [40, 60]]);
+    it('ends its auras when the game last saw it, if it does not come back', () => {
+      const spans = find(
+        at(110, debuff('APPLIED', mage, boss)),
+        at(110, debuff('APPLIED', mage, otherBoss)),
+        at(115, aura('APPLIED', boss, boss)),
+        see(140),
+        see(141, otherBoss),
+      );
+      expect(times(spans)).toEqual([
+        [10, 40],
+        [10, 60],
+        [15, 40],
+      ]);
+    });
+
+    it.each([
+      ['the raid cast none of them', [at(110, debuff('APPLIED', boss, boss))]],
+      ['a player has them', [at(110, debuff('APPLIED', boss, mage))]],
+      ['a pet has them', [at(110, aura('APPLIED', mage, unit(WOLF, '0x1112')))]],
+    ])('keeps the auras if %s', (_, lines) => {
+      expect(times(find(...lines))).toEqual([[10, 60]]);
     });
 
     it('goes on with the auras that the log starts again when it comes back', () => {
-      const [first, second, third] = casters as [string, string, string];
       const spans = find(
-        ...weaken(110, 'APPLIED'),
-        at(112, debuff('APPLIED_DOSE', first, boss, 2)),
-        at(140, debuff('APPLIED', mage, boss)),
-        ...weaken(140.001, 'APPLIED', [first, second]),
-        at(145, debuff('REMOVED', second, boss)),
-        at(150, debuff('APPLIED', third, boss)),
+        at(110, debuff('APPLIED', mage, boss)),
+        at(110, debuff('APPLIED', warlock, boss)),
+        at(110, debuff('APPLIED', otherBoss, boss)),
+        at(112, debuff('APPLIED_DOSE', mage, boss, 2)),
+        see(120),
+        see(140),
+        at(140.003, debuff('APPLIED', warlock, boss)),
+        at(140.004, aura('APPLIED', mage, mage)),
+        at(140.01, debuff('APPLIED', mage, boss)),
+        see(150),
+        // This one ended while the game did not see the boss.
+        at(151, debuff('APPLIED', otherBoss, boss)),
       );
       expect(times(spans)).toEqual([
         [10, 60],
-        [10, 45],
-        // These ended while the game did not see it, and one of them started again later.
-        [10, 12],
-        [10, 12],
-        [10, 12],
-        [40, 60],
-        [50, 60],
+        [10, 60],
+        [10, 20],
+        [40.004, 60],
+        [51, 60],
       ]);
       expect(spans[0]).toMatchObject({
-        renewals: [12_000, 40_001],
+        renewals: [12_000, 40_010],
         stacks: [
           { time: 10_000, count: 1 },
           { time: 12_000, count: 2 },
@@ -321,23 +343,65 @@ describe('findAuras', () => {
     it('goes on with an aura from before the pull, unless another creature casts it', () => {
       const spans = find(
         at(90, aura('APPLIED', boss, boss)),
-        at(130, aura('APPLIED', boss, boss)),
-        at(140, aura('APPLIED', unit(OTHER_BOSS), boss)),
+        at(130, aura('APPLIED', otherBoss, boss)),
+        at(140, aura('APPLIED', boss, boss)),
+        at(140, aura('APPLIED', otherBoss, boss)),
       );
       expect(times(spans)).toEqual([
         [0, 60],
-        [40, 60],
+        [30, 60],
       ]);
     });
 
-    it('notices each time that it comes back, and only ends its own auras', () => {
+    it('ends all that it lost once one of them starts again', () => {
+      const spans = find(
+        at(90, debuff('APPLIED', mage, boss)),
+        at(110, debuff('APPLIED', warlock, boss)),
+        see(120),
+        see(140),
+        at(140.011, debuff('APPLIED', mage, boss)),
+        see(159),
+      );
+      expect(times(spans)).toEqual([
+        [0, 20],
+        [10, 20],
+        [40.011, 60],
+      ]);
+    });
+
+    it('keeps the auras that had an event since it came back', () => {
+      const imp = unit(IMP);
+      const spans = find(
+        ...[mage, warlock, imp, boss, otherBoss].map((source) =>
+          at(110, debuff('APPLIED', source, boss)),
+        ),
+        at(113, debuff('REMOVED_DOSE', warlock, boss, 1)),
+        at(114, debuff('REFRESH', imp, boss)),
+        at(115, debuff('APPLIED', mage, boss)),
+        at(116, debuff('APPLIED', warlock, boss)),
+        at(116, debuff('APPLIED', imp, boss)),
+        see(159),
+      );
+      expect(times(spans)).toEqual([
+        [10, 10],
+        [10, 60],
+        [10, 60],
+        [10, 10],
+        [10, 10],
+        [15, 60],
+      ]);
+    });
+
+    it('notices each time that it comes back', () => {
       const spans = find(
         at(110, debuff('APPLIED', mage, boss)),
         at(110, debuff('APPLIED', warlock, boss)),
-        at(110, debuff('APPLIED', mage, unit(OTHER_BOSS))),
+        at(110, debuff('APPLIED', mage, otherBoss)),
         at(120, debuff('APPLIED', mage, boss)),
         at(121, debuff('APPLIED', warlock, boss)),
         at(130, debuff('APPLIED', mage, boss)),
+        see(159),
+        see(159, otherBoss),
       );
       expect(times(spans)).toEqual([
         [10, 60],
@@ -347,25 +411,34 @@ describe('findAuras', () => {
       ]);
     });
 
-    it('keeps the auras that the log does not start again if it was never away', () => {
+    it('goes on with the auras of an enemy that was in sight all the time', () => {
       const spans = find(
         at(110, debuff('APPLIED', mage, boss)),
-        at(115, debuff('APPLIED', warlock, boss)),
-        at(117, debuff('APPLIED', mage, boss)),
+        at(110, debuff('APPLIED', warlock, boss)),
+        ...[112.9, 115.8, 118.7, 121.6].map((second) => see(second)),
+        at(122, debuff('APPLIED', mage, boss)),
+        see(159),
       );
       expect(times(spans)).toEqual([
         [10, 60],
-        [15, 60],
+        [10, 60],
       ]);
     });
+  });
 
-    it.each([
-      ['there are few', weaken(110, 'APPLIED', casters.slice(1))],
-      ['the fight ends soon after', weaken(158, 'APPLIED')],
-      ['a player has them', casters.map((source) => at(110, debuff('APPLIED', source, mage)))],
-      ['one of them goes on', [...weaken(110, 'APPLIED'), ...weaken(160, 'REFRESH').slice(4)]],
-    ])('keeps its auras if %s', (_, lines) => {
-      expect(times(find(...lines)).every(([, to]) => to === 60)).toBe(true);
-    });
+  it('ends the auras of what dies, but not those of a player', () => {
+    const [pet, otherBoss] = [unit(WOLF, '0x1112'), unit(OTHER_BOSS)];
+    const spans = find(
+      ...[boss, pet, mage, otherBoss].map((target) => at(110, debuff('APPLIED', boss, target))),
+      ...[boss, pet, mage].map((target) => at(120, death(target))),
+      at(120, debuff('REMOVED', boss, boss)),
+    );
+    expect(times(spans)).toEqual([
+      [10, 20],
+      [10, 20],
+      // The log tells when a player loses an aura, and not all of them end with a death.
+      [10, 60],
+      [10, 60],
+    ]);
   });
 });

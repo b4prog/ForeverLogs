@@ -26,7 +26,10 @@ export interface Spell {
   school: number;
 }
 
-/** A unit at the time of an event. */
+/**
+ * A unit at the time of an event. The log has none for a creature that the game does not see, such as a
+ * boss in the fog, even when somebody hits it there.
+ */
 export interface UnitState {
   /** The unit that this describes. */
   guid: string;

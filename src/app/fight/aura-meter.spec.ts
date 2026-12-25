@@ -8,6 +8,7 @@ import {
   BOSS,
   combatantInfo,
   debuff,
+  hit,
   KILL,
   MAGE,
   OTHER_BOSS,
@@ -46,6 +47,9 @@ describe('AuraMeter', () => {
     at(120, debuff('APPLIED_DOSE', mage, boss, 2)),
     at(130, debuff('APPLIED', warlock, otherBoss)),
     at(150, debuff('REMOVED', mage, boss)),
+    // The game still sees them at the end.
+    at(159, hit(mage, boss)),
+    at(159, hit(mage, otherBoss)),
     // What the enemies cast.
     at(115, debuff('APPLIED', boss, mage)),
     at(121, debuff('REMOVED', boss, mage)),
