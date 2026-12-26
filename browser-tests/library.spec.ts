@@ -109,9 +109,12 @@ test('fills the window, with two columns if there is room', async ({ page }) => 
     await expectColumns(2);
   });
   await test.step('the bosses of a wipe, each on a line of its own next to the result', async () => {
+    /** Where the text is, because an element can be higher than its text. */
     const boxOf = (text: string) =>
       page.getByText(text, { exact: true }).evaluate((element) => {
-        const { left, right, top, bottom } = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
         return { left, right, top, bottom };
       });
     for (const width of [1440, 390]) {
@@ -120,9 +123,10 @@ test('fills the window, with two columns if there is room', async ({ page }) => 
       const first = await boxOf('Frost Warden 42% left');
       const second = await boxOf(`${LONG_NAME} 84% left`);
       expect(first.left).toBeGreaterThan(result.right);
-      expect(first.top).toBe(result.top);
       expect(second.left).toBe(first.left);
-      expect(second.top).toBe(first.bottom);
+      expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+      // The result is at half their height.
+      expect(result.top - first.top).toBeCloseTo(second.bottom - result.bottom);
     }
   });
   await test.step('the steps of the guide', async () => {

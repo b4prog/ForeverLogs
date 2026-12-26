@@ -90,6 +90,7 @@ import { groupTries } from './stored-log';
       position: relative;
       flex-wrap: wrap;
       gap: 0 1.25rem;
+      align-items: center;
       padding: 0.625rem 1.25rem;
       font-variant-numeric: tabular-nums;
     }
