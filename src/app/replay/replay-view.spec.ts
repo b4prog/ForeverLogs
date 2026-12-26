@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import type { FoundFight } from '../combat-log/build-fight';
 import { packFight } from '../combat-log/pack-fight';
@@ -6,18 +7,19 @@ import { at, BOSS, cast, hit, KILL, MAGE, START, unit } from '../combat-log/test
 import { readFight } from '../combat-log/testing/read-fight';
 import { saveLog } from '../library/log-database';
 import { summarize } from '../library/stored-log';
-import { RoomView } from './room-view';
+import { ReplayView } from './replay-view';
 
-describe('RoomView', () => {
+describe('ReplayView', () => {
   const [mage, boss] = [unit(MAGE), unit(BOSS)];
 
-  /** Shows the room of the only try in a log, which the browser can have lost. */
+  /** Shows the only try of a log, which the browser can have lost. */
   async function render(found: FoundFight, { isStored = true } = {}) {
     const { fight } = found;
     const fights = [summarize(fight)];
     const log = { startTime: 1, fileName: 'WoWCombatLog.txt', fileSize: 1, storedSize: 1, fights };
     await saveLog(log, isStored ? [await packFight(found)] : []);
-    const fixture = TestBed.createComponent(RoomView);
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(ReplayView);
     fixture.componentRef.setInput('fight', fight);
     fixture.componentRef.setInput('log', log);
     fixture.detectChanges();
@@ -29,8 +31,8 @@ describe('RoomView', () => {
     return {
       messageBefore,
       message: text('[role=status]'),
-      size: text('figcaption span'),
       label: view.querySelector('[role=img]')?.getAttribute('aria-label'),
+      time: text('.time'),
       note: text('p:not([role])'),
     };
   }
@@ -44,13 +46,14 @@ describe('RoomView', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the drawing of a room that the site knows', async () => {
+  it('plays the try in the drawing of a room that the site knows', async () => {
     const [start, end] = [START, KILL].map((line) =>
       line.replace('3999,"Frost Warden"', '1084,"Onyxia"'),
     );
     const view = await render(readFight(at(10, start ?? ''), at(60, end ?? '')));
     expect(view.messageBefore).toBe('Drawing the room…');
     expect(view.label).toBe('The room of Onyxia, 130 by 175 yards');
+    expect(view.time).toBe('0:00 / 0:50');
     expect(view.note).toBeUndefined();
     expect(view.message).toBe('');
   });
@@ -63,21 +66,22 @@ describe('RoomView', () => {
       at(60, KILL),
     );
     const view = await render(found);
-    expect(view.size).toBe('6 × 18 yards, north is up');
+    expect(view.label).toBe('The room of Frost Warden, 6 by 18 yards');
+    expect(view.time).toBe('0:00 / 0:50');
     expect(view.note).toMatch(/^ForeverLogs does not know this room yet, so the drawing shows/);
     expect(view.message).toBe('');
   });
 
   it('says that the log does not tell where anybody was', async () => {
     const view = await render(readFight(at(10, START), at(20, hit(mage, boss)), at(60, KILL)));
-    expect(view.size).toBeUndefined();
+    expect(view.time).toBeUndefined();
     expect(view.message).toBe('The log does not tell where anybody was in this room.');
   });
 
   it('says that the room could not be opened', async () => {
     const found = readFight(at(10, START), at(20, cast(mage)), at(60, KILL));
     const view = await render(found, { isStored: false });
-    expect(view.size).toBeUndefined();
+    expect(view.time).toBeUndefined();
     expect(view.message).toBe('The room could not be opened. Reload this page to try again.');
   });
 });

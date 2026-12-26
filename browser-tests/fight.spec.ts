@@ -160,19 +160,44 @@ test('shows what led to a death, also after a refresh', async ({ page }) => {
   await expect(recap).toBeVisible();
 });
 
-test('draws the room of all tries at its scale, also on a narrow screen', async ({ page }) => {
+test('plays a try in the room of all tries, also on a narrow screen', async ({ page }) => {
   const drawing = page.getByRole('img', { name: 'The room of Frost Warden, 64 by 25 yards' });
-  const bar = page.getByText('20 yards').locator('div');
-  const widthOf = (locator: Locator) =>
-    locator.evaluate((element) => element.getBoundingClientRect().width);
+  const scale = page.locator('.plan > .bar');
+  const mage = page.locator('app-unit-marks .player').first();
+  const time = page.getByRole('slider', { name: 'Time' });
+  /** Where something is, in pixels. */
+  const boxOf = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return { left, top, width, height };
+    });
   await openKill(page);
-  await page.getByRole('link', { name: 'Room' }).click();
+  await page.getByRole('link', { name: 'Replay' }).click();
   await expect(drawing).toBeVisible();
-  for (const width of [1280, 320]) {
-    await page.setViewportSize({ width, height: 800 });
-    // The drawing has 5 yards more on each side.
-    const pixelsPerYard = (await widthOf(drawing)) / 74;
-    expect((await widthOf(bar)) / pixelsPerYard).toBeCloseTo(20);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  // The drawing has 5 yards more on each side.
+  const [west = 0, north = 0, width = 0, height = 0] =
+    (await drawing.getAttribute('viewBox'))?.split(' ').map(Number) ?? [];
+  expect([width, height]).toEqual([74, 35]);
+  for (const screenWidth of [1280, 320]) {
+    await page.setViewportSize({ width: screenWidth, height: 800 });
+    const room = await boxOf(drawing);
+    const pixelsPerYard = room.width / width;
+    expect((await boxOf(scale)).width / pixelsPerYard).toBeCloseTo(20);
+    // The log has the mage 1 yard to the north and 2 yards to the west.
+    const sign = await boxOf(mage);
+    const center = [sign.left + sign.width / 2, sign.top + sign.height / 2];
+    expect(center[0]).toBeCloseTo(room.left + (-2 - west) * pixelsPerYard, 0);
+    expect(center[1]).toBeCloseTo(room.top + (-1 - north) * pixelsPerYard, 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(screenWidth);
   }
+  await test.step('play it, pause it, and refresh the page', async () => {
+    await page.getByRole('radio', { name: '4×' }).check();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.getByText(/^0:0[1-9] \/ 1:05$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(page).toHaveURL(/\?show=replay&at=[\d.]+$/);
+    const value = await time.inputValue();
+    await page.reload();
+    await expect(time).toHaveValue(value);
+  });
 });

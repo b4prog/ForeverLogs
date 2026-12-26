@@ -1,7 +1,10 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
+  DOCUMENT,
   effect,
+  type ElementRef,
   inject,
   input,
   numberAttribute,
@@ -15,6 +18,7 @@ import { describeTry, nameTry } from '../library/describe-try';
 import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
+import { ReplayView } from '../replay/replay-view';
 import { ActionMeter } from './action-meter';
 import { ACTION_VIEWS } from './action-view';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
@@ -23,17 +27,22 @@ import { AURA_VIEWS } from './aura-view';
 import { DeathList } from './death-list';
 import { FightMeter } from './fight-meter';
 import type { MeterChoices } from './meter-choices';
-import { RoomView } from './room-view';
 
-const ROOM = { id: 'room', name: 'Room' };
+const REPLAY = { id: 'replay', name: 'Replay' };
 
 /** What the page can show of a try, in the order of its links. */
-const VIEWS = [...ANALYSES, ...AURA_VIEWS, ...ACTION_VIEWS, { id: 'deaths', name: 'Deaths' }, ROOM];
+const VIEWS = [
+  ...ANALYSES,
+  ...AURA_VIEWS,
+  ...ACTION_VIEWS,
+  { id: 'deaths', name: 'Deaths' },
+  REPLAY,
+];
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, RoomView, RouterLink],
+  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, ReplayView, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -42,7 +51,7 @@ const VIEWS = [...ANALYSES, ...AURA_VIEWS, ...ACTION_VIEWS, { id: 'deaths', name
       <h1>{{ nameTry(summary) }}</h1>
       <p class="lead">{{ describeTry(summary) }} · {{ formatStart(summary) }}</p>
       @if (fight.hasValue()) {
-        <nav aria-label="Analyses of this try">
+        <nav #nav aria-label="Analyses of this try">
           @for (link of links(); track link.id) {
             <a
               [routerLink]="[]"
@@ -60,8 +69,8 @@ const VIEWS = [...ANALYSES, ...AURA_VIEWS, ...ACTION_VIEWS, { id: 'deaths', name
           <app-aura-meter #meter [fight]="fight.value()" [view]="auraView" />
         } @else if (actionView(); as actionView) {
           <app-action-meter #meter [fight]="fight.value()" [view]="actionView" />
-        } @else if (roomLog(); as roomLog) {
-          <app-room-view [fight]="fight.value()" [log]="roomLog" />
+        } @else if (replayLog(); as replayLog) {
+          <app-replay-view [fight]="fight.value()" [log]="replayLog" />
         } @else {
           <app-death-list [fight]="fight.value()" />
         }
@@ -120,17 +129,25 @@ export class FightPage {
   protected readonly actionView = computed(() =>
     ACTION_VIEWS.find(({ id }) => id === this.view().id),
   );
-  /** Has every try in the room. Missing for a view that is not about the room. */
-  protected readonly roomLog = computed(() => (this.view() === ROOM ? this.log() : undefined));
+  /** Has every try in the same room. Missing for a view that is not the replay. */
+  protected readonly replayLog = computed(() => (this.view() === REPLAY ? this.log() : undefined));
 
-  /** Missing for the deaths, which only have the part of the fight that the address has. */
+  private readonly nav = viewChild<ElementRef<HTMLElement>>('nav');
+  /** Missing for the deaths and the replay, which only have the part of the fight that the address has. */
   private readonly meter = viewChild<Pick<MeterChoices, 'rangeChoices'>>('meter');
   /**
    * The links to the views. The player and the part of the fight stay, and the other choices only fit the
    * view that has them. The part can be so new that the address does not have it yet.
    */
   protected readonly links = computed(() => {
-    const forgotten = { on: null, ability: null, target: null, source: null, death: null };
+    const forgotten = {
+      on: null,
+      ability: null,
+      target: null,
+      source: null,
+      death: null,
+      at: null,
+    };
     const range = this.meter()?.rangeChoices();
     return VIEWS.map(({ id, name }) => ({
       id,
@@ -155,5 +172,25 @@ export class FightPage {
       const name = summary && `${nameTry(summary)}, ${this.view().name.toLowerCase()}`;
       title.setTitle(`${name ?? 'Try'} - ForeverLogs`);
     });
+    const document = inject(DOCUMENT);
+    let hadFocus = false;
+    // Runs before the page shows another view.
+    effect(() => {
+      this.view();
+      hadFocus = document.activeElement !== document.body;
+    });
+    // A link in one view can open another one. It goes away with its view, and the focus with it.
+    afterRenderEffect(() => {
+      this.view();
+      if (hadFocus && document.activeElement === document.body) {
+        this.focusView();
+      }
+    });
+  }
+
+  /** Moves the focus to the link of the view that the page shows. */
+  private focusView(): void {
+    const link = this.nav()?.nativeElement.querySelector<HTMLElement>('[aria-current]');
+    link?.focus({ preventScroll: true });
   }
 }

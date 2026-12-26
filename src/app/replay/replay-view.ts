@@ -2,16 +2,16 @@ import { Component, computed, input, resource } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
 import type { StoredLog } from '../library/stored-log';
 import { openRoom } from '../room/open-room';
-import { RoomPlan } from '../room/room-plan';
+import { ReplayStage } from './replay-stage';
 
-/** Shows the room of a fight. */
+/** Opens the room of a fight, and plays the fight in it. */
 @Component({
-  selector: 'app-room-view',
-  imports: [RoomPlan],
+  selector: 'app-replay-view',
+  imports: [ReplayStage],
   template: `
-    <h2 class="visually-hidden">Room</h2>
+    <h2 class="visually-hidden">Replay</h2>
     @if (room.hasValue()) {
-      <app-room-plan [room]="room.value()" [name]="fight().name" />
+      <app-replay-stage [fight]="fight()" [room]="room.value()" />
       @if (!room.value().frame) {
         <p>
           ForeverLogs does not know this room yet, so the drawing shows the ground that the raid
@@ -39,7 +39,7 @@ import { RoomPlan } from '../room/room-plan';
     }
   `,
 })
-export class RoomView {
+export class ReplayView {
   readonly fight = input.required<Fight>();
   /** The log that has the fight. */
   readonly log = input.required<StoredLog>();
@@ -49,7 +49,7 @@ export class RoomView {
     loader: ({ params }) => openRoom(params.log, params.encounterId),
   });
 
-  /** Tells why there is no room to see. */
+  /** Tells why there is no replay to see. */
   protected readonly message = computed(() => {
     if (this.room.isLoading()) {
       return 'Drawing the room…';

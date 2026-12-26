@@ -10,6 +10,7 @@ import {
   aura,
   BOSS,
   cast,
+  death,
   hit,
   KILL,
   MAGE,
@@ -40,6 +41,7 @@ describe('FightPage', () => {
     at(310, cast(unit(MAGE))),
     at(310, aura('APPLIED', unit(MAGE), unit(MAGE))),
     at(330, hit(unit(MAGE), unit(BOSS), { health: 0 }, { amount: 400 })),
+    at(340, death(unit(MAGE))),
     at(365, KILL),
   );
 
@@ -99,6 +101,21 @@ describe('FightPage', () => {
           ?.click();
         await fixture.whenStable();
       },
+      /** Follows the link from a death to the replay. The browser can give it the focus before. */
+      watchDeath: async ({ hasFocus }: { hasFocus: boolean }) => {
+        const link = page.querySelector<HTMLElement>('app-death-recap a');
+        if (hasFocus) {
+          link?.focus();
+        }
+        link?.click();
+        await fixture.whenStable();
+      },
+      focused: () => document.activeElement?.textContent,
+      focus: (name: string) => {
+        links()
+          .find(({ textContent }) => textContent === name)
+          ?.focus();
+      },
       /** Moves the end of the slider under the chart. */
       slideTo: async (second: number) => {
         const input = page.querySelector<HTMLInputElement>('[aria-label=End]');
@@ -148,7 +165,7 @@ describe('FightPage', () => {
       'Interrupts',
       'Dispels',
       'Deaths',
-      'Room',
+      'Replay',
     ]);
     expect(page.current()).toEqual(['Damage done']);
     expect(page.heading()).toBe('Damage done');
@@ -172,11 +189,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Deaths']);
     expect(page.heading()).toBe('Deaths');
     expect(page.title()).toBe('Frost Warden, try 2, deaths - ForeverLogs');
-    await page.follow('Room');
-    expect(page.query()).toBe('?show=room');
-    expect(page.current()).toEqual(['Room']);
-    expect(page.heading()).toBe('Room');
-    expect(page.title()).toBe('Frost Warden, try 2, room - ForeverLogs');
+    await page.follow('Replay');
+    expect(page.query()).toBe('?show=replay');
+    expect(page.current()).toEqual(['Replay']);
+    expect(page.heading()).toBe('Replay');
+    expect(page.title()).toBe('Frost Warden, try 2, replay - ForeverLogs');
   });
 
   it('keeps the player and the part of the fight for another analysis, but nothing else', async () => {
@@ -194,8 +211,9 @@ describe('FightPage', () => {
     await page.follow('Deaths');
     expect(page.query()).toBe(`?${player}&show=deaths`);
     await page.change(`?${player}&show=deaths&death=0&death=2`);
-    await page.follow('Room');
-    expect(page.query()).toBe(`?${player}&show=room`);
+    await page.follow('Replay');
+    expect(page.query()).toBe(`?${player}&show=replay`);
+    await page.change(`?${player}&show=replay&at=12.5`);
     await page.follow('Damage done');
     expect(page.query()).toBe(`?${player}&show=damage-done`);
   });
@@ -211,8 +229,30 @@ describe('FightPage', () => {
     },
   );
 
+  it('moves the focus to the link of a view if a link in another view opened it', async () => {
+    const page = await open('?show=deaths&death=0');
+    await page.watchDeath({ hasFocus: true });
+    expect(page.query()).toBe(`?show=replay&player=${MAGE}&at=30`);
+    expect(page.focused()).toBe('Replay');
+  });
+
+  it('does not move the focus as long as something has it', async () => {
+    const page = await open('?show=deaths');
+    page.focus('Healing');
+    await page.change('?show=replay');
+    expect(page.current()).toEqual(['Replay']);
+    expect(page.focused()).toBe('Healing');
+  });
+
+  it('does not move the focus if the link did not have it, as in Safari', async () => {
+    const page = await open('?show=deaths&death=0');
+    await page.watchDeath({ hasFocus: false });
+    expect(page.current()).toEqual(['Replay']);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('shows the damage done if the address has something unknown', async () => {
-    const page = await open('?show=replay');
+    const page = await open('?show=room');
     expect(page.current()).toEqual(['Damage done']);
     expect(page.heading()).toBe('Damage done');
   });

@@ -6,7 +6,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 
 **Site:** <https://b4prog.github.io/ForeverLogs/>
 
-> **Early development:** the site already lists every wipe and kill of your logs and shows the damage, the healing, the buffs, the debuffs, the casts, the deaths and the room of each. The replay comes next. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
+> **Early development:** the site already lists every wipe and kill of your logs and shows the damage, the healing, the buffs, the debuffs, the casts, the deaths and a replay of each. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
 ## Features
 
@@ -15,12 +15,8 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **See the buffs and debuffs of a try:** when each was active, how much of the time and with how many stacks, on the raid and on its enemies. Those from before the pull count too.
 - **See the casts of a try:** who cast what, when and on whom, what was not finished, and what the raid and its enemies interrupted or dispelled. If you recorded the log, it also tells why your own casts failed.
 - **See why players died:** the killing blow of each death, and everything that hurt or healed the player in the 10 seconds before it.
-- **See the room of a try:** a drawing from above for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, ForeverLogs draws the ground that the raid covered in your log.
+- **Watch a try again:** the replay shows the raid and its enemies as they move through the room, with their health, the deaths and the raid markers. ForeverLogs has a drawing of the room for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, it draws the ground that the raid covered in your log.
 - **Keep your logs:** imported logs stay in your browser, where you can open them again or delete them.
-
-Planned:
-
-- **Replay a try:** watch the raid move, with health, deaths and raid markers.
 
 ## Development
 
@@ -55,7 +51,7 @@ make start
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
 
-`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds, with the damage, the healing and the deaths of the raid. It reports what the site cannot read or does not know, for example after an update of the game. It checks that shields absorbed as much as the hits say, that every deadly hit is the killing blow of a death, that every interrupt stopped a cast, and that the buffs and debuffs agree with the shields that absorbed damage and with what got dispelled or broken. It also checks that the raid was on the floor of the rooms that the site has a drawing of. It stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
+`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds, with the damage, the healing and the deaths of the raid. It reports what the site cannot read or does not know, for example after an update of the game. It checks that shields absorbed as much as the hits say, that every deadly hit is the killing blow of a death, that every interrupt stopped a cast, and that the buffs and debuffs agree with the shields that absorbed damage and with what got dispelled or broken. It also checks that the replay shows every place, health and death as the log has it, and that the raid was on the floor of the rooms that the site has a drawing of. It stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
 
 ```bash
 make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"

@@ -1,21 +1,18 @@
 import { Component, computed, input } from '@angular/core';
-import { pointsOf, type Room } from './room';
+import type { Room } from './room';
+import { findBox, measureFloor } from './room-box';
 import { drawEdges, drawLine, drawShape } from './room-paths';
 
-/** In yards. This much of what nobody knows is around a floor from a log. */
-const MARGIN = 5;
-
-/** Draws a room from above, with north at the top. */
+/**
+ * Draws a room from above, with north at the top. What has the attribute `marks` goes on top of the drawing,
+ * and all other content between the drawing and its legend.
+ */
 @Component({
   selector: 'app-room-plan',
   template: `
-    <figure>
-      <figcaption>
-        <b>The room from above</b>
-        <span>{{ sides().join(' × ') }} yards, north is up</span>
-      </figcaption>
-      <div class="plan" [style.--ratio]="box().width / box().height">
-        <svg class="drawing" role="img" [attr.aria-label]="label()" [attr.viewBox]="viewBox()">
+    <div class="plan" [style.--ratio]="box().width / box().height">
+      <div class="drawing">
+        <svg role="img" [attr.aria-label]="label()" [attr.viewBox]="viewBox()">
           <path class="floor" [attr.d]="floor()" />
           <path class="area" [class.water]="room().area?.isWater" [attr.d]="area()" />
           <path class="step" [attr.d]="areaEnd()" />
@@ -23,61 +20,51 @@ const MARGIN = 5;
           <path class="opening" [attr.d]="edges().openings" />
           <path class="wall" [attr.d]="edges().walls" />
         </svg>
-        <div class="scale" aria-hidden="true">
-          <div class="bar" [style.width.%]="(100 * scale()) / box().width"></div>
-          {{ scale() }} yards
-        </div>
+        <ng-content select="[marks]" />
       </div>
-      <ul>
-        @for (sign of signs(); track sign.type) {
-          <li>
-            <svg class="sign" viewBox="0 0 28 14" aria-hidden="true">
-              <path [class]="sign.type" d="M1 7H27" />
-            </svg>
-            {{ sign.name }}
-          </li>
-        }
-        @if (room().area; as area) {
-          <li>
-            <svg class="sign" viewBox="0 0 28 14" aria-hidden="true">
-              <path class="area" [class.water]="area.isWater" d="M1 1H27V13H1Z" />
-              <path class="step" d="M1 1H27V13H1Z" />
-            </svg>
-            {{ area.name }}
-          </li>
-        }
-      </ul>
-    </figure>
+      <div class="bar" [style.width.%]="(100 * scale()) / box().width"></div>
+      <div class="scale">
+        <span>{{ scale() }} yards</span>
+        <span>{{ sides().join(' × ') }} yards, north is up</span>
+      </div>
+    </div>
+    <ng-content />
+    <ul>
+      @for (sign of signs(); track sign.type) {
+        <li>
+          <svg class="sign" viewBox="0 0 28 14" aria-hidden="true">
+            <path [class]="sign.type" d="M1 7H27" />
+          </svg>
+          {{ sign.name }}
+        </li>
+      }
+      @if (room().area; as area) {
+        <li>
+          <svg class="sign" viewBox="0 0 28 14" aria-hidden="true">
+            <path class="area" [class.water]="area.isWater" d="M1 1H27V13H1Z" />
+            <path class="step" d="M1 1H27V13H1Z" />
+          </svg>
+          {{ area.name }}
+        </li>
+      }
+    </ul>
   `,
   styles: `
-    figure {
-      margin: 0;
-      padding: 1rem 1.25rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
-    }
-    figcaption {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 1rem;
-      justify-content: space-between;
-    }
-    figcaption span {
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
+    :host {
+      display: block;
     }
     /* As wide as possible, but never higher than the screen. */
     .plan {
       width: min(100%, var(--ratio) * min(38rem, 80vh));
-      margin: 1.25rem auto;
+      margin: 1.25rem auto 0.5rem;
+    }
+    .drawing {
+      position: relative;
+      background: var(--solid);
     }
     svg {
       display: block;
       overflow: visible;
-    }
-    .drawing {
-      background: var(--solid);
     }
     path {
       fill: none;
@@ -108,16 +95,21 @@ const MARGIN = 5;
     .opening {
       stroke-dasharray: 2 5;
     }
-    .scale {
-      margin-top: 1rem;
-      color: var(--text-muted);
-      font-size: 0.8125rem;
-    }
     .bar {
       box-sizing: border-box;
       height: 0.375rem;
+      margin-top: 1rem;
       border: solid var(--text-muted);
       border-width: 0 2px 2px;
+    }
+    .scale {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1rem;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
     }
     ul {
       display: flex;
@@ -145,28 +137,12 @@ export class RoomPlan {
   /** The name of the encounter. */
   readonly name = input.required<string>();
 
-  /** Where the floor ends, in the coordinates of the SVG. */
-  private readonly limits = computed(() => {
-    const corners = this.room().floor.flatMap(pointsOf);
-    const [west, east] = findLimits(corners.map(({ y }) => -y));
-    const [north, south] = findLimits(corners.map(({ x }) => -x));
-    return { west, east, north, south };
-  });
   protected readonly sides = computed(() => {
-    const { west, east, north, south } = this.limits();
-    return [Math.round(east - west), Math.round(south - north)];
+    const { width, height } = measureFloor(this.room());
+    return [Math.round(width), Math.round(height)];
   });
   /** What the drawing shows. */
-  protected readonly box = computed(() => {
-    const { west, east, north, south } = this.limits();
-    const margin = this.room().frame ? 0 : MARGIN;
-    return {
-      x: west - margin,
-      y: north - margin,
-      width: east - west + 2 * margin,
-      height: south - north + 2 * margin,
-    };
-  });
+  protected readonly box = computed(() => findBox(this.room()));
   protected readonly viewBox = computed(() => {
     const { x, y, width, height } = this.box();
     return [x, y, width, height].join(' ');
@@ -197,8 +173,4 @@ export class RoomPlan {
       { type: 'step', name: 'Step or low edge', path: this.steps() },
     ].filter(({ path }) => path !== '');
   });
-}
-
-function findLimits(values: number[]): [number, number] {
-  return [Math.min(...values), Math.max(...values)];
 }

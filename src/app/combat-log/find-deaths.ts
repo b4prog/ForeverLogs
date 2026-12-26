@@ -7,7 +7,7 @@ import type { DeathEvent, LogEvent, UnitState } from './log-event';
 import { isPlayer } from './unit';
 
 /** In milliseconds. How long before the killing blow the recap of a death starts. */
-const RECAP = 10_000;
+export const RECAP_LENGTH = 10_000;
 
 const NO_AMOUNT = { amount: 0, absorbed: 0, critical: false };
 
@@ -101,7 +101,7 @@ class Life {
 
   end(time: number): Death {
     const killingBlow = this.findKillingBlow() ?? this.addLoss(time, 0);
-    const recap = this.changes.filter((change) => killingBlow.time - change.time <= RECAP);
+    const recap = this.changes.filter((change) => killingBlow.time - change.time <= RECAP_LENGTH);
     return { time, player: this.player, killingBlow, recap };
   }
 

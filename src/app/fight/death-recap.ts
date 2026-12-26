@@ -1,6 +1,12 @@
 import { Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Player } from '../combat-log/fight';
-import type { Death, Health, HealthChange } from '../combat-log/find-deaths';
+import {
+  type Death,
+  type Health,
+  type HealthChange,
+  RECAP_LENGTH,
+} from '../combat-log/find-deaths';
 import { listDetails, nameChange, nameSource } from './describe-change';
 import { formatChange, formatDecimal, formatPercentage, formatWhole } from './format-number';
 import { nameGroup } from './group-hits';
@@ -14,6 +20,7 @@ const TRENDS = new Map([
 /** Shows what led to a death: what changed the health of the player in the last 10 seconds. */
 @Component({
   selector: 'app-death-recap',
+  imports: [RouterLink],
   template: `
     <table [attr.aria-label]="label()">
       <thead>
@@ -60,6 +67,11 @@ const TRENDS = new Map([
         fall, the cost of a spell such as Life Tap, or damage that the game does not write down.
       </p>
     }
+    <p>
+      <a [routerLink]="[]" [queryParams]="replayLink()" queryParamsHandling="merge"
+        >Watch it in the replay</a
+      >
+    </p>
   `,
   styles: `
     :host {
@@ -177,6 +189,15 @@ export class DeathRecap {
   protected readonly hasUnknown = computed(() =>
     this.death().recap.some(({ kind }) => kind === 'unknown'),
   );
+  /**
+   * Shows this player in the replay, from the time at which the table starts. Forgets what only the list of
+   * deaths and the tables have.
+   */
+  protected readonly replayLink = computed(() => {
+    const { player, time } = this.death();
+    const at = Math.max(0, time - RECAP_LENGTH) / 1000;
+    return { show: 'replay', player, at, by: null, death: null };
+  });
 
   private describe(change: HealthChange, end: number) {
     const { time, health } = change;
