@@ -48,10 +48,10 @@ export function unit(guid: string, flags = guid.startsWith('Player-') ? '0x512' 
 
 export function state(
   unitFields: string,
-  { owner = NO_GUID, health = 900, level = 63, x = 1, y = 2 } = {},
+  { owner = NO_GUID, health = 900, level = 63, x = 1, y = 2, facing = 3 } = {},
 ): string {
   const [guid] = unitFields.split(',');
-  const place = `${x.toFixed(2)},${y.toFixed(2)},0,3.0`;
+  const place = `${x.toFixed(2)},${y.toFixed(2)},0,${facing.toFixed(4)}`;
   return [guid, owner, health, '1000,0,0,0,0,0,0,0,0,0,0', place, level].join();
 }
 
@@ -174,6 +174,15 @@ export function debuff(change: string, source: string, target: string, stacks?: 
 /** The source removes the debuff of `debuff` from the target. */
 export function dispel(source: string, target: string): string {
   return `SPELL_DISPEL,${source},${target},4987,"Cleanse",2,11597,"Sunder Armor",1,DEBUFF`;
+}
+
+/** Somebody puts a raid marker on the ground. The marker is as in `WorldMarkerPlacedEvent`. */
+export function placeMarker(marker: number, x: number, y: number): string {
+  return `WORLD_MARKER_PLACED,3052,${[marker, x.toFixed(2), y.toFixed(2)].join()}`;
+}
+
+export function removeMarker(marker: number): string {
+  return `WORLD_MARKER_REMOVED,${marker.toString()}`;
 }
 
 /** What the game tells about a player at the pull, with the IDs of some auras and who cast them. */

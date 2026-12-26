@@ -1,9 +1,7 @@
-import { Location } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NavigationEnd, provideRouter, Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { filter, firstValueFrom } from 'rxjs';
 import {
   absorb,
   at,
@@ -27,6 +25,7 @@ import { readFight } from '../combat-log/testing/read-fight';
 import { creatureId } from '../combat-log/unit';
 import { type Analysis, DAMAGE_DONE, DAMAGE_TAKEN, HEALING } from './analysis';
 import { FightMeter } from './fight-meter';
+import { goBack } from './testing/go-back';
 
 describe('FightMeter', () => {
   const [mage, warlock, imp] = [unit(MAGE), unit(WARLOCK), unit(IMP, '0x2112')];
@@ -98,13 +97,7 @@ describe('FightMeter', () => {
         await fixture.whenStable();
       },
       goBack: async () => {
-        // The site does this when it starts.
-        TestBed.inject(Router).setUpLocationChangeListener();
-        const back = firstValueFrom(
-          TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
-        );
-        TestBed.inject(Location).back();
-        await back;
+        await goBack();
         await fixture.whenStable();
       },
       /** Chooses an option of the filter for players, for abilities, or for targets or sources. */

@@ -1,0 +1,280 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  at,
+  BOSS,
+  cast,
+  combatantInfo,
+  death,
+  heal,
+  hit,
+  IMP,
+  KILL,
+  MAGE,
+  OTHER_BOSS,
+  placeMarker,
+  removeMarker,
+  START,
+  unit,
+  WARLOCK,
+} from '../combat-log/testing/invented-log';
+import { readFight } from '../combat-log/testing/read-fight';
+import { goBack } from '../fight/testing/go-back';
+import { ReplayStage } from './replay-stage';
+import { UnitMarks } from './unit-marks';
+
+describe('ReplayStage', () => {
+  const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
+
+  /** A hall of 100 yards from the west to the east, and 50 from the north to the south. */
+  const ROOM = {
+    floor: [[0, 0, 0, 100, 50, 100, 50, 0]],
+    frame: { south: 0, north: 50, east: 0, west: 100 },
+  };
+
+  /** What happens in a kill that takes a bit more than 60 seconds. */
+  const EVENTS = [
+    at(100, combatantInfo(MAGE, 1482)),
+    at(100, combatantInfo(WARLOCK, 1490)),
+    at(100, cast(mage, { x: 10, y: 90, health: 1000 })),
+    at(101, cast(warlock, { x: 10, y: 80, health: 1000 })),
+    at(102, hit(mage, boss, { x: 25, y: 50, health: 800 })),
+    at(104, cast(mage, { x: 30, y: 90, health: 500 })),
+    at(105, hit(mage, unit(IMP), { x: 40, y: 50, level: 62 })),
+    at(120, hit(boss, warlock, { x: 10, y: 80, health: 0 })),
+    at(120, death(warlock)),
+    at(150, hit(mage, boss, { x: 25, y: 50, health: 200 })),
+  ];
+
+  /** Opens this address after the one of the start, which the back button goes to. */
+  async function render(address = '', events = EVENTS) {
+    const { fight } = readFight(at(100, START), ...events, at(160.5, KILL));
+
+    @Component({
+      imports: [ReplayStage],
+      template: '<app-replay-stage [fight]="fight" [room]="room" />',
+    })
+    class Page {
+      protected readonly fight = fight;
+      protected readonly room = ROOM;
+    }
+
+    const routes = [
+      { path: 'start', children: [] },
+      { path: '', component: Page },
+    ];
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const harness = await RouterTestingHarness.create('/start');
+    await harness.navigateByUrl(`/${address}`);
+    const { fixture } = harness;
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const texts = (selector: string) =>
+      [...page.querySelectorAll(selector)].map(({ textContent }) =>
+        textContent.replace(/\s+/g, ' ').trim(),
+      );
+    const click = async (selector: string, position = 0) => {
+      page.querySelectorAll<HTMLElement>(selector)[position]?.click();
+      await fixture.whenStable();
+    };
+    return {
+      ...{ texts, click },
+      address: () => decodeURIComponent(TestBed.inject(Router).url),
+      clickOnDrawing: async (id: string) => {
+        const marks = fixture.debugElement.query(By.directive(UnitMarks));
+        (marks.componentInstance as UnitMarks).clicked.emit(id);
+        await fixture.whenStable();
+      },
+      label: page.querySelector('[role=img]')?.getAttribute('aria-label'),
+      time: () => texts('.time')[0],
+      /** Where each sign on the drawing is. */
+      signs: () =>
+        [...page.querySelectorAll<HTMLElement>('app-unit-marks app-unit-sign')].map(
+          ({ style, className }) =>
+            [className, ...['--left', '--top'].map((name) => style.getPropertyValue(name))].join(
+              ' ',
+            ),
+        ),
+      markers: () => page.querySelectorAll('app-unit-marks app-marker-sign').length,
+      /** Where the deaths are on the line of the slider, in percent. */
+      deaths: () =>
+        [...page.querySelectorAll<HTMLElement>('.slider app-unit-sign')].map(({ style }) =>
+          Math.round(Number.parseFloat(style.left)),
+        ),
+      pressed: () =>
+        [...page.querySelectorAll('[aria-pressed=true]')].map(({ textContent }) =>
+          textContent.trim().split(' ', 1).join(),
+        ),
+      /** Plays the replay for this many milliseconds. */
+      play: async (milliseconds: number) => {
+        await click('.play');
+        vi.advanceTimersByTime(milliseconds);
+        await fixture.whenStable();
+      },
+      slideTo: async (time: number) => {
+        const slider = page.querySelector<HTMLInputElement>('[type=range]');
+        if (slider) {
+          slider.valueAsNumber = time;
+          slider.dispatchEvent(new Event('input'));
+        }
+        await fixture.whenStable();
+      },
+    };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows everybody at the pull', async () => {
+    const page = await render();
+    expect(page.label).toBe('The room of Frost Warden, 100 by 50 yards');
+    expect(page.time()).toBe('0:00 / 1:00');
+    // As before its first hit.
+    expect(page.texts('.bosses li')).toEqual(['Frost Warden 90%']);
+    expect(page.texts('app-raid-list h3')).toEqual(['Raid 2 of 2 alive']);
+    expect(page.texts('app-raid-list li')).toEqual([
+      'Ilvara Dawnwhisper 100%',
+      'Morthan Duskweaver 100%',
+    ]);
+    expect(page.signs()).toEqual(['sign boss 50 50', 'sign player 10 80', 'sign player 20 80']);
+    expect(page.deaths()).toEqual([33]);
+  });
+
+  it('plays the fight', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const page = await render();
+    await page.play(2000);
+    expect(page.time()).toBe('0:02 / 1:00');
+    expect(page.signs()[1]).toBe('sign player 10 60');
+    expect(page.address()).toBe('/');
+  });
+
+  it('shows who is dead, and what is left of the others', async () => {
+    const page = await render('?at=20');
+    expect(page.texts('.bosses li')).toEqual(['Frost Warden 80%']);
+    expect(page.texts('app-raid-list h3')).toEqual(['Raid 1 of 2 alive']);
+    expect(page.texts('app-raid-list li')).toEqual([
+      'Ilvara Dawnwhisper 50%',
+      'Morthan Duskweaver Dead',
+    ]);
+    expect(page.signs()).toEqual([
+      'sign player dead 20 80',
+      'sign boss guess 50 50',
+      'sign player guess 10 40',
+    ]);
+  });
+
+  it('has the health of the friends of the raid next to the one of the bosses', async () => {
+    const page = await render('?at=30', [
+      ...EVENTS,
+      at(155, heal(mage, unit(OTHER_BOSS, '0xa18'), {}, { health: 300 })),
+    ]);
+    expect(page.texts('.bosses li')).toEqual(['Frost Warden 80%', 'Ice Queen Not seen']);
+    expect(page.texts('.signs li')).toContain('Friend');
+  });
+
+  it.each([
+    ['the time in the address', '?at=2.5&from=10&to=20', '0:02 / 1:00'],
+    ['the end of the fight', '?at=60.5', '1:00 / 1:00'],
+    ['the part of the fight that the visitor chose', '?from=10&to=20', '0:10 / 1:00'],
+    ['the pull if the time is after the fight', '?at=60.6', '0:00 / 1:00'],
+    ['the pull if the time is before the fight', '?at=-1', '0:00 / 1:00'],
+    ['the pull if the time is no number', '?at=x', '0:00 / 1:00'],
+  ])('starts at %s', async (_, address, time) => {
+    const page = await render(address);
+    expect(page.time()).toBe(time);
+    expect(page.address()).toBe(`/${address}`);
+  });
+
+  it('does not change the address before the visitor does something', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const page = await render('?from=10');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(page.address()).toBe('/?from=10');
+  });
+
+  it('keeps the time in the address as soon as it no longer changes', async () => {
+    const page = await render('?from=10');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // Each of them only ends while the time moves.
+    void page.slideTo(30_000.4);
+    await vi.advanceTimersByTimeAsync(290);
+    void page.slideTo(31_234.6);
+    await vi.advanceTimersByTimeAsync(290);
+    expect(page.address()).toBe('/?from=10');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(page.address()).toBe('/?from=10&at=31.235');
+    expect(page.time()).toBe('0:31 / 1:00');
+    vi.useRealTimers();
+    await goBack();
+    expect(page.address()).toBe('/start');
+  });
+
+  it('chooses a player on the list, and nobody with another click', async () => {
+    const page = await render('?by=player&from=10');
+    await page.click('app-raid-list button', 1);
+    expect(page.address()).toBe(`/?from=10&player=${WARLOCK}`);
+    expect(page.pressed()).toEqual(['Morthan']);
+    expect(page.texts('app-unit-marks .first')).toEqual(['Morthan']);
+    await page.click('app-raid-list button', 0);
+    expect(page.address()).toBe(`/?from=10&player=${MAGE}`);
+    expect(page.pressed()).toEqual(['Ilvara']);
+    await page.click('app-raid-list button', 0);
+    expect(page.address()).toBe('/?from=10');
+    expect(page.pressed()).toEqual([]);
+  });
+
+  it('chooses a player on the drawing, which the back button does not undo', async () => {
+    const page = await render('?at=5');
+    await page.clickOnDrawing(WARLOCK);
+    expect(page.address()).toBe(`/?at=5&player=${WARLOCK}`);
+    expect(page.pressed()).toEqual(['Morthan']);
+    await goBack();
+    expect(page.address()).toBe('/start');
+  });
+
+  it('names everybody if the visitor wants that', async () => {
+    const page = await render('?at=5');
+    expect(page.texts('app-unit-marks span')).toEqual(['Frost Warden']);
+    await page.click('[type=checkbox]');
+    expect(page.texts('app-unit-marks span')).toEqual([
+      ...['Frost Warden', 'Imp', 'Ilvara', 'Morthan'],
+    ]);
+  });
+
+  it('explains its signs', async () => {
+    const page = await render();
+    expect(page.texts('.signs li')).toEqual([
+      'Player, emptier with less health',
+      'Enemy, with its tip at the front',
+      'Dead',
+      'Place not certain',
+    ]);
+  });
+
+  it('shows the raid markers of this room, as long as they are there', async () => {
+    const page = await render('', [
+      at(100, placeMarker(0, 10, 10)),
+      at(100, placeMarker(1, 500, 500)),
+      at(110, placeMarker(2, 20, 20)),
+      at(120, removeMarker(0)),
+    ]);
+    const counts: number[] = [];
+    for (const time of [0, 9999, 10_000, 19_999, 20_000, 60_500]) {
+      await page.slideTo(time);
+      counts.push(page.markers());
+    }
+    expect(counts).toEqual([1, 1, 2, 2, 1, 1]);
+    expect(page.texts('.signs li')).toContain('Raid marker');
+  });
+
+  it('does not explain raid markers that are all in other rooms', async () => {
+    const page = await render('', [at(100, placeMarker(1, 500, 500))]);
+    expect(page.markers()).toBe(0);
+    expect(page.texts('.signs li')).not.toContain('Raid marker');
+  });
+});

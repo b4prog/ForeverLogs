@@ -1,7 +1,7 @@
 // Reads the combat logs of a folder with the code of the site, and lists the tries that it finds, with
 // the damage, the healing and the deaths of the raid. Fails if it cannot read a line, if a fight misses
-// something or changes when the site stores it, if a raid was not on the floor of its room, or if it is
-// too slow. Run it with `make check-logs`.
+// something or changes when the site stores it, if the replay of a fight shows something else than the
+// log, if a raid was not on the floor of its room, or if it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -39,10 +39,12 @@ const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
 const { findDeaths } = await import('../src/app/combat-log/find-deaths');
 const { findHealing } = await import('../src/app/combat-log/find-healing');
 const { findPositions } = await import('../src/app/combat-log/find-positions');
+const { findTracks } = await import('../src/app/combat-log/find-tracks');
 const { timeInFight } = await import('../src/app/combat-log/hit');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
+const { findMoment, isDeadAt } = await import('../src/app/combat-log/track');
 const { isControlledByPlayer, isCreature, isPet, isPlayer } =
   await import('../src/app/combat-log/unit');
 const { KNOWN_ROOMS } = await import('../src/app/room/known-rooms');
@@ -188,6 +190,7 @@ function findProblems(fight) {
     ...findLostBlows(fight).map(() => 'Deadly hits that are not the killing blow of a death'),
     ...findWrongAuras(fight).map(({ type }) => `Auras that do not match a ${type}`),
     ...findLostCasts(fight).map(() => 'Interrupts of a cast that the site does not know'),
+    ...findReplayProblems(fight),
   ];
 }
 
@@ -240,6 +243,52 @@ function findLostCasts(fight) {
     ({ source, spell, from, interrupt }) =>
       from === interrupt?.time && !starts.has(keyOf(source, spell, from)),
   );
+}
+
+/** Compares what the replay shows with every place, health and death in the log. */
+function findReplayProblems(fight) {
+  const tracks = new Map(findTracks(fight).map((track) => [track.guid, track]));
+  const wrongStates = listStates(fight).filter((state) => {
+    const track = tracks.get(state.guid);
+    return track && !matches(state, findMoment(track, state.time));
+  });
+  // The replay leaves out players who are not in the raid.
+  const raid = new Set(fight.players.map(({ guid }) => guid));
+  const lostDeaths = findDeaths(fight).filter(({ player, time }) => {
+    const track = tracks.get(player);
+    return raid.has(player) && !(track && isDeadAt(track, time));
+  });
+  return [
+    ...wrongStates.map(() => 'Places or health that the replay shows wrong'),
+    ...lostDeaths.map(() => 'Deaths that the replay does not show'),
+  ];
+}
+
+/** Gives the last state of each unit at each time, unless it died right then. */
+function listStates(fight) {
+  const states = new Map();
+  for (const event of fight.events) {
+    const time = timeInFight(event, fight);
+    if (event.state) {
+      states.set(`${event.state.guid} ${time}`, { ...event.state, time });
+    }
+  }
+  for (const event of fight.events.filter(({ kind }) => kind === 'death')) {
+    states.delete(`${event.target.guid} ${timeInFight(event, fight)}`);
+  }
+  return [...states.values()];
+}
+
+/**
+ * Whether the replay shows a unit the way the log has it. It leaves out a creature that was dead from the
+ * start. The health can be above the maximum for a moment, but the replay never shows that.
+ */
+function matches({ guid, x, y, health, maxHealth }, moment) {
+  if (!moment) {
+    return isCreature(guid) && health === 0;
+  }
+  const part = Math.min(1, health / Math.max(1, maxHealth));
+  return moment.x === x && moment.y === y && moment.health === part;
 }
 
 /** Finds the events that tell something else about an aura than what the site shows. */

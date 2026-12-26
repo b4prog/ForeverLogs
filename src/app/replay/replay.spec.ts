@@ -1,0 +1,91 @@
+import {
+  at,
+  BOSS,
+  cast,
+  combatantInfo,
+  death,
+  heal,
+  hit,
+  IMP,
+  KILL,
+  MAGE,
+  OTHER_BOSS,
+  placeMarker,
+  START,
+  unit,
+  WARLOCK,
+} from '../combat-log/testing/invented-log';
+import { readFight } from '../combat-log/testing/read-fight';
+import { Replay } from './replay';
+
+describe('Replay', () => {
+  const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
+  const OTHER_MAGE = 'Player-5001-0B0B0B0B';
+  const otherMage = unit(OTHER_MAGE).replace('Somebody', 'Zephyra-Thornwell-Normal-EU');
+
+  function replay(...events: string[]): Replay {
+    return new Replay(readFight(at(100, START), ...events, at(160.5, KILL)).fight);
+  }
+
+  it('tells who everybody is: the creatures in the order of the log, the players by class and name', () => {
+    const units = replay(
+      at(100, combatantInfo(WARLOCK, 1490)),
+      at(100, combatantInfo(OTHER_MAGE, 1482)),
+      at(100, combatantInfo(MAGE, 1482)),
+      at(101, cast(warlock)),
+      at(102, cast(otherMage)),
+      at(103, cast(mage)),
+      at(104, hit(mage, unit(IMP), { level: 62 })),
+      at(105, heal(mage, unit(OTHER_BOSS, '0xa18'))),
+      at(106, hit(mage, boss)),
+    ).unitsAt(10_000);
+    expect(units.map(({ id, name, role, color }) => [id, name, role, color])).toEqual([
+      [IMP, 'Imp', 'add', 'var(--loss)'],
+      [OTHER_BOSS, 'Ice Queen', 'friend', 'var(--gain)'],
+      [BOSS, 'Frost Warden', 'boss', 'var(--loss)'],
+      [MAGE, 'Ilvara Dawnwhisper', 'player', 'var(--mage)'],
+      [OTHER_MAGE, 'Zephyra Thornwell', 'player', 'var(--mage)'],
+      [WARLOCK, 'Morthan Duskweaver', 'player', 'var(--warlock)'],
+    ]);
+  });
+
+  it('has a color for a player whose class the log does not tell', () => {
+    const [player] = replay(at(101, cast(mage))).unitsAt(0);
+    expect(player).toMatchObject({ name: 'Ilvara Dawnwhisper', color: 'var(--text-muted)' });
+  });
+
+  it('tells where everybody is at any time', () => {
+    const fight = replay(
+      at(101, cast(mage, { x: 10, y: 20 })),
+      at(102, cast(mage, { x: 14, y: 22 })),
+      at(120, hit(mage, boss, { x: 30, y: 40, health: 500 })),
+    );
+    expect(fight.unitsAt(1500).map(({ now }) => now)).toMatchObject([undefined, { x: 12, y: 21 }]);
+    expect(fight.unitsAt(20_000)[0]?.now).toMatchObject({ x: 30, y: 40, health: 0.5 });
+  });
+
+  it('knows who is dead, also without a place', () => {
+    const fight = replay(at(101, cast(mage)), at(102, hit(warlock, boss)), at(110, death(warlock)));
+    const read = (time: number) =>
+      fight.unitsAt(time).map(({ id, isDead, now }) => [id, isDead, now !== undefined]);
+    expect(read(9999)).toContainEqual([WARLOCK, false, false]);
+    expect(read(10_000)).toEqual([
+      [BOSS, false, true],
+      [MAGE, false, true],
+      [WARLOCK, true, false],
+    ]);
+  });
+
+  it('knows how long the fight takes, when players died, and the raid markers', () => {
+    const { duration, deaths, markers } = replay(
+      at(101, hit(mage, boss)),
+      at(110, death(mage)),
+      at(115, death(unit(IMP))),
+      at(120, placeMarker(2, 10, 20)),
+      at(130.5, death(warlock)),
+    );
+    expect(duration).toBe(60_500);
+    expect(deaths).toEqual([10_000, 30_500]);
+    expect(markers).toEqual([{ marker: 2, x: 10, y: 20, from: 20_000, to: Infinity }]);
+  });
+});

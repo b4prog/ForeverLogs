@@ -53,7 +53,7 @@ export interface UnitState {
   x: number;
   /** In yards. It grows to the west. */
   y: number;
-  /** In radians. */
+  /** Where it looks, in radians. This is 0 for the north, and grows to the west. */
   facing: number;
   /**
    * The level of a creature. The boss of a raid has 63, and so do some invisible creatures that only
@@ -461,7 +461,7 @@ export interface WorldMarkerPlacedEvent extends TimedEvent {
   kind: 'worldMarkerPlaced';
   type: 'WORLD_MARKER_PLACED';
   instanceId: number;
-  /** From 0 to 7. */
+  /** From 0 to 7: the square, the triangle, the diamond, the cross, the star, the circle, the moon, the skull. */
   marker: number;
   /** As in `UnitState`. */
   x: number;
@@ -472,7 +472,7 @@ export interface WorldMarkerPlacedEvent extends TimedEvent {
 export interface WorldMarkerRemovedEvent extends TimedEvent {
   kind: 'worldMarkerRemoved';
   type: 'WORLD_MARKER_REMOVED';
-  /** From 0 to 7. */
+  /** As in `WorldMarkerPlacedEvent`. */
   marker: number;
 }
 

@@ -1,9 +1,7 @@
-import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NavigationEnd, provideRouter, Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { filter, firstValueFrom } from 'rxjs';
 import {
   at,
   BOSS,
@@ -24,6 +22,7 @@ import {
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { DeathList } from './death-list';
+import { goBack } from './testing/go-back';
 
 describe('DeathList', () => {
   const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
@@ -95,7 +94,12 @@ describe('DeathList', () => {
             `${style.width} ${className}`.trim(),
           ),
         ),
-      note: () => texts(page, 'app-death-recap p'),
+      note: () => texts(page, 'app-death-recap p:not(:has(a))'),
+      links: () =>
+        [...page.querySelectorAll('app-death-recap a')].map((link) => [
+          link.textContent.trim(),
+          link.getAttribute('href'),
+        ]),
       range: () => texts(page, '.range'),
       status: () => texts(page, '[role=status]'),
       players: () => texts(page, 'option'),
@@ -120,13 +124,7 @@ describe('DeathList', () => {
         await fixture.whenStable();
       },
       goBack: async () => {
-        // The site does this when it starts.
-        TestBed.inject(Router).setUpLocationChangeListener();
-        const back = firstValueFrom(
-          TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
-        );
-        TestBed.inject(Location).back();
-        await back;
+        await goBack();
         await fixture.whenStable();
       },
     };
@@ -191,6 +189,20 @@ describe('DeathList', () => {
       ['0.0 s', 'Unknown', '−420', '0 0.0%'],
     ]);
     expect(page.note()).toEqual([expect.stringContaining('It can be a deadly fall')]);
+  });
+
+  it('has a link to the last 10 seconds of a death in the replay', async () => {
+    const page = await render('?by=player&from=5&death=0&death=1');
+    const link = (player: string, time: string) => [
+      'Watch it in the replay',
+      `/?from=5&show=replay&player=${player}&at=${time}`,
+    ];
+    expect(page.links()).toEqual([link(MAGE, '5.02'), link(WARLOCK, '21')]);
+  });
+
+  it('has a link to the pull for a death that comes sooner', async () => {
+    const page = await render('?death=0', [at(101, cast(mage)), at(104, death(mage))]);
+    expect(page.links()).toEqual([['Watch it in the replay', `/?show=replay&player=${MAGE}&at=0`]]);
   });
 
   it('keeps the open deaths in the address, but not as a step for the back button', async () => {

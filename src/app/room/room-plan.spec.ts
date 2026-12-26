@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Room } from './room';
 import { RoomPlan } from './room-plan';
@@ -17,24 +18,46 @@ describe('RoomPlan', () => {
     const read = (element?: Element | null) => element?.textContent.replace(/\s+/g, ' ').trim();
     const drawing = plan.querySelector('[role=img]');
     return {
-      caption: read(plan.querySelector('figcaption span')),
       label: drawing?.getAttribute('aria-label'),
       viewBox: drawing?.getAttribute('viewBox'),
       pathOf: (selector: string) => drawing?.querySelector(selector)?.getAttribute('d'),
       isWater: drawing?.querySelector('.water') !== null,
       legend: [...plan.querySelectorAll('li')].map(read),
-      scale: read(plan.querySelector('.scale')),
+      /** What the bar of the scale stands for, and the size of the room. */
+      sizes: [...plan.querySelectorAll('.scale span')].map(read),
       scaleWidth: plan.querySelector<HTMLElement>('.bar')?.style.width,
+      ratio: Number(plan.querySelector<HTMLElement>('.plan')?.style.getPropertyValue('--ratio')),
     };
   }
 
   it('shows how large the room is', async () => {
     const plan = await render({ floor: [HALL], frame: FRAME });
-    expect(plan.caption).toBe('100 × 60 yards, north is up');
+    expect(plan.sizes).toEqual(['20 yards', '100 × 60 yards, north is up']);
     expect(plan.label).toBe('The room of Frost Warden, 100 by 60 yards');
     expect(plan.viewBox).toBe('-100 -60 100 60');
-    expect(plan.scale).toBe('20 yards');
     expect(plan.scaleWidth).toBe('20%');
+    expect(plan.ratio).toBeCloseTo(100 / 60);
+  });
+
+  it('has the marks on top of the drawing, and all other content before the legend', async () => {
+    @Component({
+      imports: [RoomPlan],
+      template: `
+        <app-room-plan name="Frost Warden" [room]="room">
+          <p>Controls</p>
+          <p marks>Marks</p>
+        </app-room-plan>
+      `,
+    })
+    class Page {
+      protected readonly room = { floor: [HALL] };
+    }
+
+    const fixture = TestBed.createComponent(Page);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.drawing svg + p')?.textContent).toBe('Marks');
+    expect(page.querySelector('.plan + p:has(+ ul)')?.textContent).toBe('Controls');
   });
 
   it('draws the walls, the obstacles and the open sides, and explains them', async () => {
@@ -82,14 +105,14 @@ describe('RoomPlan', () => {
 
   it('leaves some space around a floor from a log, and knows no wall', async () => {
     const plan = await render({ floor: [HALL] });
-    expect(plan.caption).toBe('100 × 60 yards, north is up');
+    expect(plan.sizes[1]).toBe('100 × 60 yards, north is up');
     expect(plan.viewBox).toBe('-105 -65 110 70');
     expect(plan.legend).toEqual(['Nobody went further']);
   });
 
   it('has a smaller scale for a small floor', async () => {
     const plan = await render({ floor: [PILLAR] });
-    expect(plan.scale).toBe('5 yards');
+    expect(plan.sizes[0]).toBe('5 yards');
     expect(plan.scaleWidth).toBe('25%');
   });
 });

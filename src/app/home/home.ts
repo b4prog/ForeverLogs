@@ -13,15 +13,28 @@ import { LogList } from '../library/log-list';
     </p>
     <app-import-panel #importPanel />
     <app-log-list (noneLeft)="importPanel.focus()" />
-    <h2>What comes next</h2>
-    <p>
-      This site is still being built. It already lists every wipe and kill of your raids, and shows
-      the damage, the healing, the buffs, the debuffs, the casts, the deaths and the room of each.
-    </p>
+    <h2>What you can see</h2>
+    <p>Open a log to find every wipe and kill of your raid, boss by boss. Each of them has:</p>
     <ul>
       <li>
-        <h3>Replay a try</h3>
-        <p>Watch the raid move, with health, deaths and raid markers.</p>
+        <h3>Damage and healing</h3>
+        <p>Who did how much, what hurt the raid, and what shields absorbed.</p>
+      </li>
+      <li>
+        <h3>Buffs and debuffs</h3>
+        <p>When each was active, and for how much of the fight.</p>
+      </li>
+      <li>
+        <h3>Casts</h3>
+        <p>Who cast what and when, with the interrupts and dispels.</p>
+      </li>
+      <li>
+        <h3>Deaths</h3>
+        <p>What hurt and healed each player in the 10 seconds before.</p>
+      </li>
+      <li>
+        <h3>Replay</h3>
+        <p>How the raid moved through the room, with health, deaths and raid markers.</p>
       </li>
     </ul>
   `,
