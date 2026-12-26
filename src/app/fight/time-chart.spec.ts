@@ -108,11 +108,23 @@ describe('TimeChart', () => {
       'Damage per second: highest at 0:37, with 400. Deaths: Ilvara at 0:55, Morthan at 1:00, Ilvara at 1:40',
     );
     await point('pointermove', 60, { buttons: 0 });
-    expect(reading()).toBe('300 at 1:02 · Ilvara and 1 more died');
+    expect(reading()).toBe('300 at 1:02 · Ilvara and Morthan died');
     await point('pointermove', 99, { buttons: 0 });
     expect(reading()).toBe('200 at 1:27 · Ilvara died');
     await point('pointermove', 10, { buttons: 0 });
     expect(reading()).toBe('100 at 0:12');
+  });
+
+  it.each([
+    [3, 'A, B and C died'],
+    [5, 'A, B, C and 2 more died'],
+  ])('names up to three of %i who died at once', async (count, text) => {
+    const deaths = ['A', 'B', 'C', 'D', 'E']
+      .slice(0, count)
+      .map((name) => ({ time: 60_000, name }));
+    const { point, reading } = await render(undefined, undefined, deaths);
+    await point('pointermove', 60, { buttons: 0 });
+    expect(reading()).toBe(`300 at 1:02 · ${text}`);
   });
 
   it('does not list more deaths than anybody would listen to', async () => {

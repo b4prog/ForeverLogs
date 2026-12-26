@@ -62,10 +62,10 @@ import { RouterLink } from '@angular/router';
           to highlight its line.
         </p>
         <p>
-          A cross on a chart marks each death. Point at it to read who died. Under
-          <b>Damage taken</b>, the list of abilities starts with <b>Avoidable damage</b> if the boss
-          has any: what players do not take if they stand and move well, such as a pool on the
-          ground.
+          A cross on a chart marks each death. Point at it to read who died. If many died at once,
+          <b>Deaths</b> has all of them. Under <b>Damage taken</b>, the list of abilities starts
+          with <b>Avoidable damage</b> if the boss has any: what players do not take if they stand
+          and move well, such as a pool on the ground.
         </p>
         <p>
           The <b>Heatmap</b> colors the room by how much time the raid spent in each place, from

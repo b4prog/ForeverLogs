@@ -41,6 +41,11 @@ export interface ChartDeath {
 /** With more of them, nobody would listen to all of these names. */
 const MAX_NAMES = 10;
 
+/** In a wipe, many can die at once. All of their names would hide what is above the chart. */
+const MAX_NAMES_AT_POINTER = 3;
+
+const NAME_LIST = new Intl.ListFormat('en-GB');
+
 /** In pixels. A pointer that moves less while it is pressed only clicks. */
 const MIN_DRAG = 5;
 
@@ -525,13 +530,17 @@ export class TimeChart {
     return { time: (part * this.duration()) / 1000, x: 100 * part };
   }
 
-  /** Who died in a piece of the fight, such as `Ilvara and 2 more died`. Empty if nobody did. */
+  /** Who died in a piece of the fight, such as `Ilvara and Morthan died`. Empty if nobody did. */
   private nameDeaths(piece: number, pieces: number): string {
-    const [first, ...others] = this.deaths().filter(
-      ({ time }) => findPiece(time, this.duration(), pieces) === piece,
-    );
-    const more = others.length > 0 ? ` and ${formatWhole(others.length)} more` : '';
-    return first ? `${first.name}${more} died` : '';
+    const names = this.deaths()
+      .filter(({ time }) => findPiece(time, this.duration(), pieces) === piece)
+      .map(({ name }) => name);
+    const rest = names.length - MAX_NAMES_AT_POINTER;
+    const parts = names.slice(0, MAX_NAMES_AT_POINTER);
+    if (rest > 0) {
+      parts.push(`${formatWhole(rest)} more`);
+    }
+    return parts.length > 0 ? `${NAME_LIST.format(parts)} died` : '';
   }
 
   /** Such as `. Deaths: Ilvara at 0:32, Morthan at 1:05`. Empty if nobody died. */

@@ -41,8 +41,8 @@ const HYJAL_SUMMIT: readonly (readonly [number, AvoidableAttacks])[] = [
   [3347, { spells: [1289130] }],
   // Nythus the Dreambound: Breath of Decay.
   [3348, { frontalSpells: [1315237] }],
-  // The Wild King: Detonate, Savage Slam and Assimilation. Chain Lightning jumps from the tank to others.
-  [3349, { spells: [1269508, 1269877, 1269532, 1269048], frontalSpells: [1269904] }],
+  // The Wild King: Detonate, Savage Slam and Assimilation.
+  [3349, { spells: [1269508, 1269877, 1269532, 1269048] }],
 ];
 
 const BARROW_DEEPS: readonly (readonly [number, AvoidableAttacks])[] = [
