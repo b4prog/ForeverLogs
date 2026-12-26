@@ -52,7 +52,7 @@ const folder = process.argv[2] ?? '.';
 const reader = new LogReader();
 /** How many times each problem was found. */
 const problems = new Map();
-/** For each encounter whose room the site knows, whether each position is on the floor. */
+/** How many positions the players had in each room that the site knows, and how many are on its floor. */
 const rooms = new Map();
 let lines = 0;
 let megabytes = 0;
@@ -80,12 +80,11 @@ console.log(`${lines} lines, ${megabytes.toFixed()} MB: ${tries} tries, ${kills}
 console.log(`The site stores these tries in ${storedMegabytes.toFixed(1)} MB.`);
 console.log(`Read in ${seconds.toFixed(1)} s. The limit is ${limit.toFixed(1)} s.`);
 console.log('The part of the positions that is on the floor of each room:');
-for (const [name, areOnFloor] of rooms) {
-  const missing = areOnFloor.filter((isOnFloor) => !isOnFloor).length;
-  const part = 1 - missing / areOnFloor.length;
+for (const [name, { all, onFloor }] of rooms) {
+  const part = onFloor / all;
   console.log(`  ${(100 * part).toFixed(1).padStart(5)}%  ${name}`);
   if (part < MIN_PART_ON_FLOOR) {
-    problems.set(`Positions that are not on the floor of the room of ${name}`, missing);
+    problems.set(`Positions that are not on the floor of the room of ${name}`, all - onFloor);
   }
 }
 for (const [type, count] of reader.unreadLines) {
@@ -127,12 +126,16 @@ async function report(found) {
   }
 }
 
-/** Notes whether the players were on the floor, if the site knows the room. */
-function visitRoom({ encounterId, name, ...fight }) {
-  const room = KNOWN_ROOMS.get(encounterId);
+/** Counts the positions of a fight, if the site knows its room. */
+function visitRoom(fight) {
+  const room = KNOWN_ROOMS.get(fight.encounterId);
   const positions = findPositions(fight);
   if (room && positions.length > 0) {
-    rooms.set(name, [...(rooms.get(name) ?? []), ...positions.map(findFloor(room))]);
+    const { all, onFloor } = rooms.get(fight.name) ?? { all: 0, onFloor: 0 };
+    rooms.set(fight.name, {
+      all: all + positions.length,
+      onFloor: onFloor + positions.filter(findFloor(room)).length,
+    });
   }
 }
 
