@@ -1,20 +1,29 @@
 import { Component, computed, input } from '@angular/core';
+import { ClassIcon } from '../class-icon/class-icon';
 import { CastBar } from './cast-bar';
 import type { ReplayUnit } from './replay';
 import { StateBars, toPercentage } from './state-bars';
 
 /**
- * Shows the name of a player or a creature with its health, its resource and its cast, one bar under the
+ * Shows the name of a player or a creature, and the class of a player, with its health, its resource and its cast, one bar under the
  * other. Next to them is the target of the cast, with its own health and resource. Its place stays empty without one, or the bars would
  * change their length all the time.
  */
 @Component({
   selector: 'app-unit-bars',
-  imports: [CastBar, StateBars],
+  imports: [CastBar, ClassIcon, StateBars],
   template: `
     <span class="box">
       <span class="title">
-        <span class="name">{{ unit().name }}</span>
+        <span class="name">
+          @if (unit().playerClass; as playerClass) {
+            <app-class-icon [playerClass]="playerClass" />
+          }
+          {{ unit().name }}
+          @if (unit().playerClass; as playerClass) {
+            <span class="visually-hidden">{{ playerClass }}</span>
+          }
+        </span>
         &ngsp;<span class="state">{{ state() }}</span>
       </span>
       <app-state-bars
@@ -64,6 +73,9 @@ import { StateBars, toPercentage } from './state-bars';
     .name {
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    app-class-icon {
+      margin-right: 0.125rem;
     }
     .state {
       flex: none;

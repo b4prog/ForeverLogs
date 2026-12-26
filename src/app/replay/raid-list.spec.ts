@@ -47,6 +47,7 @@ describe('RaidList', () => {
         const filling = bar.querySelector<HTMLElement>('span');
         return filling ? [filling.style.width, filling.style.background] : undefined;
       }),
+      icons: buttons.map((button) => button.querySelectorAll('app-class-icon').length),
       pressed: buttons.map((button) => button.getAttribute('aria-pressed')),
       click: (position: number) => buttons[position]?.click(),
       count: () => list.querySelectorAll('li').length,
@@ -75,6 +76,14 @@ describe('RaidList', () => {
     ]);
     const widths = ['100%', '63%', '1%', '0%', '0%', '0%', '0%'];
     expect(bars).toEqual(widths.map((width) => [width, 'var(--mage)']));
+  });
+
+  it('shows the class of a player, also to screen readers, if the site knows it', async () => {
+    const [first, ...others] = PLAYERS.slice(0, 2);
+    const players = first ? [{ ...first, playerClass: 'Mage' as const }, ...others] : [];
+    const { texts, icons } = await render(undefined, players);
+    expect(texts).toEqual(['Arvendel Thornwell Mage 100%', 'Brenna Thornwell 63%']);
+    expect(icons).toEqual([1, 0]);
   });
 
   it('shows what everybody casts', async () => {

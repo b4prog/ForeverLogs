@@ -48,6 +48,11 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Show an icon with `<app-spell-icon>`, next to the name of the spell. The icon is hidden from screen readers.
 - The site has to work without Wowhead. The unit tests and the browser tests cannot reach it.
 
+## Class icons
+
+- `src/app/class-icon/` has our own drawing for each class. Never replace them with the icons of the game, neither as files nor from Wowhead, which only gets the IDs of spells.
+- Show an icon with `<app-class-icon>`, next to the name of the player. The icon is hidden from screen readers, so the name of the class has to be there as text.
+
 ## Rooms
 
 - `src/app/room/` has a drawing of the room of each raid boss, and `room.ts` documents what a drawing has. `draw-floor.ts` draws any other room from where the players were, so a new raid works before somebody draws its rooms.

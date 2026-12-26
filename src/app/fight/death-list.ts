@@ -1,4 +1,5 @@
 import { Component, computed, type ElementRef, inject, input, viewChild } from '@angular/core';
+import { ClassIcon } from '../class-icon/class-icon';
 import type { Fight } from '../combat-log/fight';
 import { type Death, findDeaths } from '../combat-log/find-deaths';
 import { FilterSelect } from '../shared/filter-select';
@@ -13,7 +14,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
 /** Lists who died in a fight, when and of what. Each death opens to show what led to it. */
 @Component({
   selector: 'app-death-list',
-  imports: [DeathRecap, FilterSelect, SpellIcon],
+  imports: [ClassIcon, DeathRecap, FilterSelect, SpellIcon],
   providers: [PageAddress],
   template: `
     <h2 class="visually-hidden">Deaths</h2>
@@ -45,6 +46,9 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
                 <span class="player">
                   <span class="mark" [style.background]="death.color"></span>
                   <span>
+                    @if (death.playerClass; as playerClass) {
+                      <app-class-icon [playerClass]="playerClass" />
+                    }
                     <button
                       type="button"
                       [attr.aria-expanded]="death.isOpen"
@@ -165,6 +169,9 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
       gap: 0 1.25rem;
       align-items: baseline;
       justify-content: space-between;
+    }
+    app-class-icon {
+      margin-right: 0.375rem;
     }
     app-spell-icon {
       margin-right: 0.25rem;

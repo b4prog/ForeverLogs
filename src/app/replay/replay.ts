@@ -1,5 +1,5 @@
 import { type CastMoment, type CastPhase, findCastMoment } from '../combat-log/cast-track';
-import type { Fight } from '../combat-log/fight';
+import type { Fight, PlayerClass } from '../combat-log/fight';
 import { findCastTracks } from '../combat-log/find-cast-tracks';
 import { findDeaths } from '../combat-log/find-deaths';
 import { findMarkers, type GroundMarker } from '../combat-log/find-markers';
@@ -23,6 +23,8 @@ export interface ReplayUnit {
   id: string;
   name: string;
   role: Role;
+  /** Missing for a creature, and as in `Player`. */
+  playerClass?: PlayerClass;
   /** As CSS has it. */
   color: string;
   isDead: boolean;
@@ -74,7 +76,7 @@ export class Replay {
     this.units = tracks
       .map((track) => {
         const playerClass = classes.get(track.guid);
-        const unit = describeUnit(track, classColor(playerClass));
+        const unit = { ...describeUnit(track, classColor(playerClass)), playerClass };
         const order = orderOf(unit, playerClass);
         return { track, unit, order, casts: casts.get(track.guid) ?? [] };
       })

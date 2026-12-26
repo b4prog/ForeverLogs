@@ -109,7 +109,7 @@ describe('ActionMeter', () => {
       /** What each timeline tells about the time that is nearest to the start of the chosen part. */
       readings: () => attributes('app-meter-view tbody input', 'aria-valuetext'),
       colors: () =>
-        [...page.querySelectorAll<SVGElement>('app-meter-view tbody svg')].map(
+        [...page.querySelectorAll<SVGElement>('app-meter-view tbody app-time-strip svg')].map(
           ({ style }) => style.color,
         ),
       note: () => texts(page, '.note'),
@@ -129,6 +129,7 @@ describe('ActionMeter', () => {
       icons: () => ({
         rows: table()?.querySelectorAll('.name app-spell-icon').length,
         readings: table()?.querySelectorAll('app-time-strip app-spell-icon').length,
+        classes: table()?.querySelectorAll('.name app-class-icon').length,
       }),
       /** Reads the first timeline. */
       point: async () => {
@@ -147,16 +148,17 @@ describe('ActionMeter', () => {
     };
   }
 
-  it('has the icons of the abilities, which the readings leave out if the rows have them', async () => {
+  it('has the icons of the classes or of the abilities, which the readings leave out if the rows have them', async () => {
     const page = await render(CASTS, '?by=ability');
-    expect(page.icons()).toEqual({ rows: page.rows().length, readings: 0 });
+    expect(page.icons()).toEqual({ rows: page.rows().length, readings: 0, classes: 0 });
     await page.point();
     expect(page.icons().readings).toBe(0);
     TestBed.resetTestingModule();
     const byPlayer = await render(CASTS);
-    expect(byPlayer.icons()).toEqual({ rows: 0, readings: 0 });
+    const classes = byPlayer.rows().length;
+    expect(byPlayer.icons()).toEqual({ rows: 0, readings: 0, classes });
     await byPlayer.point();
-    expect(byPlayer.icons()).toEqual({ rows: 0, readings: 1 });
+    expect(byPlayer.icons()).toEqual({ rows: 0, readings: 1, classes });
   });
 
   describe('with the casts', () => {

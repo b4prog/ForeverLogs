@@ -79,6 +79,10 @@ The site shows the icon of each spell next to its name. The pictures belong to B
 
 `make spell-icons` finds the spells in the fights of your own logs, asks Wowhead for those that the list does not have, and adds them. The list only gets the IDs of spells and the names of icons, so you can commit it. As with `make check-logs`, you can give it another folder.
 
+### Class icons
+
+The icon of each class is a drawing of our own in `src/app/class-icon/`. It is not the icon of the game, which belongs to Blizzard, and it does not come from another site.
+
 ### Deployment
 
 Every change merged into `main` is published to GitHub Pages as soon as its checks pass in CI. There is nothing to run by hand.

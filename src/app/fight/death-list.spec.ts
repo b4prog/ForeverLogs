@@ -96,6 +96,7 @@ describe('DeathList', () => {
         ),
       /** How many spells have an icon, or the sign of those that have none. */
       icons: () => page.querySelectorAll('app-spell-icon').length,
+      classIcons: () => page.querySelectorAll('.player app-class-icon').length,
       note: () => texts(page, 'app-death-recap p:not(:has(a))'),
       links: () =>
         [...page.querySelectorAll('app-death-recap a')].map((link) => [
@@ -137,6 +138,11 @@ describe('DeathList', () => {
     expect(icons()).toBe(deaths().length);
     await toggle(0);
     expect(icons()).toBe(deaths().length + recap().length);
+  });
+
+  it('has the icon of the class of each player who died', async () => {
+    const { classIcons, deaths } = await render();
+    expect(classIcons()).toBe(deaths().length);
   });
 
   it('lists who died, when and of what', async () => {

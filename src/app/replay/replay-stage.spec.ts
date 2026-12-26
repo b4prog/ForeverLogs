@@ -147,8 +147,8 @@ describe('ReplayStage', () => {
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 90%']);
     expect(page.texts('app-raid-list h3')).toEqual(['Raid 2 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
-      'Ilvara Dawnwhisper 100% has cast Arcane Intellect',
-      'Morthan Duskweaver 100%',
+      'Ilvara Dawnwhisper Mage 100% has cast Arcane Intellect',
+      'Morthan Duskweaver Warlock 100%',
     ]);
     expect(page.signs()).toEqual(['sign boss 50 50', 'sign player 10 80', 'sign player 20 80']);
     expect(page.deaths()).toEqual([33]);
@@ -168,8 +168,8 @@ describe('ReplayStage', () => {
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 80%']);
     expect(page.texts('app-raid-list h3')).toEqual(['Raid 1 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
-      'Ilvara Dawnwhisper 50%',
-      'Morthan Duskweaver Dead',
+      'Ilvara Dawnwhisper Mage 50%',
+      'Morthan Duskweaver Warlock Dead',
     ]);
     expect(page.signs()).toEqual([
       'sign player dead 20 80',
@@ -189,8 +189,8 @@ describe('ReplayStage', () => {
     ]);
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 80% casting Frostbolt']);
     expect(page.texts('app-raid-list li')).toEqual([
-      'Ilvara Dawnwhisper 50% casting Frostbolt',
-      'Morthan Duskweaver 90% has cast Shadowburn',
+      'Ilvara Dawnwhisper Mage 50% casting Frostbolt',
+      'Morthan Duskweaver Warlock 90% has cast Shadowburn',
     ]);
     expect(page.texts('app-unit-marks app-cast-bar')).toEqual(['casting Frostbolt']);
     await page.click('app-raid-list li button', 1);

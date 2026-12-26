@@ -151,7 +151,7 @@ export class ActionMeter {
     const rows = this.groups().map(({ name, actions, timeline }): ActionRow => {
       const { id, detail, playerClass, spellId } = name;
       const color = classColor(playerClass);
-      const row = { id, name: name.name, detail, spellId, color, timeline };
+      const row = { id, name: name.name, detail, playerClass, spellId, color, timeline };
       return { ...row, link: this.choices.linkTo(id), ...this.addUp(actions) };
     });
     return rows.filter(({ count, undone }) => count + undone > 0);
