@@ -21,7 +21,16 @@ describe('ClassIcon', () => {
     await fixture.whenStable();
     const icon = fixture.nativeElement as HTMLElement;
     const paths = [...icon.querySelectorAll('path')].map((path) => path.getAttribute('d') ?? '');
-    return { icon, drawing: paths.join('') };
+    const picture = () => icon.querySelector('img');
+    return {
+      icon,
+      drawing: paths.join(''),
+      picture,
+      failToLoad: async () => {
+        picture()?.dispatchEvent(new Event('error'));
+        await fixture.whenStable();
+      },
+    };
   }
 
   it('has another drawing for each class, so that the color is not all that tells them apart', async () => {
@@ -36,9 +45,24 @@ describe('ClassIcon', () => {
     expect(icon.style.background).toBe('var(--mage)');
   });
 
-  it('leaves the name to the text next to it, and loads nothing', async () => {
+  it('shows the picture of the class from Wowhead, and tells Wowhead nothing about the visitor', async () => {
+    const { picture } = await render('Priest');
+    expect(picture()?.src).toBe(
+      'https://wow.zamimg.com/images/wow/icons/medium/classicon_priest.jpg',
+    );
+    expect(picture()?.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(picture()?.crossOrigin).toBe('anonymous');
+  });
+
+  it('goes back to our own drawing if the picture does not load', async () => {
+    const { icon, picture, failToLoad } = await render('Priest');
+    await failToLoad();
+    expect(picture()).toBeNull();
+    expect(icon.querySelector('svg')).not.toBeNull();
+  });
+
+  it('leaves the name to the text next to it', async () => {
     const { icon } = await render('Priest');
     expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(icon.querySelector('img')).toBeNull();
   });
 });

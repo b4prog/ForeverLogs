@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/b4prog/ForeverLogs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/b4prog/ForeverLogs/actions/workflows/ci.yml)
 
-ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer. Only the icons of the spells come from another site, [Wowhead](https://www.wowhead.com/).
+ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer. Only the icons of the spells and the classes come from another site, [Wowhead](https://www.wowhead.com/).
 
 **Site:** <https://b4prog.github.io/ForeverLogs/>. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
@@ -30,7 +30,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
   <img src="docs/deaths-light.png" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
 </picture>
 
-Nobody in these pictures is real: the raid and its fight are invented. The site shows the icons of the spells where these pictures have a plain sign.
+Nobody in these pictures is real: the raid and its fight are invented. The site shows the icons of the game where these pictures have a plain sign for a spell or a drawing of our own for a class.
 
 ## Development
 
@@ -81,7 +81,7 @@ The site shows the icon of each spell next to its name. The pictures belong to B
 
 ### Class icons
 
-The icon of each class is a drawing of our own in `src/app/class-icon/`. It is not the icon of the game, which belongs to Blizzard, and it does not come from another site.
+The site shows the icon of the class next to the name of a player. As with the spells, the browser of the visitor loads the picture from Wowhead. Without Wowhead, each class has a drawing of our own from `src/app/class-icon/`.
 
 ### Deployment
 

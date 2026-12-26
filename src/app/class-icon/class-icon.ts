@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import type { PlayerClass } from '../combat-log/fight';
 import { classColor } from '../fight/name-player';
+import { WowheadPicture } from '../spell-icon/wowhead-picture';
 
 /** Both are paths in a square of 24 by 24. */
 interface Sign {
@@ -10,7 +11,7 @@ interface Sign {
   lines?: string;
 }
 
-/** These are our own drawings, because the icons of the game belong to Blizzard. */
+/** These are our own drawings, for when the icon of the game is not there. */
 const SIGNS: Readonly<Record<PlayerClass, Sign>> = {
   // The paw of a bear.
   Druid: {
@@ -47,20 +48,26 @@ const SIGNS: Readonly<Record<PlayerClass, Sign>> = {
   },
 };
 
-/** Shows the icon of a class, in its color. The name of the class has to be next to it. */
+/**
+ * Shows the icon of a class, whose name has to be next to it. The picture comes from Wowhead. Until it is
+ * there, this shows a drawing of our own in the color of the class.
+ */
 @Component({
   selector: 'app-class-icon',
+  imports: [WowheadPicture],
   host: { 'aria-hidden': 'true', '[style.background]': 'color()' },
   template: `
     <svg viewBox="0 0 24 24">
       <path class="shape" [attr.d]="sign().shape" />
       <path class="lines" [attr.d]="sign().lines" />
     </svg>
+    <app-wowhead-picture [icon]="icon()" />
   `,
   styles: `
     /* As large as the icon of a spell. */
     :host {
       display: inline-block;
+      position: relative;
       flex: none;
       box-sizing: border-box;
       width: 1.25em;
@@ -69,6 +76,7 @@ const SIGNS: Readonly<Record<PlayerClass, Sign>> = {
       border-radius: 0.125rem;
       color: var(--surface);
       vertical-align: -0.3em;
+      overflow: hidden;
       /* The high contrast mode of Windows would remove the color. */
       forced-color-adjust: none;
     }
@@ -90,6 +98,7 @@ const SIGNS: Readonly<Record<PlayerClass, Sign>> = {
 export class ClassIcon {
   readonly playerClass = input.required<PlayerClass>();
 
+  protected readonly icon = computed(() => `classicon_${this.playerClass().toLowerCase()}`);
   protected readonly color = computed(() => classColor(this.playerClass()));
   protected readonly sign = computed(() => SIGNS[this.playerClass()]);
 }

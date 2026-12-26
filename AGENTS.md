@@ -6,8 +6,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
 - Test data must be invented or anonymized.
-- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exception is the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon. Never send anything else with it, such as a cookie or the address of the page.
-- Never add Blizzard artwork or other game files to the repository. The icons of spells come from Wowhead when a visitor needs them, and the pictures of the README do not have them.
+- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exceptions are the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon, and the name of the icon of a spell or a class, which loads its picture from there. Never send anything else with them, such as a cookie or the address of the page.
+- Never add Blizzard artwork or other game files to the repository. The icons of spells and classes come from Wowhead when a visitor needs them, and the pictures of the README do not have them.
 
 ## Workflow
 
@@ -50,7 +50,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 ## Class icons
 
-- `src/app/class-icon/` has our own drawing for each class. Never replace them with the icons of the game, neither as files nor from Wowhead, which only gets the IDs of spells.
+- `src/app/class-icon/` shows the icon of the game from Wowhead, and our own drawing of each class until it is there or without Wowhead.
 - Show an icon with `<app-class-icon>`, next to the name of the player. The icon is hidden from screen readers, so the name of the class has to be there as text.
 
 ## Rooms
