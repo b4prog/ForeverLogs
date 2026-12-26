@@ -28,10 +28,6 @@ import type { StoredLog } from './stored-log';
           </li>
         }
       </ul>
-      <p>
-        These logs are only in this browser, where they take {{ megabytes() }} MB. It can delete
-        them if you do not visit this site for a while, so keep your files.
-      </p>
     } @else if (library.hasFailed()) {
       <h2>Your logs</h2>
       <p>{{ unreadable }}</p>
@@ -98,10 +94,6 @@ export class LogList {
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;
   protected readonly countTries = countTries;
-  protected readonly megabytes = computed(() => {
-    const bytes = this.library.logs().reduce((sum, log) => sum + log.storedSize, 0);
-    return Math.ceil(bytes / 1_000_000);
-  });
 
   /**
    * What a screen reader says once a log is deleted. Others see its row disappear. The message goes

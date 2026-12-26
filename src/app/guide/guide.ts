@@ -58,6 +58,11 @@ import { RouterLink } from '@angular/router';
         </p>
       </li>
     </ol>
+    <h2>Your logs stay on your computer</h2>
+    <p>
+      ForeverLogs reads and keeps your logs in your browser, without an account or an upload. The
+      browser can delete them if you do not visit this site for a while, so keep the files too.
+    </p>
     <p>
       A combat log contains the character names of everyone in the raid. Keep that in mind if you
       share the file.

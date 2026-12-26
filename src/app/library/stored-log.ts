@@ -13,8 +13,6 @@ export interface StoredLog {
   fileName: string;
   /** In bytes. The file grows until the recording ends. */
   fileSize: number;
-  /** What the browser keeps of the log, in bytes. */
-  storedSize: number;
   fights: FightSummary[];
 }
 

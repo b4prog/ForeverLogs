@@ -10,7 +10,6 @@ describe('LogLibrary', () => {
     startTime: Date.UTC(2026, 11, day),
     fileName: 'WoWCombatLog.txt',
     fileSize: 1000,
-    storedSize: 100,
     fights: [],
   })) as [StoredLog, StoredLog, StoredLog];
 

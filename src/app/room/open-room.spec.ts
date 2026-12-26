@@ -20,7 +20,7 @@ describe('openRoom', () => {
       return readFight(at(10, start ?? ''), at(20, event), at(30, end ?? ''));
     });
     const fights = found.map(({ fight }) => summarize(fight));
-    const log = { startTime: 1, fileName: 'WoWCombatLog.txt', fileSize: 1, storedSize: 1, fights };
+    const log = { startTime: 1, fileName: 'WoWCombatLog.txt', fileSize: 1, fights };
     await saveLog(log, await Promise.all(found.map(packFight)));
     return log;
   }

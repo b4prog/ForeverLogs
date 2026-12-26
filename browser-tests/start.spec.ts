@@ -8,7 +8,7 @@ test('tells what to check until the site starts', async ({ page }) => {
   await expect(page.getByText(HELP)).toBeVisible();
   await page.unrouteAll();
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByText('Import combat logs')).toBeVisible();
   await expect(page.getByText(HELP)).toHaveCount(0);
 });
 
@@ -35,5 +35,5 @@ test('opens a page that did not load once the visitor reloads it', async ({ page
   await page.reload();
   await expect(heading).toHaveText('Record a combat log');
   await page.goBack();
-  await expect(heading).toHaveText('See what happened on every boss try');
+  await expect(heading).toHaveText('Raid logs');
 });

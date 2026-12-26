@@ -37,7 +37,7 @@ describe('App', () => {
 
   it('opens the home page at the address of the site', async () => {
     const app = await open('');
-    expect(app.heading()).toBe('See what happened on every boss try');
+    expect(app.heading()).toBe('Raid logs');
     expect(app.currentLinks()).toEqual(['Home']);
     expect(TestBed.inject(Title).getTitle()).toBe('ForeverLogs');
   });

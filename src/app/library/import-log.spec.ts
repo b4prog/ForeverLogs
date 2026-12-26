@@ -48,7 +48,6 @@ describe('importLog', () => {
       fileName: 'WoWCombatLog-122426_200000.txt',
       fileSize: file.size,
     });
-    expect(log?.storedSize).toBeGreaterThan(0);
     const bosses = [{ guid: BOSS, name: 'Frost Warden', health: 900, maxHealth: 1000 }];
     expect(log?.fights).toEqual([
       {

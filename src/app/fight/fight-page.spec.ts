@@ -50,7 +50,7 @@ describe('FightPage', () => {
   /** Stores a log with both tries, and what the browser keeps of each. */
   async function store(packedFights?: ArrayBuffer[]) {
     const fights = [wipe, kill].map(({ fight }) => summarize(fight));
-    const log = { startTime, fileName: 'WoWCombatLog.txt', fileSize: 1, storedSize: 1, fights };
+    const log = { startTime, fileName: 'WoWCombatLog.txt', fileSize: 1, fights };
     await saveLog(log, packedFights ?? (await Promise.all([wipe, kill].map(packFight))));
   }
 

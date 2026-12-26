@@ -95,7 +95,7 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
       display: block;
       box-sizing: border-box;
       max-width: 44rem;
-      margin-block: 2rem 2.5rem;
+      margin-block: 0 2.5rem;
       padding: 1.25rem;
       border: 2px dashed var(--border);
       border-radius: 0.5rem;

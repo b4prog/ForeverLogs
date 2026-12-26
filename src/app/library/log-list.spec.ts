@@ -17,25 +17,22 @@ Object.assign(HTMLDialogElement.prototype, {
 });
 
 describe('LogList', () => {
-  function storedLog(day: number, storedSize: number, fights: Partial<FightSummary>[]): StoredLog {
+  function storedLog(day: number, fights: Partial<FightSummary>[]): StoredLog {
     return {
       startTime: new Date(2026, 11, day, 20, 59).getTime(),
       fileName: `WoWCombatLog-12${day.toString()}26_205900.txt`,
       fileSize: 1000,
-      storedSize,
       fights: fights as FightSummary[],
     };
   }
 
-  const barrowDeeps = storedLog(14, 2_060_000, [
-    { instanceName: 'The Barrow Deeps', result: 'kill' },
-  ]);
-  const twoRaids = storedLog(17, 5_370_000, [
+  const barrowDeeps = storedLog(14, [{ instanceName: 'The Barrow Deeps', result: 'kill' }]);
+  const twoRaids = storedLog(17, [
     { instanceName: 'Hyjal Summit', result: 'wipe' },
     { instanceName: 'Hyjal Summit', result: 'kill' },
     { instanceName: 'The Barrow Deeps', result: 'unfinished' },
   ]);
-  const hyjalSummit = storedLog(20, 4_000_000, [{ instanceName: 'Hyjal Summit', result: 'wipe' }]);
+  const hyjalSummit = storedLog(20, [{ instanceName: 'Hyjal Summit', result: 'wipe' }]);
 
   async function render() {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -90,7 +87,6 @@ describe('LogList', () => {
       ['Hyjal Summit, The Barrow Deeps', 'December 17, 2026 at 20:59', '3 tries, 1 kill'],
       ['The Barrow Deeps', 'December 14, 2026 at 20:59', '1 try, 1 kill'],
     ]);
-    expect(list.text()).toContain('where they take 8 MB');
   });
 
   it('has a link to each log', async () => {
@@ -110,7 +106,7 @@ describe('LogList', () => {
   });
 
   it('names a raid that the log does not name', async () => {
-    await saveLog(storedLog(14, 0, [{ result: 'wipe' }]), []);
+    await saveLog(storedLog(14, [{ result: 'wipe' }]), []);
     const list = await render();
     expect(list.rows()).toEqual([['Unknown raid', 'December 14, 2026 at 20:59', '1 try, 0 kills']]);
   });
