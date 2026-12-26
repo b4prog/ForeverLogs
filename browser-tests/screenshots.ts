@@ -4,11 +4,14 @@ import { RAID_FILE } from './invented-raid';
 
 const FOLDER = join(__dirname, '../docs');
 
-/** What the README shows. The replay is at a time when the dragon and most of the raid cast something. */
+/**
+ * What the README shows, and what has to be there before the picture. The replay is at a time when the
+ * dragon and most of the raid cast something.
+ */
 const VIEWS = [
-  { name: 'Damage done', choices: '' },
-  { name: 'Deaths', choices: '&death=0' },
-  { name: 'Replay', choices: '&at=118.1' },
+  { id: 'damage-done', choices: '', content: 'app-time-chart' },
+  { id: 'deaths', choices: '&death=0', content: 'app-death-recap' },
+  { id: 'replay', choices: '&at=118.1', content: 'app-replay-stage' },
 ];
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -23,10 +26,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('link', { name: 'Try 1' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Onyxia, try 1');
       const address = page.url();
-      for (const { name, choices } of VIEWS) {
-        const id = name.toLowerCase().replace(' ', '-');
+      for (const { id, choices, content } of VIEWS) {
         await page.goto(`${address}?show=${id}${choices}`);
-        await expect(page.getByRole('heading', { level: 2, name })).toBeAttached();
+        // The room of the replay opens later than the rest. Without it, the page is too short to scroll.
+        await expect(page.locator(content)).toBeVisible();
         await page.getByRole('navigation', { name: 'Analyses of this try' }).evaluate((links) => {
           links.style.scrollMarginTop = '1rem';
           links.scrollIntoView();
