@@ -68,6 +68,13 @@ describe('TimeChart', () => {
     expect(summary()).toBe('Damage per second: highest at 0:37, with 400');
   });
 
+  it('draws a line through each value, from the start of the fight to its end', async () => {
+    const { find } = await render();
+    expect(find('.line').getAttribute('d')).toMatch(
+      /^M0,75\.00L12\.50,75\.00C.+ 37\.50,0\.00C.+ 62\.50,25\.00C.+ 87\.50,50\.00H100$/,
+    );
+  });
+
   it('reads the value under the pointer', async () => {
     const { point, reading } = await render();
     await point('pointermove', 60, { buttons: 0 });
