@@ -76,5 +76,3 @@ The coding rules are in [AGENTS.md](AGENTS.md). They apply to people and coding 
 ## License
 
 ForeverLogs is available under the [MIT License](LICENSE).
-
-It is a fan project, not affiliated with or endorsed by Blizzard Entertainment or Warcraft Logs. World of Warcraft is a trademark of Blizzard Entertainment, Inc.
