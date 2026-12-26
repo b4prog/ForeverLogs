@@ -1,9 +1,9 @@
 import { Component, computed, type ElementRef, inject, input, viewChild } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
 import { type Death, findDeaths } from '../combat-log/find-deaths';
+import { FilterSelect } from '../shared/filter-select';
 import { DeathRecap } from './death-recap';
 import { describeBlow, nameCause } from './describe-change';
-import { FilterSelect } from '../shared/filter-select';
 import { nameGroup } from './group-hits';
 import { classColor, listPlayers } from './name-player';
 import { PageAddress } from './page-address';
