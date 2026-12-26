@@ -30,19 +30,12 @@ import { ThemePicker } from './theme/theme-picker';
     <main #main tabindex="-1">
       <router-outlet (activate)="focusNewPage(main)" />
     </main>
-    <footer>
-      <p>
-        ForeverLogs is a fan project with
-        <a href="https://github.com/b4prog/ForeverLogs">open source code</a>. It is not affiliated
-        with or endorsed by Blizzard Entertainment or Warcraft Logs.
-      </p>
-    </footer>
   `,
   styles: `
     :host {
       display: grid;
       /* Without the 0, wide content in a page would make the whole site wider than the screen. */
-      grid-template: auto 1fr auto / minmax(0, 1fr);
+      grid-template: auto 1fr / minmax(0, 1fr);
       min-height: 100dvh;
     }
     .skip {
@@ -52,8 +45,7 @@ import { ThemePicker } from './theme/theme-picker';
       z-index: 1;
     }
     header,
-    main,
-    footer {
+    main {
       padding-inline: max(1rem, (100% - 70rem) / 2);
     }
     header {
@@ -82,11 +74,6 @@ import { ThemePicker } from './theme/theme-picker';
     }
     main:focus-visible {
       outline: none;
-    }
-    footer {
-      border-top: 1px solid var(--border);
-      color: var(--text-muted);
-      font-size: 0.875rem;
     }
     @media (max-width: 26rem) {
       header {
