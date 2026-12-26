@@ -8,9 +8,7 @@ import type { StoredLog } from './stored-log';
 describe('LogLibrary', () => {
   const [monday, tuesday, wednesday] = [21, 22, 23].map((day): StoredLog => ({
     startTime: Date.UTC(2026, 11, day),
-    fileName: 'WoWCombatLog.txt',
     fileSize: 1000,
-    storedSize: 100,
     fights: [],
   })) as [StoredLog, StoredLog, StoredLog];
 

@@ -77,9 +77,7 @@ async function storeFights(
   }
   const log: StoredLog = {
     startTime,
-    fileName: file.name,
     fileSize: file.size,
-    storedSize: fights.reduce((size, fight) => size + fight.byteLength, 0),
     fights: summaries,
   };
   const known = await saveLog(log, fights);

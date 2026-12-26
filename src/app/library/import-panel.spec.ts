@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { ImportPanel } from './import-panel';
 import type { ImportState } from './import-state';
+import { LogChoices } from './log-choices';
 import { saveLog } from './log-database';
 import { LogLibrary } from './log-library';
 import type { StoredLog } from './stored-log';
@@ -33,11 +34,17 @@ describe('ImportPanel', () => {
   const monday = new File([], 'monday.txt');
   const tuesday = new File([], 'tuesday.txt');
   const wednesday = new File([], 'wednesday.txt');
+  /** Browsers give a folder that the visitor drops as a file. */
+  const folder = new File([], 'Logs');
   const persist = vi.fn(() => Promise.resolve(true));
 
   const log = {
     startTime: 1000,
-    fights: [{ result: 'wipe' }, { result: 'wipe' }, { result: 'kill' }],
+    fights: [
+      { instanceId: 1, result: 'wipe' },
+      { instanceId: 1, result: 'wipe' },
+      { instanceId: 1, result: 'kill' },
+    ],
   } as StoredLog;
 
   async function render() {
@@ -71,7 +78,13 @@ describe('ImportPanel', () => {
       /** Sends a drag event with files to a place outside of the panel, and tells who handled it. */
       async drag(type: 'dragover' | 'drop', files: File[], types = ['Files']) {
         const event = new Event(type, { bubbles: true, cancelable: true });
-        Object.assign(event, { dataTransfer: { files, types } });
+        const items = files.map((file) => ({
+          kind: 'file',
+          webkitGetAsEntry: () => ({ isDirectory: file === folder }),
+        }));
+        Object.assign(event, {
+          dataTransfer: { files, items: [{ kind: 'string' }, ...items], types },
+        });
         document.body.dispatchEvent(event);
         await fixture.whenStable();
         return { isLeftToBrowser: !event.defaultPrevented };
@@ -222,6 +235,26 @@ describe('ImportPanel', () => {
     expect(await panel.drag('dragover', [])).toEqual({ isLeftToBrowser: false });
     expect(await panel.drag('drop', [monday])).toEqual({ isLeftToBrowser: false });
     expect(panel.messages()).toEqual(['monday.txt Reading']);
+  });
+
+  it('explains that it needs the logs and not their folder', async () => {
+    const panel = await render();
+    await panel.drag('drop', [folder, monday]);
+    expect(panel.messages()).toEqual([
+      'Logs This is a folder. Open it, select the logs in it, then drop them here.',
+      'monday.txt Reading',
+    ]);
+    expect(workers).toMatchObject([{ files: [monday] }]);
+  });
+
+  it('shows the logs of all raids again, because the new one can be from any raid', async () => {
+    await saveLog(log, []);
+    const panel = await render();
+    const choices = TestBed.inject(LogChoices);
+    choices.chooseRaid('1');
+    expect(choices.raid()?.id).toBe('1');
+    await panel.choose(monday);
+    expect(choices.raid()).toBeUndefined();
   });
 
   it('leaves the rest of what the visitor drags to the browser', async () => {

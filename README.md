@@ -4,9 +4,12 @@
 
 ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer.
 
-**Site:** <https://b4prog.github.io/ForeverLogs/>
+**Site:** <https://b4prog.github.io/ForeverLogs/>. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
-> **Early development:** the site already lists every wipe and kill of your logs and shows the damage, the healing, the buffs, the debuffs, the casts, the deaths and a replay of each. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/replay-dark.png">
+  <img src="docs/replay-light.png" alt="The replay of a fight against Onyxia, with the place of every player in the room, and the health and the cast of each">
+</picture>
 
 ## Features
 
@@ -16,7 +19,18 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **See the casts of a try:** who cast what, when and on whom, what was not finished, and what the raid and its enemies interrupted or dispelled. If you recorded the log, it also tells why your own casts failed.
 - **See why players died:** the killing blow of each death, and everything that hurt or healed the player in the 10 seconds before it.
 - **Watch a try again:** the replay shows the raid and its enemies as they move through the room, with their health, what they cast, the deaths and the raid markers. ForeverLogs has a drawing of the room for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, it draws the ground that the raid covered in your log.
-- **Keep your logs:** imported logs stay in your browser, where you can open them again or delete them.
+- **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid, open them again or delete them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/damage-done-dark.png">
+  <img src="docs/damage-done-light.png" width="49%" alt="The damage of a raid in a chart, and in a table with a row for each player">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/deaths-dark.png">
+  <img src="docs/deaths-light.png" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
+</picture>
+
+Nobody in these pictures is real: the raid and its fight are invented.
 
 ## Development
 
@@ -39,6 +53,7 @@ make start
 | `make test`         | Run the unit tests once                             |
 | `make test-watch`   | Run the unit tests again on every change            |
 | `make test-browser` | Test the built site in Google Chrome                |
+| `make screenshots`  | Take the pictures of this README again              |
 | `make lint`         | Report code problems                                |
 | `make lint-fix`     | Fix the code problems that ESLint can fix           |
 | `make format`       | Format every file                                   |
@@ -76,5 +91,3 @@ The coding rules are in [AGENTS.md](AGENTS.md). They apply to people and coding 
 ## License
 
 ForeverLogs is available under the [MIT License](LICENSE).
-
-It is a fan project, not affiliated with or endorsed by Blizzard Entertainment or Warcraft Logs. World of Warcraft is a trademark of Blizzard Entertainment, Inc.

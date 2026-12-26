@@ -68,6 +68,13 @@ describe('TimeChart', () => {
     expect(summary()).toBe('Damage per second: highest at 0:37, with 400');
   });
 
+  it('draws a line through each value, from the start of the fight to its end', async () => {
+    const { find } = await render();
+    expect(find('.line').getAttribute('d')).toMatch(
+      /^M0,75\.00L12\.50,75\.00C.+ 37\.50,0\.00C.+ 62\.50,25\.00C.+ 87\.50,50\.00H100$/,
+    );
+  });
+
   it('reads the value under the pointer', async () => {
     const { point, reading } = await render();
     await point('pointermove', 60, { buttons: 0 });
@@ -184,6 +191,24 @@ describe('TimeChart', () => {
       start.blur();
     });
     expect(reading()).toBeUndefined();
+  });
+
+  it('forgets what a finger pointed at once the visitor uses the slider', async () => {
+    const { act, find, point, slide, reading } = await render({ from: 20, to: 60 });
+    const touch = async () => {
+      await point('pointerdown', 90, finger);
+      await point('pointerleave', 90, { ...finger, buttons: 0 });
+      expect(reading()).toBe('200 at 1:27');
+    };
+    await touch();
+    // Not every browser gives the slider the focus when a finger moves it.
+    await slide('Start', 30);
+    expect(reading()).toBeUndefined();
+    await touch();
+    await act(() => {
+      find('[aria-label=Start]').focus();
+    });
+    expect(reading()).toBe('400 at 0:37');
   });
 
   it('goes back to the whole fight and keeps the focus in the chart', async () => {

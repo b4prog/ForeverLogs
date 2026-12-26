@@ -1,6 +1,7 @@
 import { inject, Service, signal } from '@angular/core';
 import { assertNever } from '../shared/assert-never';
 import type { ImportState } from './import-state';
+import { LogChoices } from './log-choices';
 import { LogLibrary } from './log-library';
 
 /** A file that the visitor chose, and how far its import is. */
@@ -13,6 +14,7 @@ export interface LogImport {
 @Service()
 export class LogImporter {
   private readonly library = inject(LogLibrary);
+  private readonly choices = inject(LogChoices);
   private readonly queue = signal<readonly LogImport[]>([]);
   private running?: { file: File; worker: Worker };
   private hasAskedToKeepLogs = false;
@@ -20,9 +22,14 @@ export class LogImporter {
   readonly imports = this.queue.asReadonly();
 
   /** Adds files to the queue. They take the place of the imports that are over. */
-  add(files: readonly File[]): void {
-    const added = files.map((file): LogImport => ({ file, state: { kind: 'waiting' } }));
+  add(files: readonly File[], folders: readonly File[] = []): void {
+    const added = files.map((file): LogImport => ({
+      file,
+      state: folders.includes(file) ? { kind: 'failed', problem: 'folder' } : { kind: 'waiting' },
+    }));
     this.queue.update((imports) => [...imports.filter(({ state }) => !isOver(state)), ...added]);
+    // The list of logs could leave out the new ones.
+    this.choices.chooseRaid(undefined);
     this.askToKeepLogs();
     this.startNext();
   }

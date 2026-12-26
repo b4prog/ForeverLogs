@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { findPiece, findSecond, findTicks, findTimes, toPercent } from './chart-scale';
+import { drawCurve } from './draw-curve';
 import { formatWhole } from './format-number';
 import {
   formatTime,
@@ -92,7 +93,7 @@ const MAIN_BUTTON = 1;
             [style.--min]="toPercent(end.min) + '%'"
             [style.--max]="toPercent(end.max) + '%'"
             (input)="moveEnd(end.key, input.valueAsNumber)"
-            (focus)="focused.set(end.key)"
+            (focus)="focus(end.key)"
             (blur)="focused.set(undefined)"
           />
         }
@@ -295,10 +296,10 @@ export class TimeChart {
     }),
   );
 
+  /** Goes on to both sides of the chart, because the first and the last piece start and end there. */
   protected readonly line = computed(() => {
-    const points = this.points().map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`);
-    const start = this.points()[0]?.y.toFixed(2) ?? '100';
-    return `M0,${start}L${points.join('L')}H100`;
+    const points = this.points();
+    return `M0,${points[0]?.y.toFixed(2) ?? '100'}${drawCurve(points)}H100`;
   });
 
   /** For those who do not see the chart. The table tells them the rest. */
@@ -340,8 +341,14 @@ export class TimeChart {
     return toPercent(second, this.duration());
   }
 
+  protected focus(end: keyof TimeRange): void {
+    this.focused.set(end);
+    this.forgetPointer();
+  }
+
   protected moveEnd(end: keyof TimeRange, second: number): void {
     this.range.update((range) => ({ ...range, [end]: second }));
+    this.forgetPointer();
   }
 
   protected showWholeFight(): void {
@@ -388,6 +395,11 @@ export class TimeChart {
     if (pointerType !== 'touch') {
       this.pointed.set(undefined);
     }
+  }
+
+  /** What a finger or a mouse pointed at no longer matters once the visitor uses the slider. */
+  private forgetPointer(): void {
+    this.pointed.set(undefined);
   }
 
   private timeAt(event: PointerEvent): number {
