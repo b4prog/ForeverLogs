@@ -47,10 +47,11 @@ export function findHealingTaken(fight: Fight): Hit[] {
 /** Tells which player healed with a pet. Any other healer is the source itself. */
 function findSource(healer: Unit | undefined, history: LogHistory): Pick<Hit, 'source' | 'pet'> {
   const { player, pet } = findAuthor(healer, history) ?? {};
-  const name = player && history.playerName(player);
-  return pet && player && name
-    ? { source: { ...pet, guid: player, name }, pet }
-    : { source: healer };
+  if (!pet || !player || !isPlayer(player)) {
+    return { source: healer };
+  }
+  // The log can tell who controls a pet without ever naming that player.
+  return { source: { ...pet, guid: player, name: history.playerName(player) ?? '' }, pet };
 }
 
 export function readHeal(event: HealEvent) {

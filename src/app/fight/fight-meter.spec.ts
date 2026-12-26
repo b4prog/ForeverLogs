@@ -323,6 +323,25 @@ describe('FightMeter', () => {
     expect(page.rows()).toEqual([['Frost Warden', '600']]);
   });
 
+  it('names a healer whom the log does not name', async () => {
+    const events = [
+      combatantInfo(WARLOCK, 1490),
+      hit(boss, imp, { owner: WARLOCK }),
+      heal(imp, mage, { amount: 100 }),
+    ].map((fields) => at(120, fields));
+    const page = await render('?by=source', events, HEALING_TAKEN);
+    expect(page.rows()).toEqual([['Unknown player Warlock', '100']]);
+  });
+
+  it('only offers to compare a single player if the address already does', async () => {
+    const events = [at(110, hit(mage, boss))];
+    const page = await render(`?compare=${MAGE}`, events);
+    expect(page.comparison()).toEqual(['1 player']);
+    await page.compare('Ilvara');
+    expect(page.address()).toBe('/');
+    expect(page.comparison()).toEqual([]);
+  });
+
   it('ignores players in the address that the fight does not have', async () => {
     const page = await render(`?compare=Player-1,${MAGE},${MAGE}`);
     expect(page.legend()).toEqual(['Ilvara Dawnwhisper']);

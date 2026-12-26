@@ -36,7 +36,7 @@ export const GROUPING_NAMES: GroupingNames = {
             (chosen)="choices.choose(filter.grouping, $event)"
           />
         }
-        @if (choices.comparable().length > 1) {
+        @if (choices.comparable().length > 1 || compared().length > 0) {
           <app-player-picker
             [players]="choices.comparable()"
             [selected]="compared()"

@@ -184,6 +184,14 @@ describe('findHealingTaken', () => {
     ]);
   });
 
+  it('gives the healing of a pet to its owner, also if the log does not name the owner', () => {
+    const hits = find(
+      hit(boss, unit(IMP, '0x1112'), { owner: WARLOCK }),
+      heal(unit(IMP, '0x1112'), mage),
+    );
+    expect(hits).toMatchObject([{ source: { guid: WARLOCK, name: '' }, pet: { guid: IMP } }]);
+  });
+
   it('keeps a totem as the source if its owner is unknown', () => {
     expect(find(heal(unit(IMP, '0x2112'), mage))).toMatchObject([{ source: { guid: IMP } }]);
   });
