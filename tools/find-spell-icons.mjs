@@ -24,11 +24,15 @@ const spells = await findSpells();
 const unknown = [...spells].filter((id) => !icons.has(id.toString()));
 const withoutIcon = [];
 console.log(`${spells.size} spells in the fights of ${folder}, ${unknown.length} of them new`);
-try {
-  const queue = unknown.values();
-  await Promise.all(Array.from({ length: AT_ONCE }, () => askForAll(queue)));
-} catch (error) {
-  console.error('Wowhead did not answer. Run this again later for the other spells.', error);
+const queue = unknown.values();
+// Waits for all of them even if one fails, or the list would not get what the others still find.
+const results = await Promise.allSettled(Array.from({ length: AT_ONCE }, () => askForAll(queue)));
+const failure = results.find(({ status }) => status === 'rejected');
+if (failure) {
+  console.error(
+    'Wowhead did not answer. Run this again later for the other spells.',
+    failure.reason,
+  );
   process.exitCode = 1;
 }
 const sorted = [...icons].sort(([id], [other]) => Number(id) - Number(other));
