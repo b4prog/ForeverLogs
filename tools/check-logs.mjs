@@ -1,6 +1,7 @@
 // Reads the combat logs of a folder with the code of the site, and lists the tries that it finds, with
 // the damage, the healing and the deaths of the raid. Fails if it cannot read a line, if a fight misses
-// something or changes when the site stores it, or if it is too slow. Run it with `make check-logs`.
+// something or changes when the site stores it, if a raid was not on the floor of its room, or if it is
+// too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -14,6 +15,12 @@ const MAX_SECONDS_PER_100_MB = 3;
 
 /** In milliseconds. The log can have two events about the same thing this far apart. */
 const MAX_DELAY = 10;
+
+/**
+ * If less of the positions are on the floor of a room, its drawing is wrong. Some never are, such as those of
+ * a player who jumps on an obstacle or leaves the fight.
+ */
+const MIN_PART_ON_FLOOR = 0.98;
 
 // Node runs TypeScript, but does not guess the extension that the imports of the site leave out.
 registerHooks({
@@ -31,17 +38,22 @@ const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
   await import('../src/app/combat-log/find-damage');
 const { findDeaths } = await import('../src/app/combat-log/find-deaths');
 const { findHealing } = await import('../src/app/combat-log/find-healing');
+const { findPositions } = await import('../src/app/combat-log/find-positions');
 const { timeInFight } = await import('../src/app/combat-log/hit');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
 const { isControlledByPlayer, isCreature, isPet, isPlayer } =
   await import('../src/app/combat-log/unit');
+const { KNOWN_ROOMS } = await import('../src/app/room/known-rooms');
+const { findFloor } = await import('../src/app/room/testing/find-floor');
 
 const folder = process.argv[2] ?? '.';
 const reader = new LogReader();
 /** How many times each problem was found. */
 const problems = new Map();
+/** For each encounter whose room the site knows, whether each position is on the floor. */
+const rooms = new Map();
 let lines = 0;
 let megabytes = 0;
 let storedMegabytes = 0;
@@ -67,6 +79,15 @@ const limit = Math.max(1, megabytes / 100) * MAX_SECONDS_PER_100_MB;
 console.log(`${lines} lines, ${megabytes.toFixed()} MB: ${tries} tries, ${kills} kills`);
 console.log(`The site stores these tries in ${storedMegabytes.toFixed(1)} MB.`);
 console.log(`Read in ${seconds.toFixed(1)} s. The limit is ${limit.toFixed(1)} s.`);
+console.log('The part of the positions that is on the floor of each room:');
+for (const [name, areOnFloor] of rooms) {
+  const missing = areOnFloor.filter((isOnFloor) => !isOnFloor).length;
+  const part = 1 - missing / areOnFloor.length;
+  console.log(`  ${(100 * part).toFixed(1).padStart(5)}%  ${name}`);
+  if (part < MIN_PART_ON_FLOOR) {
+    problems.set(`Positions that are not on the floor of the room of ${name}`, missing);
+  }
+}
 for (const [type, count] of reader.unreadLines) {
   problems.set(`Lines that cannot be read, of type ${type || 'unknown'}`, count);
 }
@@ -98,10 +119,20 @@ async function report(found) {
   kills += fight.result === 'kill' ? 1 : 0;
   console.log(describe(fight));
   findProblems(fight).forEach(count);
+  visitRoom(fight);
   const stored = await packFight(found);
   storedMegabytes += stored.byteLength / 1_000_000;
   if (toText(await unpackFight(stored)) !== toText(fight)) {
     count('Tries that change when the site stores them');
+  }
+}
+
+/** Notes whether the players were on the floor, if the site knows the room. */
+function visitRoom({ encounterId, name, ...fight }) {
+  const room = KNOWN_ROOMS.get(encounterId);
+  const positions = findPositions(fight);
+  if (room && positions.length > 0) {
+    rooms.set(name, [...(rooms.get(name) ?? []), ...positions.map(findFloor(room))]);
   }
 }
 
