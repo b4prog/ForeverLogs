@@ -40,6 +40,10 @@ test-browser: build ## Test the built site in Google Chrome
 	npx tsc --project browser-tests
 	npx playwright test --config browser-tests
 
+.PHONY: screenshots
+screenshots: build ## Take the pictures of the README again
+	npx playwright test --config browser-tests/screenshots.config.ts
+
 .PHONY: lint
 lint: $(MODULES) ## Report code problems
 	npx eslint . --max-warnings=0

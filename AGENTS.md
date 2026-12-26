@@ -16,6 +16,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - `make check` also tests the built site in Google Chrome. Put a test in `browser-tests/` only if jsdom cannot run it, such as one that needs a worker, a dialog or logs that stay after a reload. Write a unit test for everything else.
 - After a change to `src/app/combat-log/`, also run `make check-logs`. It reads the local logs, which CI does not have. In a git worktree, add `LOGS=` and the path of the folder that has them.
 - `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
+- The README shows an invented raid, which `browser-tests/invented-raid.ts` writes. After a change to a view that it shows, run `make screenshots`, look at the pictures in `docs/` and commit them.
 - Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
 - TypeScript stays below 6.1 while the project is on Angular 22, which does not support newer versions.
 
