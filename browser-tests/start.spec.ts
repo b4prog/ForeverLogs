@@ -29,6 +29,8 @@ test('opens a page that did not load once the visitor reloads it', async ({ page
   await page.getByRole('link', { name: 'Guide' }).click();
   await expect(page).toHaveURL(/#\/guide$/);
   await expect(heading).toHaveText('This page could not be loaded');
+  await page.reload();
+  await expect(heading).toHaveText('This page could not be loaded');
   await page.unrouteAll();
   await page.reload();
   await expect(heading).toHaveText('Record a combat log');

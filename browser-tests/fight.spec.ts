@@ -1,12 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { importFile } from './invented-file';
+import { FILE, importFile } from './invented-file';
 
 const COLUMNS = 'Damage Share Per second Hits Average hit Critical';
 
 /** Imports the file, then opens the kill from its log. */
-async function openKill(page: Page): Promise<void> {
+async function openKill(page: Page, file = FILE): Promise<void> {
   const heading = page.getByRole('heading', { level: 1 });
-  await importFile(page);
+  await importFile(page, file);
   await page.getByRole('link', { name: 'The Deeps' }).click();
   await expect(heading).toHaveText('The Deeps');
   // Anywhere on its row.
@@ -68,8 +68,11 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
 test('never hides the title that has the focus behind the names, on a narrow screen', async ({
   page,
 }) => {
-  await openKill(page);
+  const lines = FILE.buffer.toString().replaceAll('Morthan-Duskweaver', 'Bartholomew-Quickthistle');
+  await openKill(page, { ...FILE, buffer: Buffer.from(lines) });
   await page.setViewportSize({ width: 320, height: 640 });
+  // Too long for a single line there.
+  await expect(page.getByRole('link', { name: 'Bartholomew Quickthistle' })).toBeVisible();
   const titles = page.getByRole('columnheader').getByRole('button');
   await titles.first().focus();
   /** The titles that a visitor sees while going through all of them with a key. */
@@ -92,6 +95,29 @@ test('never hides the title that has the focus behind the names, on a narrow scr
   const others = ['Damage', 'Share', 'Per second', 'Hits', 'Average hit', 'Critical'];
   expect(await goThrough('Tab')).toEqual(others);
   expect(await goThrough('Shift+Tab')).toEqual([...others.slice(0, -1).reverse(), 'Player']);
+  const namesOverNumbers = await page.getByRole('rowheader').evaluateAll((names) => {
+    const tooWide = names.filter(({ clientWidth, scrollWidth }) => scrollWidth > clientWidth);
+    return tooWide.map(({ textContent }) => textContent);
+  });
+  expect(namesOverNumbers).toEqual([]);
+});
+
+test('sorts by a title that is partly out of sight, with the mouse', async ({ page }) => {
+  await openKill(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const column = page.getByRole('columnheader', { name: 'Average hit' });
+  const title = column.getByRole('button');
+  // Leaves only the start of the title in sight.
+  await title.evaluate((button) => {
+    button.scrollIntoView({ inline: 'end' });
+    button.closest('[role=region]')?.scrollBy(-button.clientWidth, 0);
+  });
+  await expect(title).toBeInViewport();
+  await expect(title).not.toBeInViewport({ ratio: 1 });
+  // It must not move when the mouse presses it, or the click misses it. The click of a locator would try again.
+  const box = await title.boundingBox();
+  await page.mouse.click((box?.x ?? 0) + 4, (box?.y ?? 0) + 10);
+  await expect(column).toHaveAttribute('aria-sort', 'descending');
 });
 
 test('shows when the enemies had a debuff, right under the same times of the chart', async ({
