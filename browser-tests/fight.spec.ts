@@ -65,6 +65,35 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
   });
 });
 
+test('never hides the title that has the focus behind the names, on a narrow screen', async ({
+  page,
+}) => {
+  await openKill(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const titles = page.getByRole('columnheader').getByRole('button');
+  await titles.first().focus();
+  /** The titles that a visitor sees while going through all of them with a key. */
+  const goThrough = async (key: string) => {
+    const seen: string[] = [];
+    for (let count = await titles.count(); count > 1; count--) {
+      await page.keyboard.press(key);
+      const title = page.locator(':focus');
+      const isOnTop = await title.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        const hits = [0.1, 0.9].map((part) =>
+          document.elementFromPoint(left + part * width, top + height / 2),
+        );
+        return hits.every((hit) => hit === element);
+      });
+      seen.push(...(isOnTop ? [await title.innerText()] : []));
+    }
+    return seen;
+  };
+  const others = ['Damage', 'Share', 'Per second', 'Hits', 'Average hit', 'Critical'];
+  expect(await goThrough('Tab')).toEqual(others);
+  expect(await goThrough('Shift+Tab')).toEqual([...others.slice(0, -1).reverse(), 'Player']);
+});
+
 test('shows when the enemies had a debuff, right under the same times of the chart', async ({
   page,
 }) => {
