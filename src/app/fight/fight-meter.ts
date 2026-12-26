@@ -1,7 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
 import type { Hit } from '../combat-log/hit';
-import type { FilterOption } from '../shared/filter-select';
 import type { Analysis } from './analysis';
 import { countPerSecond } from './chart-scale';
 import { formatDecimal, formatPercentage, formatWhole } from './format-number';
@@ -13,7 +12,7 @@ import {
   nameGroup,
   nameOption,
 } from './group-hits';
-import { MeterChoices } from './meter-choices';
+import { type ChoiceOption, MeterChoices } from './meter-choices';
 import { type MeterColumn, type MeterRow, MeterTable } from './meter-table';
 import { GROUPING_NAMES, MeterView } from './meter-view';
 import { classColor, listPlayers } from './name-player';
@@ -29,11 +28,12 @@ import { countSeconds, isInRange, measureFight } from './time-range';
     @let analysis = this.analysis();
     <h2 class="visually-hidden">{{ analysis.name }}</h2>
     <app-meter-view
+      [fight]="fight()"
       [choices]="choices"
       [amount]="analysis.amount"
       [chart]="chart()"
       [nothing]="nothing()"
-      [note]="analysis.note"
+      [note]="note()"
     >
       @if (rows().length > 0) {
         <app-meter-table
@@ -73,6 +73,14 @@ export class FightMeter {
     () => new Map(this.fight().players.map((player) => [player.guid, player])),
   );
   private readonly allHits = computed(() => this.analysis().find(this.fight()));
+  /** Missing if the analysis has none, or none for this fight. */
+  private readonly abilitySet = computed(() => {
+    const { abilitySet } = this.analysis();
+    return abilitySet?.isKnown(this.fight()) ? abilitySet : undefined;
+  });
+  private readonly hitsOfSet = computed(() =>
+    this.abilitySet()?.find(this.fight(), this.allHits()),
+  );
 
   protected readonly choices = new MeterChoices({
     filters: computed(() =>
@@ -86,6 +94,16 @@ export class FightMeter {
     rows: () => 'player',
   });
   readonly rangeChoices = this.choices.rangeChoices;
+
+  /** The set of abilities that the visitor chose. Missing for a single ability and for all of them. */
+  private readonly chosenSet = computed(() => {
+    const set = this.abilitySet();
+    const ability = this.choices.filters().find(({ grouping }) => grouping === 'ability')?.choice;
+    return set && ability?.id === set.id ? set : undefined;
+  });
+  protected readonly note = computed(() =>
+    [this.chosenSet()?.note, this.analysis().note].filter((note) => note).join(' '),
+  );
 
   /** What the visitor chose of the whole fight. */
   private readonly hits = computed(() => this.findHits());
@@ -154,16 +172,22 @@ export class FightMeter {
     }
     const { amount, verb, preposition } = this.analysis();
     const [player, ability, unit] = this.choices.filters().map(({ choice }) => choice?.name);
-    const what = `${ability ? `${ability} ` : ''}${amount.toLowerCase()}`;
+    const name = ability ? `${ability} ${amount.toLowerCase()}` : amount.toLowerCase();
+    const what = this.chosenSet()?.name.toLowerCase() ?? name;
     const whom = unit ? ` ${preposition} ${unit}` : '';
     return `${player ?? 'The raid'} ${verb} no ${what}${whom} in this ${this.choices.rangeName()}.`;
   });
 
   /** Finds what the visitor chose, or the same of a player that the chart compares. */
   private findHits(compared?: string): Hit[] {
-    const players = this.players();
-    return this.allHits().filter((hit) =>
-      this.choices.include((grouping) => nameGroup(hit, grouping, players).id, compared),
+    const [players, set] = [this.players(), this.chosenSet()];
+    const hits = set ? [...(this.hitsOfSet() ?? [])] : this.allHits();
+    return hits.filter((hit) =>
+      this.choices.include(
+        (grouping) =>
+          set && grouping === 'ability' ? set.id : nameGroup(hit, grouping, players).id,
+        compared,
+      ),
     );
   }
 
@@ -176,9 +200,11 @@ export class FightMeter {
   }
 
   /** The most important ones come first. */
-  private listGroups(grouping: Grouping): FilterOption[] {
-    return groupHits(this.allHits(), grouping, this.players())
+  private listGroups(grouping: Grouping): ChoiceOption[] {
+    const set = grouping === 'ability' ? this.abilitySet() : undefined;
+    const groups = groupHits(this.allHits(), grouping, this.players())
       .sort((group, other) => other.amount - group.amount)
       .map((group) => ({ id: group.id, name: nameOption(group) }));
+    return set ? [{ id: set.id, name: set.name, hasSeveral: true }, ...groups] : groups;
   }
 }

@@ -7,6 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { UnitSign } from '../replay/unit-sign';
 import { findPiece, findSecond, findTicks, findTimes, toPercent } from './chart-scale';
 import { drawCurve } from './draw-curve';
 import { formatWhole } from './format-number';
@@ -30,6 +31,21 @@ export interface ChartLine {
   values: readonly number[];
 }
 
+/** The death of a player. */
+export interface ChartDeath {
+  /** In milliseconds after the pull. */
+  time: number;
+  name: string;
+}
+
+/** With more of them, nobody would listen to all of these names. */
+const MAX_NAMES = 10;
+
+/** In a wipe, many can die at once. All of their names would hide what is above the chart. */
+const MAX_NAMES_AT_POINTER = 3;
+
+const NAME_LIST = new Intl.ListFormat('en-GB');
+
 /** In pixels. A pointer that moves less while it is pressed only clicks. */
 const MIN_DRAG = 5;
 
@@ -39,14 +55,21 @@ const MAIN_BUTTON = 1;
 /**
  * Shows how much there was during a fight, such as the damage per second. It can compare several players,
  * with a line for each. Their colors are not easy to tell apart for everybody, so a name also highlights its
- * line. The visitor can choose a part of the fight, by dragging on the chart or with the slider under it.
+ * line. A sign marks each death. The visitor can choose a part of the fight, by dragging on the chart or with the slider under it.
  */
 @Component({
   selector: 'app-time-chart',
+  imports: [UnitSign],
   template: `
     <figure #figure tabindex="-1">
       <figcaption>
         <b>{{ label() }}</b>
+        @if (deaths().length > 0) {
+          <small>
+            <app-unit-sign [isDead]="true" color="var(--loss)" />
+            {{ deaths().length === 1 ? '1 death' : deaths().length + ' deaths' }}
+          </small>
+        }
         @if (isWhole()) {
           <span>Drag to choose a part of the fight</span>
         } @else {
@@ -104,6 +127,11 @@ const MAIN_BUTTON = 1;
             />
           }
         </svg>
+        @for (death of deaths(); track $index) {
+          <div class="death" [style.left.%]="(100 * death.time) / duration()">
+            <app-unit-sign [isDead]="true" color="var(--loss)" />
+          </div>
+        }
         <div class="outside" [style.right.%]="100 - toPercent(range().from)"></div>
         <div class="outside" [style.left.%]="toPercent(range().to)"></div>
         @if (reading(); as reading) {
@@ -122,6 +150,9 @@ const MAIN_BUTTON = 1;
               <b>{{ reading.values[0] }}</b>
             }
             at {{ formatTime(reading.time) }}
+            @if (reading.deaths) {
+              · {{ reading.deaths }}
+            }
           </p>
         }
       </div>
@@ -169,6 +200,32 @@ const MAIN_BUTTON = 1;
       gap: 0 1rem;
       align-items: center;
       justify-content: space-between;
+    }
+    small {
+      display: flex;
+      gap: 0.375rem;
+      align-items: center;
+      margin-right: auto;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+    app-unit-sign {
+      flex: none;
+      width: 0.625rem;
+      height: 0.625rem;
+    }
+    /* The sign is at the top, where the lines of the chart rarely are. */
+    .death {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 1px dashed var(--loss);
+    }
+    .death app-unit-sign {
+      position: absolute;
+      top: 0;
+      left: -0.5px;
+      translate: -50%;
     }
     /* As high as the button, which comes during a drag. Otherwise, it would move the chart. */
     figcaption span {
@@ -290,12 +347,15 @@ const MAIN_BUTTON = 1;
       background: var(--accent);
       translate: -50% -50%;
     }
+    /* On a phone, it can need a second line for who died. */
     p {
       position: absolute;
       bottom: 100%;
+      width: max-content;
+      max-width: 100%;
       margin: 0;
+      background: var(--surface);
       color: var(--text-muted);
-      white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
     p b {
@@ -371,6 +431,8 @@ export class TimeChart {
   /** The duration of the fight, in milliseconds. */
   readonly duration = input.required<number>();
   readonly range = model.required<TimeRange>();
+  /** In the order of the fight. */
+  readonly deaths = input<readonly ChartDeath[]>([]);
 
   protected readonly formatTime = formatTime;
   protected readonly formatWhole = formatWhole;
@@ -410,7 +472,7 @@ export class TimeChart {
       const text = `highest at ${formatTime(time)}, with ${formatWhole(value)}`;
       return name === undefined ? text : `${name} ${text}`;
     });
-    return `${this.label()}: ${highest.join('; ')}`;
+    return `${this.label()}: ${highest.join('; ')}${this.listDeaths()}`;
   });
 
   /** Where the pointer is, in seconds after the pull. */
@@ -432,6 +494,7 @@ export class TimeChart {
       piece,
       ...this.placePiece(piece, pieces),
       values: lines.map(({ values }) => formatWhole(values[piece] ?? 0)),
+      deaths: this.nameDeaths(piece, pieces),
     };
   });
 
@@ -465,6 +528,27 @@ export class TimeChart {
   private placePiece(index: number, pieces: number) {
     const part = (index + 0.5) / pieces;
     return { time: (part * this.duration()) / 1000, x: 100 * part };
+  }
+
+  /** Who died in a piece of the fight, such as `Ilvara and Morthan died`. Empty if nobody did. */
+  private nameDeaths(piece: number, pieces: number): string {
+    const names = this.deaths()
+      .filter(({ time }) => findPiece(time, this.duration(), pieces) === piece)
+      .map(({ name }) => name);
+    const rest = names.length - MAX_NAMES_AT_POINTER;
+    const parts = names.slice(0, MAX_NAMES_AT_POINTER);
+    if (rest > 0) {
+      parts.push(`${formatWhole(rest)} more`);
+    }
+    return parts.length > 0 ? `${NAME_LIST.format(parts)} died` : '';
+  }
+
+  /** Such as `. Deaths: Ilvara at 0:32, Morthan at 1:05`. Empty if nobody died. */
+  private listDeaths(): string {
+    const names = this.deaths().map(({ name, time }) => `${name} at ${formatTime(time / 1000)}`);
+    const rest = names.length - MAX_NAMES;
+    const more = rest > 0 ? ` and ${formatWhole(rest)} more` : '';
+    return names.length > 0 ? `. Deaths: ${names.slice(0, MAX_NAMES).join(', ')}${more}` : '';
   }
 
   protected isFaded(id: string): boolean {

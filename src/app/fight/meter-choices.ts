@@ -14,10 +14,16 @@ const SAVE_DELAY = 300;
 /** With more lines, nobody could follow a single one of them. `styles.css` has a color for each. */
 export const MAX_COMPARED = 6;
 
+/** One of several things, such as a player. */
+export interface ChoiceOption extends FilterOption {
+  /** Whether this stands for several of them, so that a table can still tell them apart. */
+  hasSeveral?: boolean;
+}
+
 /** Something that the visitor can choose one of, such as the players. */
 export interface Filter {
   grouping: Grouping;
-  options: FilterOption[];
+  options: ChoiceOption[];
 }
 
 interface Settings {
@@ -89,7 +95,9 @@ export class MeterChoices {
   readonly grouping = computed(() => {
     const by = this.address.choices().get('by');
     const chosen = this.filters().find(({ grouping }) => grouping === by)?.grouping;
-    const open = this.filters().flatMap(({ grouping, choice }) => (choice ? [] : grouping));
+    const open = this.filters().flatMap(({ grouping, choice }) =>
+      isSingle(choice) ? [] : grouping,
+    );
     const usual = this.settings.rows();
     return chosen ?? open.find((grouping) => grouping === usual) ?? open[0] ?? usual;
   });
@@ -97,8 +105,9 @@ export class MeterChoices {
   /** What tells more about a single row: something else that the visitor did not choose one of yet. */
   private readonly nextGrouping = computed(
     () =>
-      this.filters().find(({ grouping, choice }) => grouping !== this.grouping() && !choice)
-        ?.grouping,
+      this.filters().find(
+        ({ grouping, choice }) => grouping !== this.grouping() && !isSingle(choice),
+      )?.grouping,
   );
 
   /** In milliseconds. */
@@ -183,17 +192,27 @@ export class MeterChoices {
    * and none if the visitor chose one of everything.
    */
   linkTo(id: string, grouping = this.grouping()): Params | undefined {
-    const options = this.filters().find((filter) => filter.grouping === grouping)?.options;
-    const isOption = options?.some((option) => option.id === id);
-    return isOption && this.nextGrouping() ? this.choicesFor(grouping, id) : undefined;
+    return this.findOption(grouping, id) && this.nextGrouping()
+      ? this.choicesFor(grouping, id)
+      : undefined;
   }
 
   /** Changes to another grouping if the table would only have the one that the visitor chose. */
   private choicesFor(grouping: Grouping, id?: string): Params {
-    const isAlone = id !== undefined && grouping === this.grouping();
+    const isAlone = grouping === this.grouping() && isSingle(this.findOption(grouping, id));
     const next = isAlone ? this.nextGrouping() : undefined;
     return { [grouping]: id, by: next ?? this.grouping() };
   }
+
+  private findOption(grouping: Grouping, id?: string): ChoiceOption | undefined {
+    const options = this.filters().find((filter) => filter.grouping === grouping)?.options;
+    return options?.find((option) => option.id === id);
+  }
+}
+
+/** Whether a table of what the visitor chose would only have a single row. */
+function isSingle(choice?: ChoiceOption): boolean {
+  return choice !== undefined && !choice.hasSeveral;
 }
 
 /** The first number from 1 that is not among these. */

@@ -1,8 +1,11 @@
 import { Component, computed, input } from '@angular/core';
+import type { Fight } from '../combat-log/fight';
+import { findDeaths } from '../combat-log/find-deaths';
 import { FilterSelect } from '../shared/filter-select';
 import type { Grouping } from './group-hits';
 import { LinkGroup } from './link-group';
 import { MAX_COMPARED, type MeterChoices } from './meter-choices';
+import { namePlayer } from './name-player';
 import { PlayerPicker } from './player-picker';
 import { type ChartLine, TimeChart } from './time-chart';
 
@@ -54,6 +57,7 @@ export const GROUPING_NAMES: GroupingNames = {
         [label]="chart.label"
         [lines]="chart.lines"
         [duration]="choices.duration()"
+        [deaths]="deaths()"
         [(range)]="choices.range"
       />
       <app-link-group
@@ -95,6 +99,7 @@ export const GROUPING_NAMES: GroupingNames = {
   `,
 })
 export class MeterView {
+  readonly fight = input.required<Fight>();
   readonly choices = input.required<MeterChoices>();
   readonly names = input(GROUPING_NAMES);
   /** What the table is about, such as the damage. */
@@ -107,6 +112,15 @@ export class MeterView {
   readonly note = input<string>();
 
   protected readonly max = MAX_COMPARED;
+  /** All of them, whatever the visitor chose. A death explains much of what the others do next. */
+  protected readonly deaths = computed(() => {
+    const { players } = this.fight();
+    const names = new Map(players.map(({ guid, name }) => [guid, name]));
+    return findDeaths(this.fight()).map(({ time, player }) => ({
+      time,
+      name: namePlayer(names.get(player)),
+    }));
+  });
   /** The GUIDs of the players that the chart compares. */
   protected readonly compared = computed(() =>
     this.choices()

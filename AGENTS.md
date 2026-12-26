@@ -42,6 +42,12 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Compare spells, creatures, encounters and places by ID. Their names are in the language of the game.
 - Visitors keep their logs when the site changes. Whatever you change in `pack-fight.ts` or in `src/app/library/`, the site must still read the logs that earlier versions stored.
 
+## Avoidable damage
+
+- `avoidable-attacks.ts` has the attacks of each encounter that players can avoid, and explains what belongs there. Take the strategy from a guide that appeared after the raid opened, not from the Classic version of a boss.
+- The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log.
+- Look at a clean kill. An attack that hits everybody there is not avoidable.
+
 ## Spell icons
 
 - `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs to it.

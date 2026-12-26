@@ -36,6 +36,7 @@ type ActionRow = MeterRow & ActionSums;
     <h2 class="visually-hidden">{{ view.name }}</h2>
     <app-link-group [label]="view.question" [options]="sides()" [current]="side().id" />
     <app-meter-view
+      [fight]="fight()"
       [choices]="choices"
       [names]="names()"
       [amount]="view.name"
