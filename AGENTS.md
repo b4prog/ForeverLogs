@@ -41,6 +41,12 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Compare spells, creatures, encounters and places by ID. Their names are in the language of the game.
 - Visitors keep their logs when the site changes. Whatever you change in `pack-fight.ts` or in `src/app/library/`, the site must still read the logs that earlier versions stored.
 
+## Rooms
+
+- `src/app/room/` has a drawing of the room of each raid boss, and `room.ts` documents what a drawing has. `draw-floor.ts` draws any other room from where the players were, so a new raid works before somebody draws its rooms.
+- The drawings are our own outlines, with the places and sizes measured on the maps of Warcraft Logs' replays. Never add such a map, or any other picture of the game, to the repository.
+- After a change to a drawing, run `make check-logs`. It tells how much of the positions in the local logs is on the floor.
+
 ## Angular
 
 - Components are standalone and use `OnPush` by default. Set neither explicitly.

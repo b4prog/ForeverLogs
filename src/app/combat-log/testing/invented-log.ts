@@ -48,10 +48,11 @@ export function unit(guid: string, flags = guid.startsWith('Player-') ? '0x512' 
 
 export function state(
   unitFields: string,
-  { owner = NO_GUID, health = 900, level = 63 } = {},
+  { owner = NO_GUID, health = 900, level = 63, x = 1, y = 2 } = {},
 ): string {
   const [guid] = unitFields.split(',');
-  return [guid, owner, health, '1000,0,0,0,0,0,0,0,0,0,0,1.00,2.00,0,3.0', level].join();
+  const place = `${x.toFixed(2)},${y.toFixed(2)},0,3.0`;
+  return [guid, owner, health, '1000,0,0,0,0,0,0,0,0,0,0', place, level].join();
 }
 
 export const FROSTBOLT = '116,"Frostbolt",16';

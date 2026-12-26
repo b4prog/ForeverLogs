@@ -159,3 +159,20 @@ test('shows what led to a death, also after a refresh', async ({ page }) => {
   await page.reload();
   await expect(recap).toBeVisible();
 });
+
+test('draws the room of all tries at its scale, also on a narrow screen', async ({ page }) => {
+  const drawing = page.getByRole('img', { name: 'The room of Frost Warden, 64 by 25 yards' });
+  const bar = page.getByText('20 yards').locator('div');
+  const widthOf = (locator: Locator) =>
+    locator.evaluate((element) => element.getBoundingClientRect().width);
+  await openKill(page);
+  await page.getByRole('link', { name: 'Room' }).click();
+  await expect(drawing).toBeVisible();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    // The drawing has 5 yards more on each side.
+    const pixelsPerYard = (await widthOf(drawing)) / 74;
+    expect((await widthOf(bar)) / pixelsPerYard).toBeCloseTo(20);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
