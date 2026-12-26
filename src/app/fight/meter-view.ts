@@ -38,6 +38,9 @@ export const GROUPING_NAMES: GroupingNames = {
         }
         @if (choices.comparable().length > 1 || compared().length > 0) {
           <app-player-picker
+            label="Compare on the chart"
+            nobody="No players"
+            clearLabel="Stop comparing"
             [players]="choices.comparable()"
             [selected]="compared()"
             [max]="max"

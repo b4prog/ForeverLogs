@@ -19,6 +19,17 @@
   --gain: light-dark(#017c5d, #4bbf9d);
   /* What is around the floor, in the drawing of a room. */
   --solid: light-dark(#e6eaf0, #0f131a);
+  /*
+   * The areas of a heatmap, by the part of the time that they have: green for the least time in a place,
+   * yellow in between and red for the most. People who are color blind can tell the red from the green by
+   * how light it is. The edge is around all of them, because the green alone hardly stands out.
+   */
+  --heat-95: light-dark(#7cc98c, #1d5e40);
+  --heat-80: light-dark(#bcdc6a, #6f8f2c);
+  --heat-60: light-dark(#ffd52e, #e6cb3c);
+  --heat-40: light-dark(#f28a2e, #f2902f);
+  --heat-20: light-dark(#b8141b, #e8352e);
+  --heat-edge: light-dark(#2c8a4b, #46ab70);
   /* Behind the name of a spell that somebody casts. So close to a surface that it cannot flash. */
   --cast: light-dark(#ffe7b5, #4d3f1f);
   /* The classes of the game, for marks such as bars and not for text: these reach a contrast of 3. */

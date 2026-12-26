@@ -3,7 +3,7 @@ import type { Params } from '@angular/router';
 import type { Player } from '../combat-log/fight';
 import type { FilterOption } from '../shared/filter-select';
 import type { Grouping } from './group-hits';
-import { namePlayer } from './name-player';
+import { namePlayer, sortNamed } from './name-player';
 import { PageAddress } from './page-address';
 import type { ChartLine } from './time-chart';
 import { isSameRange, isWholeFight, readRange, writeRange } from './time-range';
@@ -53,9 +53,7 @@ export class MeterChoices {
   /** The players that the chart can compare, by name. None if the view has nothing to filter by player. */
   readonly comparable = computed(() => {
     const hasPlayers = this.filters().some(({ grouping }) => grouping === 'player');
-    return (hasPlayers ? this.settings.players() : [])
-      .filter(({ name }) => name !== undefined)
-      .sort((player, other) => namePlayer(player.name).localeCompare(namePlayer(other.name)));
+    return hasPlayers ? sortNamed(this.settings.players()) : [];
   });
   /** The players that the chart compares, in the order in which the visitor chose them. */
   readonly compared = computed(() => {

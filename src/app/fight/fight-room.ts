@@ -1,17 +1,40 @@
 import { Component, computed, input, resource } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
+import { HeatmapStage } from '../heatmap/heatmap-stage';
 import type { StoredLog } from '../library/stored-log';
 import { openRoom } from '../room/open-room';
-import { ReplayStage } from './replay-stage';
+import { ReplayStage } from '../replay/replay-stage';
 
-/** Opens the room of a fight, and plays the fight in it. */
+/** A view of a fight that needs its room. */
+export interface RoomAnalysis {
+  /** What the address of the page has. */
+  id: 'replay' | 'heatmap';
+  name: string;
+}
+
+/** In the order in which the page of a try links to them. */
+export const ROOM_VIEWS: readonly RoomAnalysis[] = [
+  { id: 'replay', name: 'Replay' },
+  { id: 'heatmap', name: 'Heatmap' },
+];
+
+/** Opens the room of a fight, and shows in it what happened there. */
 @Component({
-  selector: 'app-replay-view',
-  imports: [ReplayStage],
+  selector: 'app-fight-room',
+  imports: [HeatmapStage, ReplayStage],
   template: `
-    <h2 class="visually-hidden">Replay</h2>
+    <h2 class="visually-hidden">{{ view().name }}</h2>
     @if (room.hasValue()) {
-      <app-replay-stage [fight]="fight()" [room]="room.value()" />
+      @let id = view().id;
+      @switch (id) {
+        @case ('replay') {
+          <app-replay-stage [fight]="fight()" [room]="room.value()" />
+        }
+        @case ('heatmap') {
+          <app-heatmap-stage [fight]="fight()" [room]="room.value()" />
+        }
+        @default never;
+      }
       @if (!room.value().frame) {
         <p>
           ForeverLogs does not know this room yet, so the drawing shows the ground that the raid
@@ -34,17 +57,18 @@ import { ReplayStage } from './replay-stage';
     }
   `,
 })
-export class ReplayView {
+export class FightRoom {
   readonly fight = input.required<Fight>();
   /** The log that has the fight. */
   readonly log = input.required<StoredLog>();
+  readonly view = input.required<RoomAnalysis>();
 
   protected readonly room = resource({
     params: () => ({ log: this.log(), encounterId: this.fight().encounterId }),
     loader: ({ params }) => openRoom(params.log, params.encounterId),
   });
 
-  /** Tells why there is no replay to see. */
+  /** Tells why there is nothing to see. */
   protected readonly message = computed(() => {
     if (this.room.isLoading()) {
       return 'Drawing the room…';

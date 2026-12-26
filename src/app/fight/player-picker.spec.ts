@@ -9,11 +9,14 @@ describe('PlayerPicker', () => {
     { guid: 'c', name: 'Sorrel-Reedbrook-Normal-EU' },
   ];
 
-  async function render(selected: string[]) {
+  async function render(selected: string[], max = 2) {
     const fixture = TestBed.createComponent(PlayerPicker);
+    fixture.componentRef.setInput('label', 'Compare on the chart');
+    fixture.componentRef.setInput('nobody', 'No players');
+    fixture.componentRef.setInput('clearLabel', 'Stop comparing');
     fixture.componentRef.setInput('players', PLAYERS);
     fixture.componentRef.setInput('selected', selected);
-    fixture.componentRef.setInput('max', 2);
+    fixture.componentRef.setInput('max', max);
     const chosen: string[][] = [];
     fixture.componentInstance.chosen.subscribe((guids) => chosen.push(guids));
     await fixture.whenStable();
@@ -30,6 +33,7 @@ describe('PlayerPicker', () => {
       boxes,
       chosen,
       summary: picker.querySelector('summary'),
+      legend: picker.querySelector('legend')?.textContent.trim(),
       count: picker.querySelector('.field')?.textContent,
       names: [...picker.querySelectorAll('label')].map(({ textContent }) =>
         textContent.replace(/\s+/g, ' ').trim(),
@@ -60,6 +64,13 @@ describe('PlayerPicker', () => {
   it('does not let the visitor choose more players than the chart can show', async () => {
     const { boxes } = await render(['a', 'c']);
     expect(boxes.map(({ disabled }) => disabled)).toEqual([false, true, false]);
+  });
+
+  it('only tells how many players the visitor can choose if there is a limit', async () => {
+    expect((await render(['a', 'c'])).legend).toBe('Up to 2 players');
+    const { legend, boxes } = await render(['a', 'c'], Infinity);
+    expect(legend).toBe('Players');
+    expect(boxes.some(({ disabled }) => disabled)).toBe(false);
   });
 
   it.each([true, false])(

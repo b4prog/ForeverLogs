@@ -18,7 +18,6 @@ import { describeTry, nameTry } from '../library/describe-try';
 import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
-import { ReplayView } from '../replay/replay-view';
 import { ActionMeter } from './action-meter';
 import { ACTION_VIEWS } from './action-view';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
@@ -26,9 +25,8 @@ import { AuraMeter } from './aura-meter';
 import { AURA_VIEWS } from './aura-view';
 import { DeathList } from './death-list';
 import { FightMeter } from './fight-meter';
+import { FightRoom, ROOM_VIEWS } from './fight-room';
 import type { MeterChoices } from './meter-choices';
-
-const REPLAY = { id: 'replay', name: 'Replay' };
 
 /** What the page can show of a try, in the order of its links. */
 const VIEWS = [
@@ -36,13 +34,13 @@ const VIEWS = [
   ...AURA_VIEWS,
   ...ACTION_VIEWS,
   { id: 'deaths', name: 'Deaths' },
-  REPLAY,
+  ...ROOM_VIEWS,
 ];
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, ReplayView, RouterLink],
+  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, FightRoom, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -72,8 +70,8 @@ const VIEWS = [
               <app-aura-meter #meter [fight]="fight.value()" [view]="auraView" />
             } @else if (actionView(); as actionView) {
               <app-action-meter #meter [fight]="fight.value()" [view]="actionView" />
-            } @else if (replayLog(); as replayLog) {
-              <app-replay-view [fight]="fight.value()" [log]="replayLog" />
+            } @else if (room(); as room) {
+              <app-fight-room [fight]="fight.value()" [log]="room.log" [view]="room.view" />
             } @else {
               <app-death-list [fight]="fight.value()" />
             }
@@ -139,11 +137,18 @@ export class FightPage {
   protected readonly actionView = computed(() =>
     ACTION_VIEWS.find(({ id }) => id === this.view().id),
   );
-  /** Has every try in the same room. Missing for a view that is not the replay. */
-  protected readonly replayLog = computed(() => (this.view() === REPLAY ? this.log() : undefined));
+  /** The log has every try in the same room. Missing for a view that is not about where everybody was. */
+  protected readonly room = computed(() => {
+    const view = ROOM_VIEWS.find(({ id }) => id === this.view().id);
+    const log = this.log();
+    return view && log && { view, log };
+  });
 
   private readonly nav = viewChild<ElementRef<HTMLElement>>('nav');
-  /** Missing for the deaths and the replay, which only have the part of the fight that the address has. */
+  /**
+   * Missing for the deaths, the replay and the heatmap, which only have the part of the fight that the
+   * address has.
+   */
   private readonly meter = viewChild<Pick<MeterChoices, 'rangeChoices'>>('meter');
   /**
    * The links to the views. The player and the part of the fight stay, and the other choices only fit the
