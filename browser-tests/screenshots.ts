@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { RAID_FILE } from './invented-raid';
 
 const FOLDER = join(__dirname, '../docs');
@@ -13,6 +13,26 @@ const VIEWS = [
   { id: 'deaths', choices: '&death=0', content: 'app-death-recap' },
   { id: 'replay', choices: '&at=118.1', content: 'app-replay-stage' },
 ];
+
+/**
+ * Waits for the icons of the game that are in the window. The others only load once they are in sight. A
+ * class whose icon does not come fails here, instead of having our own drawing in the picture.
+ */
+async function waitForIcons(page: Page): Promise<void> {
+  const countMissing = () =>
+    page.locator('app-class-icon, app-wowhead-picture img').evaluateAll((elements) => {
+      const visible = elements.filter((element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        // A closed list, such as the one of the players to compare, also has a place.
+        return element.checkVisibility() && bottom > 0 && top < window.innerHeight;
+      });
+      return visible.filter((element) => {
+        const image = element.matches('img') ? element : element.querySelector('img');
+        return !(image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0);
+      }).length;
+    });
+  await expect.poll(countMissing).toBe(0);
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme, () => {
@@ -34,6 +54,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           links.style.scrollMarginTop = '1rem';
           links.scrollIntoView();
         });
+        await waitForIcons(page);
         await page.screenshot({ path: join(FOLDER, `${id}-${colorScheme}.png`) });
       }
     });

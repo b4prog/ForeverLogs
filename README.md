@@ -31,7 +31,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
   <img src="docs/deaths-light.png" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
 </picture>
 
-Nobody in these pictures is real: the raid and its fight are invented. The site shows the icons of the game where these pictures have a plain sign for a spell or a drawing of our own for a class.
+Nobody in these pictures is real: the raid and its fight are invented. The icons of the spells and the classes belong to Blizzard, and the license of this project does not cover them.
 
 ## Development
 
@@ -76,7 +76,7 @@ make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"
 
 ### Spell icons
 
-The site shows the icon of each spell next to its name. The pictures belong to Blizzard, so this repository does not have them: the browser of the visitor loads them from Wowhead. `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell. For a spell that it does not have, the site asks Wowhead with the ID of the spell, and remembers the answer in the browser. Without Wowhead, each spell has the same plain sign.
+The site shows the icon of each spell next to its name. The pictures belong to Blizzard, so this repository only has them in the screenshots above: the browser of the visitor loads them from Wowhead. `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell. For a spell that it does not have, the site asks Wowhead with the ID of the spell, and remembers the answer in the browser. Without Wowhead, each spell has the same plain sign.
 
 `make spell-icons` finds the spells in the fights of your own logs, asks Wowhead for those that the list does not have, and adds them. The list only gets the IDs of spells and the names of icons, so you can commit it. As with `make check-logs`, you can give it another folder.
 

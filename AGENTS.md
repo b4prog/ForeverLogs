@@ -7,7 +7,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
 - Test data must be invented or anonymized.
 - Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exceptions are the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon, and the name of the icon of a spell or a class, which loads its picture from there. Never send anything else with them, such as a cookie or the address of the page.
-- Never add Blizzard artwork or other game files to the repository. The icons of spells and classes come from Wowhead when a visitor needs them, and the pictures of the README do not have them.
+- Never add Blizzard artwork or other game files to the repository. The icons of spells and classes come from Wowhead when a visitor needs them. The only exception is the pictures of the README in `docs/`, which show the site with these icons.
 
 ## Workflow
 
