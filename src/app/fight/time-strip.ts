@@ -7,6 +7,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { SpellIcon } from '../spell-icon/spell-icon';
 import { findSecond, toPercent } from './chart-scale';
 import type { TimeRange } from './time-range';
 import type { Timeline } from './timeline';
@@ -17,6 +18,7 @@ import type { Timeline } from './timeline';
  */
 @Component({
   selector: 'app-time-strip',
+  imports: [SpellIcon],
   template: `
     <div (pointerdown)="point($event)" (pointermove)="point($event)" (pointerleave)="leave($event)">
       <div #strip class="strip">
@@ -53,7 +55,11 @@ import type { Timeline } from './timeline';
       @if (reading(); as reading) {
         @let place = toPlace(reading.second);
         <p aria-hidden="true" [style.left.%]="place" [style.translate]="-place + '%'">
-          <b>{{ reading.title }}</b> {{ reading.text }}
+          <b>{{ reading.title }}</b>
+          @if (reading.spellId !== undefined) {
+            &ngsp;<app-spell-icon [spellId]="reading.spellId" />
+          }
+          {{ reading.text }}
         </p>
       }
     </div>

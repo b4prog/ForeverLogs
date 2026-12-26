@@ -121,6 +121,11 @@ describe('AuraMeter', () => {
     };
   }
 
+  it('has an icon for each buff', async () => {
+    const page = await render(BUFFS);
+    expect(document.querySelectorAll('.name app-spell-icon')).toHaveLength(page.rows().length);
+  });
+
   it('shows the buffs of the raid and of its pets', async () => {
     const page = await render(BUFFS);
     expect(page.heading()).toEqual(['Buffs']);

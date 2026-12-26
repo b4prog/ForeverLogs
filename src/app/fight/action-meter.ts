@@ -135,7 +135,12 @@ export class ActionMeter {
     const undone = this.undone()?.text ?? '';
     return collect(this.actions(), (action) => this.nameOf(action, grouping)).map(
       ({ name, things }) => {
-        const marks = things.map((action) => ({ ...action, text: this.describe(action) }));
+        const isKnown = this.known().has('ability');
+        const marks = things.map((action) => ({
+          ...action,
+          text: this.describe(action),
+          spellId: isKnown ? undefined : action.spell.id,
+        }));
         return { name, actions: things, timeline: new MarkTimeline(marks, undone, duration) };
       },
     );
@@ -144,8 +149,9 @@ export class ActionMeter {
   /** What the visitor chose of a part of the fight. */
   protected readonly rows = computed(() => {
     const rows = this.groups().map(({ name, actions, timeline }): ActionRow => {
-      const { id, detail, playerClass } = name;
-      const row = { id, name: name.name, detail, color: classColor(playerClass), timeline };
+      const { id, detail, playerClass, spellId } = name;
+      const color = classColor(playerClass);
+      const row = { id, name: name.name, detail, spellId, color, timeline };
       return { ...row, link: this.choices.linkTo(id), ...this.addUp(actions) };
     });
     return rows.filter(({ count, undone }) => count + undone > 0);

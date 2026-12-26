@@ -2,6 +2,7 @@ import type { Player } from '../combat-log/fight';
 import type { Hit } from '../combat-log/hit';
 import type { Spell, Unit } from '../combat-log/log-event';
 import { BOSS, IMP, MAGE, OTHER_BOSS, WARLOCK, WOLF } from '../combat-log/testing/invented-log';
+import { NO_SPELL } from '../spell-icon/no-spell';
 import { addGroups, groupHits, type Grouping } from './group-hits';
 
 /** The fight lists this player without a name. */
@@ -57,6 +58,18 @@ describe('groupHits', () => {
     expect(group('player', hit({ player: undefined, pet: imp }))).toEqual([
       ['Unknown player', 100, 1],
     ]);
+  });
+
+  it('gives an ability the icon of its first spell, and none to anything else', () => {
+    const hits = [
+      hit({ spell: spell(1680, 'Whirlwind') }),
+      hit({ spell: spell(462891, 'Whirlwind') }),
+      hit({}),
+    ];
+    const list = (grouping: Grouping) =>
+      groupHits(hits, grouping, players).map(({ spellId }) => spellId);
+    expect(list('ability')).toEqual([1680, NO_SPELL]);
+    expect(list('player')).toEqual([undefined]);
   });
 
   it('puts the spells with the same name together, but not those of a pet', () => {

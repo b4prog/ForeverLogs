@@ -67,6 +67,11 @@ check: format-check lint test build test-browser ## Run everything that CI runs
 check-logs: ## List the tries in your own logs and report problems
 	node tools/check-logs.mjs "$(LOGS)"
 
+.PHONY: spell-icons
+spell-icons: $(MODULES) ## Add the spells of your own logs to the list of icons
+	node tools/find-spell-icons.mjs "$(LOGS)"
+	npx prettier --write src/app/spell-icon/spell-icons.json
+
 .PHONY: clean
 clean: ## Remove every generated file, dependencies included
 	rm -rf .angular coverage dist node_modules out-tsc test-results

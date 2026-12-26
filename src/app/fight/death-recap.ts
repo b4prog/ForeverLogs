@@ -7,7 +7,8 @@ import {
   type HealthChange,
   RECAP_LENGTH,
 } from '../combat-log/find-deaths';
-import { listDetails, nameChange, nameSource } from './describe-change';
+import { SpellIcon } from '../spell-icon/spell-icon';
+import { listDetails, nameChange, nameSource, spellOf } from './describe-change';
 import { formatChange, formatDecimal, formatPercentage, formatWhole } from './format-number';
 import { nameGroup } from './group-hits';
 
@@ -20,7 +21,7 @@ const TRENDS = new Map([
 /** Shows what led to a death: what changed the health of the player in the last 10 seconds. */
 @Component({
   selector: 'app-death-recap',
-  imports: [RouterLink],
+  imports: [RouterLink, SpellIcon],
   template: `
     <table [attr.aria-label]="label()">
       <thead>
@@ -39,6 +40,7 @@ const TRENDS = new Map([
             <td class="ability">
               <div>
                 <span>
+                  <app-spell-icon [spellId]="row.spellId" />
                   {{ row.name }}
                   @if (row.source; as source) {
                     <span class="detail">from {{ source }}</span>
@@ -112,6 +114,9 @@ const TRENDS = new Map([
       gap: 0 1rem;
       align-items: baseline;
       justify-content: space-between;
+    }
+    app-spell-icon {
+      margin-right: 0.25rem;
     }
     .detail,
     p {
@@ -204,6 +209,7 @@ export class DeathRecap {
     const difference = measureChange(change);
     return {
       seconds: formatDecimal((end - time) / 1000),
+      spellId: spellOf(change),
       name: nameChange(change, this.players()),
       source: nameSource(change, this.players()),
       details: listDetails(change).join(', '),

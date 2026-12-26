@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { CastMoment, CastState } from '../combat-log/cast-track';
+import { SpellIcon } from '../spell-icon/spell-icon';
 
 /** In milliseconds. For this long, a cast that a unit has just finished stands out. */
 const GLOW = 1000;
@@ -24,12 +25,16 @@ const NOTES: Readonly<Partial<Record<CastState, string>>> = {
  */
 @Component({
   selector: 'app-cast-bar',
+  imports: [SpellIcon],
   host: { '[class]': 'cast()?.state' },
   template: `
     @if (cast(); as cast) {
       <span class="bar" [style.background-size]="filling()" [style.opacity]="glow()"></span>
       &ngsp;<span class="spells">
-        <span class="visually-hidden">{{ verbs[cast.state] }}</span> {{ spells() }}
+        <span class="visually-hidden">{{ verbs[cast.state] }}</span>
+        @for (spell of cast.spells; track spell.id; let isLast = $last) {
+          &ngsp;<app-spell-icon [spellId]="spell.id" />&ngsp;{{ spell.name }}{{ isLast ? '' : ',' }}
+        }
       </span>
       @if (notes[cast.state]; as note) {
         <span class="note">{{ note }}</span>
@@ -95,7 +100,6 @@ export class CastBar {
 
   protected readonly verbs = VERBS;
   protected readonly notes = NOTES;
-  protected readonly spells = computed(() => this.cast()?.spells.join(', '));
   /** The size of the filling, which does not move anything else on the page. */
   protected readonly filling = computed(
     () => `${(100 * (this.cast()?.progress ?? 0)).toFixed(1)}% 100%`,

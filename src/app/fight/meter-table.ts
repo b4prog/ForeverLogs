@@ -12,6 +12,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
+import { SpellIcon } from '../spell-icon/spell-icon';
 import type { TimeRange } from './time-range';
 import { TimeStrip } from './time-strip';
 import type { Timeline } from './timeline';
@@ -22,6 +23,8 @@ export interface MeterRow {
   name: string;
   /** What else tells the row apart, such as the class of the player. */
   detail?: string;
+  /** The spell that gives the row its icon, or `NO_SPELL`. Missing if the row is no ability. */
+  spellId?: number;
   /** The color of the bar or of the timeline, as CSS has it. */
   color?: string;
   /** What happened when. It takes the place of the bar. */
@@ -51,7 +54,7 @@ const NAMES = -1;
  */
 @Component({
   selector: 'app-meter-table',
-  imports: [RouterLink, TimeStrip],
+  imports: [RouterLink, SpellIcon, TimeStrip],
   template: `
     <div #region role="region" tabindex="-1" [attr.aria-label]="label()">
       <table>
@@ -79,6 +82,9 @@ const NAMES = -1;
             <tr>
               <th scope="row">
                 <span class="name">
+                  @if (row.spellId !== undefined) {
+                    <app-spell-icon [spellId]="row.spellId" />
+                  }
                   @if (row.link; as link) {
                     <a
                       [routerLink]="[]"
@@ -249,6 +255,9 @@ const NAMES = -1;
       max-width: calc(60cqw - 1.25rem);
       overflow-wrap: anywhere;
       white-space: normal;
+    }
+    app-spell-icon {
+      margin-right: 0.5rem;
     }
     .detail {
       margin-left: 0.25rem;

@@ -94,6 +94,8 @@ describe('DeathList', () => {
             `${style.width} ${className}`.trim(),
           ),
         ),
+      /** How many spells have an icon, or the sign of those that have none. */
+      icons: () => page.querySelectorAll('app-spell-icon').length,
       note: () => texts(page, 'app-death-recap p:not(:has(a))'),
       links: () =>
         [...page.querySelectorAll('app-death-recap a')].map((link) => [
@@ -129,6 +131,13 @@ describe('DeathList', () => {
       },
     };
   }
+
+  it('has an icon for the cause of each death, and for each line of an open one', async () => {
+    const { icons, deaths, recap, toggle } = await render();
+    expect(icons()).toBe(deaths().length);
+    await toggle(0);
+    expect(icons()).toBe(deaths().length + recap().length);
+  });
 
   it('lists who died, when and of what', async () => {
     const page = await render();

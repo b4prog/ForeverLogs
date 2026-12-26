@@ -2,6 +2,7 @@ import type { CastPhase, CastState } from './cast-track';
 import type { Fight } from './fight';
 import { AUTO_SHOT, type Cast, findCasts } from './find-casts';
 import { findChannelEnds } from './find-channels';
+import type { Spell } from './log-event';
 
 /** In milliseconds. The replay names a spell for this long, unless the unit casts another one. */
 const RECENT = 3000;
@@ -90,9 +91,9 @@ function describe({ cast, end, castTime }: Entry, others: readonly Entry[]): Cas
     ? { state: 'channeling' as const }
     : { state: 'casting' as const, castTime };
   const state = findOutcome(cast);
-  const spells = state === 'finished' ? nameSpells(cast, others) : [cast.spell.name];
+  const spells = state === 'finished' ? listSpells(cast, others) : [cast.spell];
   return [
-    { ...work, from, to: end, since: from, spells: [cast.spell.name] },
+    { ...work, from, to: end, since: from, spells: [cast.spell] },
     { state, from: end, to: since + RECENT, since, spells },
   ];
 }
@@ -104,10 +105,10 @@ function findOutcome({ isFinished, interrupt }: Cast): CastState {
   return isFinished ? 'finished' : 'unfinished';
 }
 
-/** Names a spell, after those that the unit finished at nearly the same time. */
-function nameSpells(cast: Cast, others: readonly Entry[]): string[] {
+/** Gives a spell, after those with other names that the unit finished at nearly the same time. */
+function listSpells(cast: Cast, others: readonly Entry[]): Spell[] {
   const casts = others
     .map((other) => other.cast)
     .filter((other) => findOutcome(other) === 'finished' && cast.time - other.time <= AT_ONCE);
-  return [...new Set([...casts, cast].map(({ spell }) => spell.name))];
+  return [...new Map([...casts, cast].map(({ spell }) => [spell.name, spell])).values()];
 }

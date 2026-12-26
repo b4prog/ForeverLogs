@@ -1,4 +1,5 @@
 import { countUntil } from '../shared/count-until';
+import type { Spell } from './log-event';
 
 /**
  * What a unit does with a spell:
@@ -18,8 +19,8 @@ export interface CastPhase {
   /** As `from`. */
   to: number;
   state: CastState;
-  /** The names in the language of the game. It has several if the unit cast them at nearly the same time. */
-  spells: readonly string[];
+  /** Several if the unit cast them at nearly the same time. Each has another name. */
+  spells: readonly Spell[];
   /** When the unit began or did this, as `from`. That is sooner than `from` once a channel is over. */
   since: number;
   /**

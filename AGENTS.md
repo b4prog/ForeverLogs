@@ -6,8 +6,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
 - Test data must be invented or anonymized.
-- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser.
-- Never add Blizzard artwork or other game files to the repository.
+- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exception is the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon. Never send anything else with it, such as a cookie or the address of the page.
+- Never add Blizzard artwork or other game files to the repository. The icons of spells come from Wowhead when a visitor needs them, and the pictures of the README do not have them.
 
 ## Workflow
 
@@ -41,6 +41,12 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - `fight.ts` documents what the site keeps of a log: the fights, and nothing else. If the analysis needs something from outside of a fight, add it to `Fight`.
 - Compare spells, creatures, encounters and places by ID. Their names are in the language of the game.
 - Visitors keep their logs when the site changes. Whatever you change in `pack-fight.ts` or in `src/app/library/`, the site must still read the logs that earlier versions stored.
+
+## Spell icons
+
+- `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs to it.
+- Show an icon with `<app-spell-icon>`, next to the name of the spell. The icon is hidden from screen readers.
+- The site has to work without Wowhead. The unit tests and the browser tests cannot reach it.
 
 ## Rooms
 

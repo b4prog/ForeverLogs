@@ -152,11 +152,12 @@ export class AuraMeter {
   protected readonly rows = computed(() => {
     const [range, duration] = [this.choices.range(), this.choices.duration()];
     const rows = this.groups().map((group): AuraRow => {
-      const { id, name, detail, playerClass, timeline } = group;
+      const { id, name, detail, playerClass, spellId, timeline } = group;
       return {
         id,
         name,
         detail,
+        spellId,
         color: classColor(playerClass),
         link: this.choices.linkTo(id),
         timeline,
