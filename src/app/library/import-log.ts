@@ -77,7 +77,6 @@ async function storeFights(
   }
   const log: StoredLog = {
     startTime,
-    fileName: file.name,
     fileSize: file.size,
     fights: summaries,
   };

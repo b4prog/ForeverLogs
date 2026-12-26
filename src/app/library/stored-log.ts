@@ -10,7 +10,6 @@ export interface StoredLog {
    * at the same millisecond come from the same recording.
    */
   startTime: number;
-  fileName: string;
   /** In bytes. The file grows until the recording ends. */
   fileSize: number;
   fights: FightSummary[];

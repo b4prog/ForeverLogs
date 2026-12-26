@@ -20,7 +20,6 @@ describe('LogList', () => {
   function storedLog(day: number, fights: Partial<FightSummary>[]): StoredLog {
     return {
       startTime: new Date(2026, 11, day, 20, 59).getTime(),
-      fileName: `WoWCombatLog-12${day.toString()}26_205900.txt`,
       fileSize: 1000,
       fights: fights as FightSummary[],
     };
@@ -252,13 +251,12 @@ describe('LogList', () => {
   });
 
   describe('when the visitor deletes a log', () => {
-    it('asks first, and names the file that brings the log back', async () => {
+    it('asks first, and names the log', async () => {
       await saveLog(barrowDeeps, []);
       const list = await render();
       expect(list.question()).toBeUndefined();
       await list.askToDelete(barrowDeeps);
       expect(list.question()).toContain('The Barrow Deeps, December 14, 2026 at 20:59');
-      expect(list.question()).toContain('WoWCombatLog-121426_205900.txt');
     });
 
     it('keeps the log if the visitor cancels', async () => {

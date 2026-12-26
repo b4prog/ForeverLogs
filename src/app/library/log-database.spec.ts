@@ -10,7 +10,7 @@ describe('log database', () => {
   const [monday, tuesday] = [Date.UTC(2026, 11, 21), Date.UTC(2026, 11, 22)];
 
   function storedLog(startTime: number, fileSize = 1000): StoredLog {
-    return { startTime, fileName: 'WoWCombatLog.txt', fileSize, fights: [] };
+    return { startTime, fileSize, fights: [] };
   }
 
   async function pack(...lines: string[]): Promise<ArrayBuffer> {

@@ -28,9 +28,6 @@ import type { StoredLog } from './stored-log';
     <dialog #dialog [attr.aria-labelledby]="questionId()">
       <h2 [id]="questionId()">Delete this log?</h2>
       <p>{{ name() }}</p>
-      <p>
-        To get it back, you will need its file: <span class="file">{{ log().fileName }}</span>
-      </p>
       @if (hasFailed()) {
         <p role="alert">
           <b>Your browser could not delete this log. Reload this page, then try again.</b>
@@ -82,17 +79,16 @@ import type { StoredLog } from './stored-log';
     h2 {
       margin-top: 0;
     }
-    /* Goes to the next line as a whole, unless the name is longer than that line. */
-    .file {
-      display: inline-block;
-      overflow-wrap: anywhere;
-    }
     div {
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
       justify-content: flex-end;
       margin-top: 1.5rem;
+    }
+    /* Red instead of the color of the other buttons, because it deletes something. */
+    .button {
+      --accent: var(--loss);
     }
   `,
 })

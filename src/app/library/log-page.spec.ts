@@ -59,7 +59,7 @@ describe('LogPage', () => {
   }
 
   async function store(...fights: FightSummary[]) {
-    const log = { startTime, fileName: 'WoWCombatLog.txt', fileSize: 1, fights };
+    const log = { startTime, fileSize: 1, fights };
     await saveLog(log, []);
   }
 

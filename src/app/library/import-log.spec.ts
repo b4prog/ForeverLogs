@@ -43,11 +43,7 @@ describe('importLog', () => {
     const [log, ...others] = await listLogs();
     expect(result).toEqual({ kind: 'stored', log, skippedFights: 0 });
     expect(others).toEqual([]);
-    expect(log).toMatchObject({
-      startTime: time(0),
-      fileName: 'WoWCombatLog-122426_200000.txt',
-      fileSize: file.size,
-    });
+    expect(log).toMatchObject({ startTime: time(0), fileSize: file.size });
     const bosses = [{ guid: BOSS, name: 'Frost Warden', health: 900, maxHealth: 1000 }];
     expect(log?.fights).toEqual([
       {
@@ -94,7 +90,7 @@ describe('importLog', () => {
       await run(logFile(log));
       const result = await run(logFile(log, 'copy.txt'));
       const logs = await listLogs();
-      expect(logs).toMatchObject([{ fileName: 'WoWCombatLog-122426_200000.txt' }]);
+      expect(logs).toHaveLength(1);
       expect(result).toEqual({ kind: 'known', log: logs[0] });
     });
 
