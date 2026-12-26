@@ -10,7 +10,7 @@ export default defineConfig({
     baseURL: SITE,
     channel: 'chrome',
     timezoneId: 'UTC',
-    // Neither the tests nor the pictures of the README may have the icons, which belong to Blizzard.
+    // The tests have to work without Wowhead, which has the icons.
     launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] },
   },
   webServer: {
