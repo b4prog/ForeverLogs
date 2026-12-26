@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
 import type { Analysis } from './analysis';
 import { countPerSecond } from './chart-scale';
-import type { FilterOption } from './filter-select';
+import type { FilterOption } from '../shared/filter-select';
 import { formatDecimal, formatPercentage, formatWhole } from './format-number';
 import {
   addGroups,

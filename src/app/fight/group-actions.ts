@@ -1,6 +1,6 @@
 import type { Action } from './action';
 import type { ActionSide, ActionView } from './action-view';
-import type { FilterOption } from './filter-select';
+import type { FilterOption } from '../shared/filter-select';
 import { type Grouping, type GroupName, nameGroup, nameUnit, type Players } from './group-hits';
 import { isInRange, type TimeRange } from './time-range';
 

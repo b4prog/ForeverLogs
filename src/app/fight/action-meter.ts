@@ -4,7 +4,7 @@ import type { Action } from './action';
 import type { ActionView } from './action-view';
 import { countTimes } from './chart-scale';
 import { FailedCasts } from './failed-casts';
-import type { FilterOption } from './filter-select';
+import type { FilterOption } from '../shared/filter-select';
 import { formatWhole } from './format-number';
 import {
   type ActionSums,

@@ -5,14 +5,14 @@ export interface FilterOption {
   name: string;
 }
 
-/** Lets the visitor choose one of several things, such as a player, or all of them. */
+/** Lets the visitor choose one of several things, such as a player, instead of the usual one. */
 @Component({
   selector: 'app-filter-select',
   template: `
     <label>
       {{ label() }}
       <select #select (change)="chosen.emit(select.value || undefined)">
-        <option value="">{{ all() }}</option>
+        <option value="">{{ usual() }}</option>
         @for (option of options(); track option.id) {
           <option [value]="option.id" [selected]="option.id === selected()">
             {{ option.name }}
@@ -45,12 +45,12 @@ export interface FilterOption {
 })
 export class FilterSelect {
   readonly label = input.required<string>();
-  /** The name of the option that does not leave anything out. */
-  readonly all = input.required<string>();
+  /** The name of the option that stands for no choice, such as `All players`. */
+  readonly usual = input.required<string>();
   readonly options = input.required<readonly FilterOption[]>();
-  /** The ID of an option. Missing for all of them. */
+  /** The ID of an option. Missing for the usual one. */
   readonly selected = input<string>();
 
-  /** The visitor chose an option, or all of them if there is no ID. */
+  /** The visitor chose an option, or the usual one if there is no ID. */
   readonly chosen = output<string | undefined>();
 }

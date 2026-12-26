@@ -3,7 +3,7 @@ import type { Fight } from '../combat-log/fight';
 import { type Death, findDeaths } from '../combat-log/find-deaths';
 import { DeathRecap } from './death-recap';
 import { describeBlow, nameCause } from './describe-change';
-import { FilterSelect } from './filter-select';
+import { FilterSelect } from '../shared/filter-select';
 import { nameGroup } from './group-hits';
 import { classColor, listPlayers } from './name-player';
 import { PageAddress } from './page-address';
@@ -20,7 +20,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
       <div class="filters">
         <app-filter-select
           label="Player"
-          all="All players"
+          usual="All players"
           [options]="options()"
           [selected]="player()?.id"
           (chosen)="choosePlayer($event)"

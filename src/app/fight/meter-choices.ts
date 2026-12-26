@@ -1,6 +1,6 @@
 import { computed, effect, inject, linkedSignal, type Signal } from '@angular/core';
 import type { Params } from '@angular/router';
-import type { FilterOption } from './filter-select';
+import type { FilterOption } from '../shared/filter-select';
 import type { Grouping } from './group-hits';
 import { PageAddress } from './page-address';
 import { isSameRange, isWholeFight, readRange, writeRange } from './time-range';

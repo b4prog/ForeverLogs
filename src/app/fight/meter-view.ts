@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { FilterSelect } from './filter-select';
+import { FilterSelect } from '../shared/filter-select';
 import type { Grouping } from './group-hits';
 import { LinkGroup } from './link-group';
 import type { MeterChoices } from './meter-choices';
@@ -29,7 +29,7 @@ export const GROUPING_NAMES: GroupingNames = {
         @for (filter of choices.filters(); track filter.grouping) {
           <app-filter-select
             [label]="names()[filter.grouping].one"
-            [all]="names()[filter.grouping].all"
+            [usual]="names()[filter.grouping].all"
             [options]="filter.options"
             [selected]="filter.choice?.id"
             (chosen)="choices.choose(filter.grouping, $event)"

@@ -1,5 +1,5 @@
 import type { Fight, PlayerClass } from '../combat-log/fight';
-import type { FilterOption } from './filter-select';
+import type { FilterOption } from '../shared/filter-select';
 
 /** The name as the game shows it. The log also has the ruleset and the region of the player. */
 export function namePlayer(name?: string): string {
