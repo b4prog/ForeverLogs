@@ -1,4 +1,8 @@
 import { type Routes } from '@angular/router';
+import { NotLoaded } from './not-loaded/not-loaded';
+
+/** The path of the page that takes the place of one that did not load. */
+export const NOT_LOADED = 'not-loaded';
 
 export const routes: Routes = [
   {
@@ -21,6 +25,11 @@ export const routes: Routes = [
     path: 'guide',
     title: 'Record a combat log - ForeverLogs',
     loadComponent: () => import('./guide/guide').then((module) => module.Guide),
+  },
+  {
+    path: NOT_LOADED,
+    title: 'Page not loaded - ForeverLogs',
+    component: NotLoaded,
   },
   {
     path: '**',

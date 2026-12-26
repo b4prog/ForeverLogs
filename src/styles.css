@@ -65,6 +65,19 @@ h3 {
   font-size: 1.1875rem;
 }
 
+/* What the page has until the site starts. It appears late, so most visitors never see it. */
+.starting {
+  padding: 2.5rem 1rem;
+  animation: appear 0s 2s backwards;
+}
+
+/* For what appears after a delay. */
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 code {
   padding: 0.125em 0.375em;
   border: 1px solid var(--border);

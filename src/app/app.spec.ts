@@ -1,5 +1,6 @@
 import { PlatformLocation } from '@angular/common';
 import { MOCK_PLATFORM_LOCATION_CONFIG } from '@angular/common/testing';
+import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -67,6 +68,25 @@ describe('App', () => {
     const app = await open('#/no-such-page');
     expect(app.heading()).toBe('Page not found');
     expect(app.currentLinks()).toEqual([]);
+  });
+
+  it('explains that a page did not load, and tries again when the visitor does', async () => {
+    const app = await open('');
+    const router = TestBed.inject(Router);
+    const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+    const problem = new TypeError('Failed to fetch dynamically imported module');
+    const { config } = router;
+    const offline = { path: 'guide', loadComponent: () => Promise.reject(problem) };
+    router.resetConfig([offline, ...config]);
+    await app.follow('Guide');
+    expect(app.heading()).toBe('This page could not be loaded');
+    expect(document.activeElement).toBe(app.main);
+    expect(report).toHaveBeenCalledWith(problem);
+    // A reload opens the page that the visitor wanted.
+    expect(TestBed.inject(PlatformLocation).hash).toBe('#/guide');
+    router.resetConfig(config);
+    await app.follow('Guide');
+    expect(app.heading()).toBe('Record a combat log');
   });
 
   it('moves the focus to a page opened from a link, but not to the first page', async () => {

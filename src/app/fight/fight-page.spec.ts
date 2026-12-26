@@ -1,3 +1,4 @@
+import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
@@ -23,6 +24,7 @@ import { readFight } from '../combat-log/testing/read-fight';
 import { formatStart } from '../library/describe-log';
 import { saveLog } from '../library/log-database';
 import { summarize } from '../library/stored-log';
+import { DAMAGE_TAKEN } from './analysis';
 import { FightPage } from './fight-page';
 
 describe('FightPage', () => {
@@ -90,6 +92,7 @@ describe('FightPage', () => {
       query: () => decodeURIComponent(TestBed.inject(Router).url.replace(address, '')),
       title: () => TestBed.inject(Title).getTitle(),
       heading: () => page.querySelector('h2')?.textContent,
+      alert: () => page.querySelector('[role=alert]')?.textContent.trim(),
       analyses: () => links().map(({ textContent }) => textContent),
       current: () =>
         links()
@@ -249,6 +252,26 @@ describe('FightPage', () => {
     await page.watchDeath({ hasFocus: false });
     expect(page.current()).toEqual(['Replay']);
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('only loses the view that crashes, until the visitor opens it again', async () => {
+    const page = await open('');
+    const crash = new Error('Invented crash');
+    const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+    const find = vi.spyOn(DAMAGE_TAKEN, 'find').mockImplementation(() => {
+      throw crash;
+    });
+    await page.follow('Damage taken');
+    expect(page.alert()).toContain('Something went wrong');
+    expect(page.heading()).toBeUndefined();
+    expect(report).toHaveBeenCalledWith(crash);
+    await page.follow('Healing');
+    expect(page.alert()).toBeUndefined();
+    expect(page.heading()).toBe('Healing');
+    find.mockRestore();
+    await page.follow('Damage taken');
+    expect(page.alert()).toBeUndefined();
+    expect(page.heading()).toBe('Damage taken');
   });
 
   it('shows the damage done if the address has something unknown', async () => {

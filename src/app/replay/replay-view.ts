@@ -32,11 +32,6 @@ import { ReplayStage } from './replay-stage';
     .loading {
       animation: appear 0s 0.5s backwards;
     }
-    @keyframes appear {
-      from {
-        visibility: hidden;
-      }
-    }
   `,
 })
 export class ReplayView {
