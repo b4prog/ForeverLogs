@@ -58,10 +58,10 @@ import { groupTries } from './stored-log';
     h1 {
       margin-top: 1rem;
     }
-    /* As many columns as there is room for. Each goes on in the next one. */
+    /* Two columns if each has room for its rows. The first one goes on in the second one. */
     .encounters {
       margin-top: 2.5rem;
-      columns: 30rem;
+      columns: 36rem;
       column-gap: 2rem;
     }
     /* The space is below, because a column ignores a margin at its top. */
@@ -121,10 +121,18 @@ import { groupTries } from './stored-log';
       color: var(--loss);
     }
     .health {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 1.25rem;
       color: var(--text-muted);
+    }
+    /* Several bosses are below each other, next to the result if this much room is left. */
+    .health:has(span + span) {
+      flex: 1 1 12rem;
+    }
+    /* The rest of a long line starts further to the right, so that it does not look like another boss. */
+    .health span {
+      display: block;
+      padding-left: 1rem;
+      text-indent: -1rem;
+      text-wrap: pretty;
     }
   `,
 })

@@ -1,8 +1,22 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { at, header, KILL, START, WIPE } from '../src/app/combat-log/testing/invented-log';
+import {
+  at,
+  BOSS,
+  header,
+  hit,
+  KILL,
+  MAGE,
+  OTHER_BOSS,
+  START,
+  unit,
+  WIPE,
+} from '../src/app/combat-log/testing/invented-log';
 import { importFile } from './invented-file';
 
-/** A night in December with a try at each of two bosses. */
+/** So long that a phone has no room for it next to the result of a try. */
+const LONG_NAME = 'Ice Queen of the Endless Winter';
+
+/** A night in December with a wipe at two bosses, and then a kill of one of them. */
 function inventNight(day: string) {
   const withIceQueen = (fields: string) =>
     fields.replace('3999,"Frost Warden"', '4000,"Ice Queen"');
@@ -10,6 +24,8 @@ function inventNight(day: string) {
     at(0, header()),
     at(1, 'ZONE_CHANGE,3052,"The Deeps",243'),
     at(60, START),
+    at(90, hit(unit(MAGE), unit(BOSS), { health: 420 })),
+    at(100, hit(unit(MAGE), unit(OTHER_BOSS).replace('Ice Queen', LONG_NAME), { health: 840 })),
     at(120, WIPE),
     at(300, withIceQueen(START)),
     at(360, withIceQueen(KILL)),
@@ -91,6 +107,23 @@ test('fills the window, with two columns if there is room', async ({ page }) => 
     await items.first().getByRole('link').click();
     await expect(heading).toHaveText('The Deeps');
     await expectColumns(2);
+  });
+  await test.step('the bosses of a wipe, each on a line of its own next to the result', async () => {
+    const boxOf = (text: string) =>
+      page.getByText(text, { exact: true }).evaluate((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, top, bottom };
+      });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const result = await boxOf('Wipe');
+      const first = await boxOf('Frost Warden 42% left');
+      const second = await boxOf(`${LONG_NAME} 84% left`);
+      expect(first.left).toBeGreaterThan(result.right);
+      expect(first.top).toBe(result.top);
+      expect(second.left).toBe(first.left);
+      expect(second.top).toBe(first.bottom);
+    }
   });
   await test.step('the steps of the guide', async () => {
     await page.getByRole('link', { name: 'Guide' }).click();
