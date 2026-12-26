@@ -12,6 +12,7 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
   basicLogging:
     'Advanced Combat Logging was off, so this log lacks what ForeverLogs needs. Turn it on before your next raid: the guide shows where.',
   noFights: 'There is no boss fight in this log.',
+  folder: 'This is a folder. Open it, select the logs in it, then drop them here.',
   unreadableFile:
     'Your browser could not read this file. If the game is still recording, type /combatlog to stop it. Then choose the file again.',
   storageFull: 'There is not enough free space on this device to store this log.',
@@ -190,9 +191,9 @@ export class ImportPanel {
 
   protected importDropped(event: DragEvent): void {
     const files = [...(event.dataTransfer?.files ?? [])];
-    if (files.length > 0) {
+    if (event.dataTransfer && files.length > 0) {
       event.preventDefault();
-      this.importer.add(files);
+      this.importer.add(files, findFolders(event.dataTransfer));
     }
   }
 
@@ -201,4 +202,12 @@ export class ImportPanel {
     this.importer.cancel(file);
     this.focus();
   }
+}
+
+/** The dropped files that are folders. Only the items tell, and they are in the order of the files. */
+function findFolders({ files, items }: DataTransfer): File[] {
+  const entries = [...items]
+    .filter(({ kind }) => kind === 'file')
+    .map((item) => item.webkitGetAsEntry());
+  return [...files].filter((_, index) => entries[index]?.isDirectory);
 }

@@ -33,6 +33,8 @@ describe('ImportPanel', () => {
   const monday = new File([], 'monday.txt');
   const tuesday = new File([], 'tuesday.txt');
   const wednesday = new File([], 'wednesday.txt');
+  /** Browsers give a folder that the visitor drops as a file. */
+  const folder = new File([], 'Logs');
   const persist = vi.fn(() => Promise.resolve(true));
 
   const log = {
@@ -71,7 +73,13 @@ describe('ImportPanel', () => {
       /** Sends a drag event with files to a place outside of the panel, and tells who handled it. */
       async drag(type: 'dragover' | 'drop', files: File[], types = ['Files']) {
         const event = new Event(type, { bubbles: true, cancelable: true });
-        Object.assign(event, { dataTransfer: { files, types } });
+        const items = files.map((file) => ({
+          kind: 'file',
+          webkitGetAsEntry: () => ({ isDirectory: file === folder }),
+        }));
+        Object.assign(event, {
+          dataTransfer: { files, items: [{ kind: 'string' }, ...items], types },
+        });
         document.body.dispatchEvent(event);
         await fixture.whenStable();
         return { isLeftToBrowser: !event.defaultPrevented };
@@ -222,6 +230,16 @@ describe('ImportPanel', () => {
     expect(await panel.drag('dragover', [])).toEqual({ isLeftToBrowser: false });
     expect(await panel.drag('drop', [monday])).toEqual({ isLeftToBrowser: false });
     expect(panel.messages()).toEqual(['monday.txt Reading']);
+  });
+
+  it('explains that it needs the logs and not their folder', async () => {
+    const panel = await render();
+    await panel.drag('drop', [folder, monday]);
+    expect(panel.messages()).toEqual([
+      'Logs This is a folder. Open it, select the logs in it, then drop them here.',
+      'monday.txt Reading',
+    ]);
+    expect(workers).toMatchObject([{ files: [monday] }]);
   });
 
   it('leaves the rest of what the visitor drags to the browser', async () => {

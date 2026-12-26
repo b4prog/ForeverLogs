@@ -20,8 +20,11 @@ export class LogImporter {
   readonly imports = this.queue.asReadonly();
 
   /** Adds files to the queue. They take the place of the imports that are over. */
-  add(files: readonly File[]): void {
-    const added = files.map((file): LogImport => ({ file, state: { kind: 'waiting' } }));
+  add(files: readonly File[], folders: readonly File[] = []): void {
+    const added = files.map((file): LogImport => ({
+      file,
+      state: folders.includes(file) ? { kind: 'failed', problem: 'folder' } : { kind: 'waiting' },
+    }));
     this.queue.update((imports) => [...imports.filter(({ state }) => !isOver(state)), ...added]);
     this.askToKeepLogs();
     this.startNext();
