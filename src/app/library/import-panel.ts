@@ -29,18 +29,27 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
     '(document:drop)': 'importDropped($event)',
   },
   template: `
-    <div class="choose">
-      <label class="button">
-        <!-- The empty title prevents a tooltip that says that no file is chosen. -->
-        <input #input type="file" accept=".txt" multiple title="" (change)="importChosen(input)" />
-        Import combat logs
-      </label>
-      <span>or drop them anywhere on this page</span>
+    <div class="line">
+      <div class="choose">
+        <label class="button">
+          <!-- The empty title prevents a tooltip that says that no file is chosen. -->
+          <input
+            #input
+            type="file"
+            accept=".txt"
+            multiple
+            title=""
+            (change)="importChosen(input)"
+          />
+          Import combat logs
+        </label>
+        <span>or drop them anywhere on this page</span>
+      </div>
+      <p class="hint">
+        The game writes them to its <b>Logs</b> folder.
+        <a routerLink="/guide">See how to record and find them</a>
+      </p>
     </div>
-    <p class="hint">
-      The game writes them to its <b>Logs</b> folder.
-      <a routerLink="/guide">See how to record and find them</a>
-    </p>
     <ul>
       @for (item of importer.imports(); track item.file) {
         @let state = item.state;
@@ -93,19 +102,21 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
   styles: `
     :host {
       display: block;
-      box-sizing: border-box;
-      max-width: 44rem;
       margin-block: 0 2.5rem;
       padding: 1.25rem;
       border: 2px dashed var(--border);
       border-radius: 0.5rem;
       background: var(--surface);
     }
+    .line,
     .choose {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem 1rem;
+      gap: 0.75rem 1rem;
       align-items: center;
+    }
+    .line {
+      justify-content: space-between;
     }
     label {
       position: relative;
@@ -123,10 +134,14 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
       cursor: pointer;
     }
     .hint {
-      margin-block: 0.75rem 0;
+      margin: 0;
       color: var(--text-muted);
     }
+    /* As many columns as there is room for, so that several files do not push the list of logs away. */
     ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+      gap: 0 2rem;
       margin: 0;
       padding: 0;
       list-style: none;

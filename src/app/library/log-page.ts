@@ -15,32 +15,36 @@ import { groupTries } from './stored-log';
       <a routerLink="/">Back to your logs</a>
       <h1>{{ nameRaids(log) }}</h1>
       <p class="lead">{{ formatStart(log) }} · {{ countTries(log) }}</p>
-      @for (encounter of encounters(); track encounter.id) {
-        <h2 [id]="'encounter-' + encounter.id">{{ encounter.name }}</h2>
-        <ol>
-          @for (fight of encounter.tries; track fight.position) {
-            <li>
-              <a
-                [routerLink]="['/logs', log.startTime, fight.position]"
-                [attr.aria-describedby]="'encounter-' + encounter.id"
-                >Try {{ fight.number }}</a
-              >
-              <span class="pull">{{ formatPull(fight) }}</span>
-              <span class="duration">{{ formatDuration(fight) }}</span>
-              <span class="result" [class.kill]="fight.result === 'kill'">
-                {{ nameResult(fight) }}
-              </span>
-              @if (fight.result !== 'kill') {
-                <span class="health">
-                  @for (boss of describeHealth(fight); track $index) {
-                    <span>{{ boss }}</span>
+      <div class="encounters">
+        @for (encounter of encounters(); track encounter.id) {
+          <section>
+            <h2 [id]="'encounter-' + encounter.id">{{ encounter.name }}</h2>
+            <ol>
+              @for (fight of encounter.tries; track fight.position) {
+                <li>
+                  <a
+                    [routerLink]="['/logs', log.startTime, fight.position]"
+                    [attr.aria-describedby]="'encounter-' + encounter.id"
+                    >Try {{ fight.number }}</a
+                  >
+                  <span class="pull">{{ formatPull(fight) }}</span>
+                  <span class="duration">{{ formatDuration(fight) }}</span>
+                  <span class="result" [class.kill]="fight.result === 'kill'">
+                    {{ nameResult(fight) }}
+                  </span>
+                  @if (fight.result !== 'kill') {
+                    <span class="health">
+                      @for (boss of describeHealth(fight); track $index) {
+                        <span>{{ boss }}</span>
+                      }
+                    </span>
                   }
-                </span>
+                </li>
               }
-            </li>
-          }
-        </ol>
-      }
+            </ol>
+          </section>
+        }
+      </div>
     } @else if (library.hasFailed()) {
       <h1>This log could not be opened</h1>
       <p class="lead">{{ unreadable }}</p>
@@ -56,11 +60,25 @@ import { groupTries } from './stored-log';
     h1 {
       margin-top: 1rem;
     }
+    /* As many columns as there is room for. Each goes on in the next one. */
+    .encounters {
+      margin-top: 2.5rem;
+      columns: 30rem;
+      column-gap: 2rem;
+    }
+    /* The space is below, because a column ignores a margin at its top. */
+    section {
+      padding-bottom: 2.5rem;
+      break-inside: avoid;
+    }
+    /* A single boss has the whole width. */
+    section:only-child {
+      column-span: all;
+    }
     h2 {
-      margin-block: 2.5rem 0.75rem;
+      margin-block: 0 0.75rem;
     }
     ol {
-      max-width: 44rem;
       margin: 0;
       padding: 0;
       border: 1px solid var(--border);
@@ -102,11 +120,10 @@ import { groupTries } from './stored-log';
       font-weight: 700;
     }
     .health {
-      flex: 1 1 8rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.25rem;
       color: var(--text-muted);
-    }
-    .health span {
-      display: block;
     }
   `,
 })

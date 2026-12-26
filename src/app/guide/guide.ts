@@ -69,16 +69,20 @@ import { RouterLink } from '@angular/router';
     </p>
   `,
   styles: `
-    :host {
-      display: block;
+    p {
       max-width: 44rem;
     }
+    /* Two steps next to each other if there is room for them. */
     ol {
-      margin-block: 2.5rem;
-      padding-left: 1.75rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+      gap: 1.75rem 3rem;
+      margin-block: 2.5rem 1.75rem;
+      padding: 0;
     }
-    li + li {
-      margin-top: 2.5rem;
+    /* The number of the step is in this margin. */
+    li {
+      margin-left: 1.75rem;
     }
     li::marker {
       color: var(--accent);
@@ -86,7 +90,7 @@ import { RouterLink } from '@angular/router';
       font-weight: 700;
     }
     li h2 {
-      margin-bottom: 0.5rem;
+      margin-block: 0 0.5rem;
     }
     li p,
     dl {

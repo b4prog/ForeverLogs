@@ -1,5 +1,40 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { at, header, KILL, START, WIPE } from '../src/app/combat-log/testing/invented-log';
 import { importFile } from './invented-file';
+
+/** A night in December with a try at each of two bosses. */
+function inventNight(day: string) {
+  const withIceQueen = (fields: string) =>
+    fields.replace('3999,"Frost Warden"', '4000,"Ice Queen"');
+  const lines = [
+    at(0, header()),
+    at(1, 'ZONE_CHANGE,3052,"The Deeps",243'),
+    at(60, START),
+    at(120, WIPE),
+    at(300, withIceQueen(START)),
+    at(360, withIceQueen(KILL)),
+  ];
+  const text = lines.map((line) => `${line}\r\n`.replace('12/24/2026', `12/${day}/2026`)).join('');
+  return {
+    name: `WoWCombatLog-12${day}26_200000.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(text),
+  };
+}
+
+/** How the items fill a window of that width. */
+async function measureItems(page: Page, items: Locator, width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  return items.evaluateAll((elements) => {
+    const boxes = elements.map((element) => element.getBoundingClientRect());
+    const starts = boxes.map(({ left }) => left);
+    const end = Math.max(...boxes.map(({ right }) => right));
+    return {
+      columns: new Set(starts).size,
+      fillWindow: end - Math.min(...starts) > 0.8 * innerWidth,
+    };
+  });
+}
 
 test('imports a log, opens it and deletes it', async ({ page }) => {
   const rows = page.getByRole('listitem');
@@ -35,5 +70,31 @@ test('imports a log, opens it and deletes it', async ({ page }) => {
     await page.goBack();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Log not found' })).toBeVisible();
+  });
+});
+
+test('fills the window, with two columns if there is room', async ({ page }) => {
+  const heading = page.getByRole('heading', { level: 1 });
+  const items = page.getByRole('main').getByRole('listitem');
+  const expectColumns = async (itemCount: number) => {
+    await expect(items).toHaveCount(itemCount);
+    expect(await measureItems(page, items, 1440)).toEqual({ columns: 2, fillWindow: true });
+    expect(await measureItems(page, items, 390)).toEqual({ columns: 1, fillWindow: true });
+  };
+  await test.step('the logs', async () => {
+    await importFile(page, inventNight('23'));
+    await importFile(page, inventNight('24'));
+    await page.goto('');
+    await expectColumns(2);
+  });
+  await test.step('the bosses of a log', async () => {
+    await items.first().getByRole('link').click();
+    await expect(heading).toHaveText('The Deeps');
+    await expectColumns(2);
+  });
+  await test.step('the steps of the guide', async () => {
+    await page.getByRole('link', { name: 'Guide' }).click();
+    await expect(heading).toHaveText('Record a combat log');
+    await expectColumns(4);
   });
 });
