@@ -29,9 +29,7 @@ import { groupTries } from './stored-log';
                   >
                   <span class="pull">{{ formatPull(fight) }}</span>
                   <span class="duration">{{ formatDuration(fight) }}</span>
-                  <span class="result" [class.kill]="fight.result === 'kill'">
-                    {{ nameResult(fight) }}
-                  </span>
+                  <span class="result" [class]="fight.result">{{ nameResult(fight) }}</span>
                   @if (fight.result !== 'kill') {
                     <span class="health">
                       @for (boss of describeHealth(fight); track $index) {
@@ -116,8 +114,11 @@ import { groupTries } from './stored-log';
       width: 5.25rem;
     }
     .kill {
-      color: var(--accent);
+      color: var(--gain);
       font-weight: 700;
+    }
+    .wipe {
+      color: var(--loss);
     }
     .health {
       display: flex;

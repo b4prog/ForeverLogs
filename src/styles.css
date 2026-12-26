@@ -13,7 +13,7 @@
   --accent: light-dark(#9a6200, #f2b84b);
   /*
    * What a player loses and gains. People who are color blind can tell them apart too. The first is also
-   * for what deletes something.
+   * for a wipe and for what deletes something, the second for a kill.
    */
   --loss: light-dark(#b32517, #ea615c);
   --gain: light-dark(#017c5d, #4bbf9d);
