@@ -22,6 +22,8 @@ export interface Cast {
   time: number;
   /** When it started, as `time`. Both are the same for a spell without a cast time. */
   from: number;
+  /** When its last bolt came, as `time`. Only a channel with several bolts has it later than `time`. */
+  to: number;
   /** If not, the caster moved, died, was interrupted or cast something else. */
   isFinished: boolean;
   /** If not, a player cast it. */
@@ -45,8 +47,11 @@ export interface FailedCast {
   reason: string;
 }
 
-/** Hunters go on with this one during another cast. No other casts of a unit overlap. */
-const AUTO_SHOT = 75;
+/**
+ * The ID of a spell. Hunters go on with this one during another cast. No other casts overlap, except that a
+ * boss can cast something at once during a long cast.
+ */
+export const AUTO_SHOT = 75;
 
 /** The bolts of Arcane Missiles and of Penance, for each rank. `CastEvent` tells why they matter. */
 const BOLTS: ReadonlySet<number> = new Set([
@@ -95,8 +100,8 @@ class CastFinder {
   private readonly casts: Cast[] = [];
   /** What each unit casts now, by the key of `trackOf`. */
   private readonly open = new Map<string, Cast>();
-  /** What each unit finished last, by the same key, with the time of its last bolt. */
-  private readonly last = new Map<string, { cast: Cast; time: number }>();
+  /** What each unit finished last, by the same key. */
+  private readonly last = new Map<string, Cast>();
 
   constructor(fight: Fight) {
     this.fight = fight;
@@ -146,13 +151,13 @@ class CastFinder {
     const track = trackOf(state.guid, spell);
     const last = this.last.get(track);
     if (last && BOLTS.has(spell.id) && isSoonAfter(last, spell, time)) {
-      last.time = time;
+      last.to = time;
       return;
     }
     const cast = this.findStarted(track, spell, time) ?? this.addCast(event, state.guid, time);
     if (cast) {
-      Object.assign(cast, { time, target, isFinished: true });
-      this.last.set(track, { cast, time });
+      Object.assign(cast, { time, to: time, target, isFinished: true });
+      this.last.set(track, cast);
       this.close(track, cast);
     }
   }
@@ -194,7 +199,7 @@ class CastFinder {
 
   /** Finds the cast that somebody interrupts now, or the channel, which the unit already finished. */
   private findStopped(track: string, { id }: Spell, time: number): Cast | undefined {
-    const last = this.last.get(track)?.cast;
+    const last = this.last.get(track);
     const channel = last && canBeChannel(last, time) ? last : undefined;
     return [this.open.get(track), channel].find((cast) => cast?.spell.id === id && !cast.interrupt);
   }
@@ -205,7 +210,7 @@ class CastFinder {
    */
   private hasFinishedSince(track: string, time: number): boolean {
     const last = this.last.get(track);
-    return last !== undefined && last.time > time;
+    return last !== undefined && last.to > time;
   }
 
   /** Adds an unfinished cast, or nothing if the site leaves out what this unit casts. */
@@ -218,7 +223,7 @@ class CastFinder {
     if (!isByEnemy && !isPlayer(guid)) {
       return undefined;
     }
-    const cast = { time, from: time, isFinished: false, isByEnemy, source, spell };
+    const cast = { time, from: time, to: time, isFinished: false, isByEnemy, source, spell };
     this.casts.push(cast);
     return cast;
   }
@@ -239,10 +244,6 @@ function canBeChannel({ from, time }: Cast, now: number): boolean {
   return from === time && now - time <= MAX_CHANNEL_TIME;
 }
 
-function isSoonAfter(
-  { cast, time }: { cast: Cast; time: number },
-  spell: Spell,
-  nextTime: number,
-): boolean {
-  return cast.spell.id === spell.id && nextTime - time <= MAX_BOLT_GAP;
+function isSoonAfter(last: Cast, spell: Spell, time: number): boolean {
+  return last.spell.id === spell.id && time - last.to <= MAX_BOLT_GAP;
 }

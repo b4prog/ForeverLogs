@@ -1,10 +1,12 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import type { CastMoment } from '../combat-log/cast-track';
 import type { Fight } from '../combat-log/fight';
 import { PageAddress } from '../fight/page-address';
 import { measureFight, readRange } from '../fight/time-range';
 import type { Room } from '../room/room';
 import { findBox, placeIn } from '../room/room-box';
 import { RoomPlan } from '../room/room-plan';
+import { CastBar } from './cast-bar';
 import { HealthBar } from './health-bar';
 import { MarkerSign } from './marker-sign';
 import { RaidList } from './raid-list';
@@ -20,13 +22,26 @@ const SAVE_DELAY = 300;
 /** Plays a fight again: where everybody was in the room, how healthy they were, and who died. */
 @Component({
   selector: 'app-replay-stage',
-  imports: [HealthBar, MarkerSign, RaidList, ReplayControls, RoomPlan, UnitMarks, UnitSign],
+  imports: [
+    CastBar,
+    HealthBar,
+    MarkerSign,
+    RaidList,
+    ReplayControls,
+    RoomPlan,
+    UnitMarks,
+    UnitSign,
+  ],
   providers: [PageAddress],
+  host: { '[class.big]': 'players().length > 10' },
   template: `
     <div class="stage">
       <ul class="bosses">
         @for (boss of bosses(); track boss.id) {
-          <li><app-health-bar [unit]="boss" /></li>
+          <li>
+            <app-health-bar [unit]="boss" />
+            <app-cast-bar [cast]="boss.cast" />
+          </li>
         }
       </ul>
       <app-room-plan [room]="room()" [name]="fight().name">
@@ -73,14 +88,20 @@ const SAVE_DELAY = 300;
             <app-unit-sign class="guess" [color]="colors.player" />
             Place not certain
           </li>
+          <li>
+            <app-cast-bar aria-hidden="true" [cast]="castExample" />
+            Cast, full when it is done
+          </li>
         </ul>
       </app-room-plan>
     </div>
     <app-raid-list [players]="players()" [chosen]="player()" (clicked)="choose($event)" />
   `,
   styles: `
+    /* Without the 0, a boss with a long spell would make the page wider than a small screen. */
     :host {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 1rem;
     }
     .stage {
@@ -126,6 +147,11 @@ const SAVE_DELAY = 300;
       width: 1rem;
       height: 1rem;
     }
+    .signs app-cast-bar {
+      flex: none;
+      box-sizing: border-box;
+      width: 2rem;
+    }
     .guess {
       opacity: 0.5;
     }
@@ -133,6 +159,14 @@ const SAVE_DELAY = 300;
       :host {
         grid-template-columns: minmax(0, 1fr) 16rem;
         align-items: start;
+      }
+      /*
+       * With two columns, the screen still has everybody next to the drawing. Their place comes from the
+       * margin of the page, as far as it has enough.
+       */
+      :host(.big) {
+        grid-template-columns: minmax(0, 1fr) clamp(26rem, 36vw, 30.25rem);
+        margin-inline: calc(-1 * clamp(0rem, 50vw - 36rem, 7.125rem));
       }
     }
   `,
@@ -144,6 +178,13 @@ export class ReplayStage {
   readonly room = input.required<Room>();
 
   protected readonly colors = ROLE_COLORS;
+  /** Has no name, because it is only for the legend. */
+  protected readonly castExample: CastMoment = {
+    state: 'casting',
+    spells: [],
+    age: 0,
+    progress: 0.6,
+  };
   protected readonly box = computed(() => findBox(this.room()));
   protected readonly replay = computed(() => new Replay(this.fight()));
 

@@ -1,3 +1,4 @@
+import { countUntil } from '../shared/count-until';
 import type { UnitState } from './log-event';
 
 /** What the log tells about a unit at one time. */
@@ -102,23 +103,9 @@ function findLife(lives: readonly Life[], time: number): Life | undefined {
 
 /** Gives nothing if the log does not tell where the unit was. */
 function findGap({ end, samples }: Life, time: number): Gap | undefined {
-  const next = countUntil(samples, time);
+  const next = countUntil(samples, time, (sample) => sample.time);
   const [before, after] = [samples[next - 1], samples[next]];
   return before && { before, after: after ?? before, end: after?.time ?? end };
-}
-
-/** Counts the samples up to a time. */
-function countUntil(samples: readonly Sample[], time: number): number {
-  let [low, high] = [0, samples.length];
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if ((samples[middle]?.time ?? 0) <= time) {
-      low = middle + 1;
-    } else {
-      high = middle;
-    }
-  }
-  return low;
 }
 
 /** The shorter way from one direction to another, in radians. */

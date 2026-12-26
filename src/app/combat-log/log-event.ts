@@ -251,7 +251,8 @@ export interface CastStartEvent extends TimedEvent {
 }
 
 /**
- * The source cast a spell. A channel has this at its start, and nothing tells when it ends.
+ * The source cast a spell. A channel has this at its start. Nothing tells when it ends, but the aura that it
+ * gives somebody ends at the same time.
  *
  * Arcane Missiles and Penance are different. Each of their bolts has this event, up to a second after the
  * last one, and the channel itself has none.

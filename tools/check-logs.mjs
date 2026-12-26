@@ -33,7 +33,9 @@ registerHooks({
 });
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
 const { findAuras } = await import('../src/app/combat-log/find-auras');
-const { findCasts } = await import('../src/app/combat-log/find-casts');
+const { findCastMoment } = await import('../src/app/combat-log/cast-track');
+const { findCastTracks } = await import('../src/app/combat-log/find-cast-tracks');
+const { AUTO_SHOT, findCasts } = await import('../src/app/combat-log/find-casts');
 const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
   await import('../src/app/combat-log/find-damage');
 const { findDeaths } = await import('../src/app/combat-log/find-deaths');
@@ -261,7 +263,22 @@ function findReplayProblems(fight) {
   return [
     ...wrongStates.map(() => 'Places or health that the replay shows wrong'),
     ...lostDeaths.map(() => 'Deaths that the replay does not show'),
+    ...findBrokenBars(fight).map(() => 'Casts that the replay does not show for the whole time'),
   ];
+}
+
+/** Finds the casts whose bar the replay does not show from their start until their end. */
+function findBrokenBars(fight) {
+  const tracks = findCastTracks(fight);
+  const casts = findCasts(fight).filter(
+    ({ source, spell, from, time }) => source && spell.id !== AUTO_SHOT && time > from,
+  );
+  return casts.filter(({ source, spell, from, time }) => {
+    const bars = [from, (from + time) / 2, time - 1].map((moment) =>
+      findCastMoment(tracks.get(source.guid) ?? [], moment),
+    );
+    return !bars.every((bar) => bar?.state === 'casting' && bar.spells.includes(spell.name));
+  });
 }
 
 /** Gives the last state of each unit at each time, unless it died right then. */

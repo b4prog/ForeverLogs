@@ -34,7 +34,7 @@ import { LogList } from '../library/log-list';
       </li>
       <li>
         <h3>Replay</h3>
-        <p>How the raid moved through the room, with health, deaths and raid markers.</p>
+        <p>How the raid moved through the room, with health, casts, deaths and raid markers.</p>
       </li>
     </ul>
   `,

@@ -15,7 +15,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **See the buffs and debuffs of a try:** when each was active, how much of the time and with how many stacks, on the raid and on its enemies. Those from before the pull count too.
 - **See the casts of a try:** who cast what, when and on whom, what was not finished, and what the raid and its enemies interrupted or dispelled. If you recorded the log, it also tells why your own casts failed.
 - **See why players died:** the killing blow of each death, and everything that hurt or healed the player in the 10 seconds before it.
-- **Watch a try again:** the replay shows the raid and its enemies as they move through the room, with their health, the deaths and the raid markers. ForeverLogs has a drawing of the room for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, it draws the ground that the raid covered in your log.
+- **Watch a try again:** the replay shows the raid and its enemies as they move through the room, with their health, what they cast, the deaths and the raid markers. ForeverLogs has a drawing of the room for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, it draws the ground that the raid covered in your log.
 - **Keep your logs:** imported logs stay in your browser, where you can open them again or delete them.
 
 ## Development

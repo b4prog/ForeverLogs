@@ -46,7 +46,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - `src/app/room/` has a drawing of the room of each raid boss, and `room.ts` documents what a drawing has. `draw-floor.ts` draws any other room from where the players were, so a new raid works before somebody draws its rooms.
 - The drawings are our own outlines, with the places and sizes measured on the maps of Warcraft Logs' replays. Never add such a map, or any other picture of the game, to the repository.
 - After a change to a drawing, run `make check-logs`. It tells how much of the positions in the local logs is on the floor.
-- `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player.
+- `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player. `cast-track.ts` and `find-channels.ts` do the same for the casts, because the log does not tell which spells are channels.
 - Whatever depends on the time of a replay is computed again for each picture that the browser shows. Do only what has to be done there, and everything else once.
 
 ## Angular
