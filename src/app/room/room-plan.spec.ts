@@ -134,4 +134,18 @@ describe('RoomPlan', () => {
       ['5 yards', '10%'],
     ]);
   });
+
+  it('has a scale that fits below the smallest room at the largest zoom', async () => {
+    const fixture = TestBed.createComponent(RoomPlan);
+    fixture.componentRef.setInput('room', { floor: [PILLAR] });
+    fixture.componentRef.setInput('name', 'Frost Warden');
+    await fixture.whenStable();
+    const plan = fixture.nativeElement as HTMLElement;
+    for (let step = 0; step < 6; step += 1) {
+      [...plan.querySelectorAll('button')].at(-1)?.click();
+      await fixture.whenStable();
+    }
+    expect(plan.querySelector('.scale span')?.textContent).toBe('1 yard');
+    expect(plan.querySelector<HTMLElement>('.bar')?.style.width).toBe('40%');
+  });
 });

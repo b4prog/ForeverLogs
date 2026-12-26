@@ -19,6 +19,9 @@ const LARGEST_TURN = 25;
 /** In pixels, for the browsers that count the turn of a wheel in lines. */
 const LINE = 16;
 
+/** The bit of the main button in `MouseEvent.buttons`. */
+const MAIN_BUTTON = 1;
+
 interface Point {
   x: number;
   y: number;
@@ -148,8 +151,8 @@ export class RoomView {
 
   /** What is in the middle of the view, as a part of the drawing from 0 to 1. */
   protected middle?: Point;
-  /** Where the mouse has held the drawing since the last move. */
-  private held?: Point;
+  /** Where the mouse has held the drawing since the last move, and the ID of its pointer. */
+  private held?: Point & { pointerId: number };
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -181,6 +184,8 @@ export class RoomView {
     afterNextRender(
       () => {
         this.scrollTo(part, point);
+        // Nothing scrolls if the view stays at an edge, although it shows another part now.
+        this.middle = this.toPart(this.findMiddle());
       },
       { injector: this.injector },
     );
@@ -199,14 +204,19 @@ export class RoomView {
   }
 
   /** Fingers scroll the view by themselves. */
-  protected hold({ button, pointerType, clientX, clientY }: PointerEvent): void {
+  protected hold({ button, pointerId, pointerType, clientX, clientY }: PointerEvent): void {
     if (this.isZoomed() && button === 0 && pointerType === 'mouse') {
-      this.held = { x: clientX, y: clientY };
+      this.held = { x: clientX, y: clientY, pointerId };
     }
   }
 
-  protected drag({ pointerId, clientX, clientY }: PointerEvent): void {
-    if (!this.held) {
+  protected drag({ buttons, pointerId, clientX, clientY }: PointerEvent): void {
+    if (this.held?.pointerId !== pointerId) {
+      return;
+    }
+    // The view does not get to know of a button that goes up outside of it before the first move.
+    if ((buttons & MAIN_BUTTON) === 0) {
+      this.release();
       return;
     }
     const view = this.view().nativeElement;
@@ -214,7 +224,7 @@ export class RoomView {
     view.setPointerCapture(pointerId);
     view.scrollLeft -= clientX - this.held.x;
     view.scrollTop -= clientY - this.held.y;
-    this.held = { x: clientX, y: clientY };
+    this.held = { x: clientX, y: clientY, pointerId };
   }
 
   protected release(): void {

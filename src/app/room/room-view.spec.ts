@@ -30,8 +30,10 @@ describe('RoomView', () => {
         await fixture.whenStable();
         return !wheel.defaultPrevented;
       },
-      send: (type: string, clientX: number, clientY: number, pointerType = 'mouse') =>
-        view.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerType })),
+      send: (type: string, clientX: number, clientY: number, init: PointerEventInit = {}) =>
+        view.dispatchEvent(
+          new PointerEvent(type, { clientX, clientY, buttons: 1, pointerType: 'mouse', ...init }),
+        ),
     };
   }
 
@@ -100,13 +102,30 @@ describe('RoomView', () => {
     expect([view.scrollLeft, view.scrollTop]).toEqual([130, 90]);
   });
 
+  it('does not follow a mouse whose button went up outside of the view', async () => {
+    const { view, send } = await render(2);
+    send('pointerdown', 50, 50);
+    send('pointermove', 20, 20, { buttons: 0 });
+    send('pointermove', 10, 10);
+    expect([view.scrollLeft, view.scrollTop]).toEqual([0, 0]);
+  });
+
+  it('does not follow another pointer than the one that holds the drawing', async () => {
+    const { view, send } = await render(2);
+    send('pointerdown', 50, 50, { pointerId: 1 });
+    send('pointermove', 20, 20, { pointerId: 2 });
+    expect([view.scrollLeft, view.scrollTop]).toEqual([0, 0]);
+    send('pointermove', 40, 45, { pointerId: 1 });
+    expect([view.scrollLeft, view.scrollTop]).toEqual([10, 5]);
+  });
+
   it.each([
     ['a finger, which scrolls by itself', 2, 'touch'],
     ['the whole room', 1, 'mouse'],
   ])('does not drag %s', async (_, zoom, pointerType) => {
     const { view, send } = await render(zoom);
-    send('pointerdown', 50, 50, pointerType);
-    send('pointermove', 20, 20, pointerType);
+    send('pointerdown', 50, 50, { pointerType });
+    send('pointermove', 20, 20, { pointerType });
     expect([view.scrollLeft, view.scrollTop]).toEqual([0, 0]);
   });
 });

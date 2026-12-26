@@ -87,6 +87,22 @@ describe('findCastTracks', () => {
     ]);
   });
 
+  it('tells the target of spells that are cast at once only if they share it', () => {
+    const on = (target: string | undefined, spell: string) => cast(mage, {}, { spell, target });
+    const lines = [
+      ...[at(110, on(boss, FIRE_BLAST)), at(110.1, on(boss, FROSTBOLT))],
+      ...[at(120, on(boss, FIRE_BLAST)), at(120.1, on(warlock, FROSTBOLT))],
+      ...[at(130, on(undefined, COMBUSTION)), at(130.1, on(boss, FROSTBOLT))],
+      // The first Frostbolt has another target than the last one, although the replay names it once.
+      ...[at(140, on(warlock, FROSTBOLT)), at(140.1, on(boss, FROSTBOLT))],
+    ];
+    const targets = find(...lines)
+      .get(MAGE)
+      ?.filter(({ from }) => from % 1000 !== 0)
+      .map(({ target }) => target?.guid);
+    expect(targets).toEqual([BOSS, undefined, BOSS, undefined]);
+  });
+
   it('shows casts that follow each other at once, each with its own cast time', () => {
     const lines = [
       ...[at(110, castStart(mage)), at(112, finish(mage))],

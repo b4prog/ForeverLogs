@@ -21,7 +21,10 @@ export interface CastPhase {
   state: CastState;
   /** Several if the unit cast them at nearly the same time. Each has another name. */
   spells: readonly Spell[];
-  /** On whom it casts the last one. Missing if there is no target, or if the cast is never finished. */
+  /**
+   * On whom it casts them. Missing if there is no target, if they have different ones, or if the cast is
+   * never finished.
+   */
   target?: Unit;
   /** When the unit began or did this, as `from`. That is sooner than `from` once a channel is over. */
   since: number;

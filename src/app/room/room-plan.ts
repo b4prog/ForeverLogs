@@ -29,7 +29,7 @@ import { RoomView } from './room-view';
       <div class="sizes">
         <div class="bar" [style.width.%]="(100 * zoom() * scale()) / box().width"></div>
         <div class="scale">
-          <span>{{ scale() }} yards</span>
+          <span>{{ scale() }} {{ scale() === 1 ? 'yard' : 'yards' }}</span>
           <span>{{ sides().join(' × ') }} yards, north is up</span>
         </div>
       </div>
@@ -160,7 +160,7 @@ export class RoomPlan {
   /** How many times as large as the whole room the drawing is. */
   protected readonly zoom = signal(1);
   /** In yards. A floor from a log can be smaller than 20 yards, and so can the part that a visitor sees. */
-  protected readonly scale = computed(() => (this.box().width / this.zoom() < 60 ? 5 : 20));
+  protected readonly scale = computed(() => findScale(this.box().width / this.zoom()));
   protected readonly label = computed(
     () => `The room of ${this.name()}, ${this.sides().join(' by ')} yards`,
   );
@@ -185,4 +185,12 @@ export class RoomPlan {
       { type: 'step', name: 'Step or low edge', path: this.steps() },
     ].filter(({ path }) => path !== '');
   });
+}
+
+/** Gives a length that fits below a drawing of this width, both in yards. */
+function findScale(width: number): number {
+  if (width < 10) {
+    return 1;
+  }
+  return width < 60 ? 5 : 20;
 }
