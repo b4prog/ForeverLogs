@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { ImportPanel } from './import-panel';
 import type { ImportState } from './import-state';
+import { LogChoices } from './log-choices';
 import { saveLog } from './log-database';
 import { LogLibrary } from './log-library';
 import type { StoredLog } from './stored-log';
@@ -39,7 +40,11 @@ describe('ImportPanel', () => {
 
   const log = {
     startTime: 1000,
-    fights: [{ result: 'wipe' }, { result: 'wipe' }, { result: 'kill' }],
+    fights: [
+      { instanceId: 1, result: 'wipe' },
+      { instanceId: 1, result: 'wipe' },
+      { instanceId: 1, result: 'kill' },
+    ],
   } as StoredLog;
 
   async function render() {
@@ -240,6 +245,16 @@ describe('ImportPanel', () => {
       'monday.txt Reading',
     ]);
     expect(workers).toMatchObject([{ files: [monday] }]);
+  });
+
+  it('shows the logs of all raids again, because the new one can be from any raid', async () => {
+    await saveLog(log, []);
+    const panel = await render();
+    const choices = TestBed.inject(LogChoices);
+    choices.chooseRaid('1');
+    expect(choices.raid()?.id).toBe('1');
+    await panel.choose(monday);
+    expect(choices.raid()).toBeUndefined();
   });
 
   it('leaves the rest of what the visitor drags to the browser', async () => {
