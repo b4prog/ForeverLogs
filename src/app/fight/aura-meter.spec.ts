@@ -169,6 +169,18 @@ describe('AuraMeter', () => {
     expect(page.rows()).toEqual([['Sunder Armor', '83.3%', '3', '2', '1.4', '2']]);
   });
 
+  it('compares players on the chart, which counts the same for each', async () => {
+    const page = await render(DEBUFFS, `?compare=${MAGE},${WARLOCK}`);
+    // Only the debuff of the mage has more than one stack.
+    expect(page.highest()).toBe(
+      'Stacks: Ilvara Dawnwhisper highest at 0:20, with 2; Morthan Duskweaver highest at 0:30, with 1',
+    );
+    await page.show(BUFFS);
+    expect(page.highest()).toBe(
+      'Active buffs: Ilvara Dawnwhisper highest at 0:10, with 1; Morthan Duskweaver highest at 0:30, with 3',
+    );
+  });
+
   it('leaves the stacks of an aura empty if it does not have any', async () => {
     const other = at(
       105,

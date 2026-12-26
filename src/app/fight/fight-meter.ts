@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
+import type { Hit } from '../combat-log/hit';
 import type { FilterOption } from '../shared/filter-select';
 import type { Analysis } from './analysis';
 import { countPerSecond } from './chart-scale';
@@ -43,7 +44,22 @@ import { countSeconds, isInRange, measureFight } from './time-range';
           [total]="total()"
         />
       }
+      @if (details(); as details) {
+        <h3>{{ detailTitle() }}</h3>
+        <app-meter-table
+          [label]="detailLabel()"
+          [nameLabel]="names[details].one"
+          [columns]="columns()"
+          [rows]="detailRows()"
+        />
+      }
     </app-meter-view>
+  `,
+  styles: `
+    h3 {
+      margin-block: 2rem 0.75rem;
+      font-size: 1rem;
+    }
   `,
 })
 export class FightMeter {
@@ -65,32 +81,31 @@ export class FightMeter {
         options: grouping === 'player' ? listPlayers(this.fight()) : this.listGroups(grouping),
       })),
     ),
+    players: computed(() => this.fight().players),
     duration: computed(() => measureFight(this.fight())),
     rows: () => 'player',
   });
   readonly rangeChoices = this.choices.rangeChoices;
 
-  /** What the visitor chose of the whole fight. The chart shows it. */
-  private readonly hits = computed(() => {
-    const players = this.players();
-    return this.allHits().filter((hit) =>
-      this.choices.include((grouping) => nameGroup(hit, grouping, players).id),
-    );
-  });
+  /** What the visitor chose of the whole fight. */
+  private readonly hits = computed(() => this.findHits());
   protected readonly chart = computed(() => {
-    const hits = this.hits();
-    const label = `${this.analysis().amount} per second`;
-    return hits.length > 0
-      ? { label, values: countPerSecond(hits, this.choices.duration()) }
+    const lines = this.choices.drawLines((compared) =>
+      countPerSecond(compared ? this.findHits(compared) : this.hits(), this.choices.duration()),
+    );
+    return this.hits().length + this.choices.compared().length > 0
+      ? { label: `${this.analysis().amount} per second`, lines }
       : undefined;
   });
 
   /** What the visitor chose of a part of the fight. The table shows it. */
-  private readonly groups = computed(() => {
-    const range = this.choices.range();
-    const hits = this.hits().filter(({ time }) => isInRange(time, range, this.choices.duration()));
-    return groupHits(hits, this.choices.grouping(), this.players());
+  private readonly hitsInRange = computed(() => {
+    const [range, duration] = [this.choices.range(), this.choices.duration()];
+    return this.hits().filter(({ time }) => isInRange(time, range, duration));
   });
+  private readonly groups = computed(() =>
+    groupHits(this.hitsInRange(), this.choices.grouping(), this.players()),
+  );
   protected readonly total = computed(() => addGroups('Total', this.groups()));
 
   protected readonly columns = computed<MeterColumn<HitGroup>[]>(() => {
@@ -104,15 +119,32 @@ export class FightMeter {
       ...columns,
     ];
   });
-  protected readonly rows = computed(() =>
-    this.groups().map((group): HitGroup & MeterRow => ({
-      ...group,
-      color: classColor(group.playerClass),
-      link: this.choices.linkTo(group.id),
-    })),
-  );
+  protected readonly rows = computed(() => this.toRows(this.groups(), this.choices.grouping()));
   protected readonly tableLabel = computed(() =>
     [`${this.analysis().name} by ${this.choices.grouping()}`, ...this.choices.names()].join(', '),
+  );
+
+  /** What the second table groups the hits by. Missing if the first one or a filter already has it. */
+  protected readonly details = computed(() => {
+    const { details } = this.analysis();
+    const filters = this.choices.filters();
+    const player = filters.find(({ grouping }) => grouping === 'player')?.choice;
+    const isOpen = filters.some(({ grouping, choice }) => grouping === details && !choice);
+    const isMissing = isOpen && details !== this.choices.grouping();
+    return player && isMissing && this.hitsInRange().length > 0 ? details : undefined;
+  });
+  /** How much of the healing of a player went to each target, or came from each healer. */
+  protected readonly detailRows = computed(() => {
+    const details = this.details();
+    return details
+      ? this.toRows(groupHits(this.hitsInRange(), details, this.players()), details)
+      : [];
+  });
+  protected readonly detailTitle = computed(
+    () => `${this.analysis().name} by ${this.details() ?? ''}`,
+  );
+  protected readonly detailLabel = computed(() =>
+    [this.detailTitle(), ...this.choices.names()].join(', '),
   );
 
   /** Explains why there is nothing to show, such as `Ilvara did no damage to Ice Queen in this try.` */
@@ -126,6 +158,22 @@ export class FightMeter {
     const whom = unit ? ` ${preposition} ${unit}` : '';
     return `${player ?? 'The raid'} ${verb} no ${what}${whom} in this ${this.choices.rangeName()}.`;
   });
+
+  /** Finds what the visitor chose, or the same of a player that the chart compares. */
+  private findHits(compared?: string): Hit[] {
+    const players = this.players();
+    return this.allHits().filter((hit) =>
+      this.choices.include((grouping) => nameGroup(hit, grouping, players).id, compared),
+    );
+  }
+
+  private toRows(groups: readonly HitGroup[], grouping: Grouping): (HitGroup & MeterRow)[] {
+    return groups.map((group) => ({
+      ...group,
+      color: classColor(group.playerClass),
+      link: this.choices.linkTo(group.id, grouping),
+    }));
+  }
 
   /** The most important ones come first. */
   private listGroups(grouping: Grouping): FilterOption[] {

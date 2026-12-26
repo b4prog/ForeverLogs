@@ -148,6 +148,17 @@ describe('ActionMeter', () => {
     };
   }
 
+  it('compares the casts of players on the chart, or those on them', async () => {
+    const page = await render(CASTS, `?compare=${MAGE},${WARLOCK}`);
+    expect(page.highest()).toEqual([
+      'Casts: Ilvara Dawnwhisper highest at 0:12, with 1; Morthan Duskweaver highest at 0:20, with 1',
+    ]);
+    await page.follow('Enemies');
+    expect(page.highest()).toEqual([
+      'Casts: Ilvara Dawnwhisper highest at 0:00, with 0; Morthan Duskweaver highest at 0:32, with 1',
+    ]);
+  });
+
   it('has the icons of the classes or of the abilities, which the readings leave out if the rows have them', async () => {
     const page = await render(CASTS, '?by=ability');
     expect(page.icons()).toEqual({ rows: page.rows().length, readings: 0, classes: 0 });

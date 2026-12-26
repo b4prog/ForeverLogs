@@ -1,4 +1,4 @@
-import { findHealing } from './find-healing';
+import { findHealing, findHealingTaken } from './find-healing';
 import type { Hit } from './hit';
 import {
   absorb,
@@ -140,5 +140,63 @@ describe('findHealing', () => {
     expect(findHealing(readFight(...lines).fight)).toMatchObject([
       { time: 60_000, target: { guid: WARLOCK } },
     ]);
+  });
+});
+
+describe('findHealingTaken', () => {
+  const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
+
+  function find(...events: string[]): Hit[] {
+    const lines = events.map((fields, index) => at(101 + index, fields));
+    return findHealingTaken(readFight(at(100, START), ...lines, at(160, KILL)).fight);
+  }
+
+  it('tells who got healing and shields from whom', () => {
+    const hits = find(
+      heal(mage, warlock, { amount: 250, overhealing: 60, critical: true }),
+      absorb(boss, warlock, mage, 70),
+      shield('REMOVED', mage, warlock, 350),
+    );
+    expect(hits).toMatchObject([
+      { time: 1000, player: WARLOCK, source: { guid: MAGE }, amount: 190, overhealing: 60 },
+      { time: 2000, player: WARLOCK, source: { guid: MAGE }, amount: 70, absorbed: 70 },
+      { time: 3000, player: WARLOCK, source: { guid: MAGE }, amount: 0, isLeftover: true },
+    ]);
+    expect(hits.filter((hit) => hit.target ?? hit.pet)).toEqual([]);
+  });
+
+  it('counts whoever healed, also if the log does not tell', () => {
+    expect(find(heal(boss, mage), heal(NOBODY, mage))).toMatchObject([
+      { player: MAGE, source: { guid: BOSS } },
+      { player: MAGE, source: undefined },
+    ]);
+  });
+
+  it('gives the healing of a totem to its owner', () => {
+    const totem = unit(IMP, '0x2112');
+    const hits = find(`SPELL_SUMMON,${warlock},${totem},688,"Healing Stream",8`, heal(totem, mage));
+    expect(hits).toMatchObject([
+      {
+        player: MAGE,
+        source: { guid: WARLOCK, name: 'Morthan-Duskweaver-Normal-EU' },
+        pet: { guid: IMP },
+      },
+    ]);
+  });
+
+  it('keeps a totem as the source if its owner is unknown', () => {
+    expect(find(heal(unit(IMP, '0x2112'), mage))).toMatchObject([{ source: { guid: IMP } }]);
+  });
+
+  it('leaves out the healing on anyone else, and what comes after the end of the fight', () => {
+    const lines = [
+      at(100, START),
+      at(110, heal(mage, unit(WOLF, '0x1112'))),
+      at(110, heal(mage, boss)),
+      at(110, hit(boss, mage)),
+      at(160, KILL),
+      at(160.02, heal(mage, mage)),
+    ];
+    expect(findHealingTaken(readFight(...lines).fight)).toEqual([]);
   });
 });

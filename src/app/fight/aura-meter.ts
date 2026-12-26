@@ -1,11 +1,18 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
-import { findAuras } from '../combat-log/find-auras';
+import { type AuraSpan, findAuras } from '../combat-log/find-auras';
 import type { FilterOption } from '../shared/filter-select';
 import { type AuraView, SIDES } from './aura-view';
 import { findHighest } from './chart-scale';
 import { formatDecimal, formatPercentage, formatWhole } from './format-number';
-import { addUpAuras, type AuraSums, countAuras, groupAuras, nameAura } from './group-auras';
+import {
+  addUpAuras,
+  type AuraSums,
+  countAuras,
+  findUnit,
+  groupAuras,
+  nameAura,
+} from './group-auras';
 import { type Grouping, nameOption } from './group-hits';
 import { LinkGroup } from './link-group';
 import { MeterChoices } from './meter-choices';
@@ -122,23 +129,26 @@ export class AuraMeter {
         options: grouping === 'player' ? listPlayers(this.fight()) : this.listGroups(grouping),
       })),
     ),
+    players: computed(() => this.fight().players),
     duration: computed(() => measureFight(this.fight())),
     rows: () => 'ability',
   });
   readonly rangeChoices = this.choices.rangeChoices;
 
-  /** What the visitor chose of the whole fight. The chart and the timelines show it. */
-  private readonly auras = computed(() => {
-    const players = this.players();
-    return this.aurasOfSide().filter((aura) =>
-      this.choices.include((grouping) => nameAura(aura, grouping, players).id),
-    );
-  });
+  /** What the visitor chose of the whole fight. The timelines show it. */
+  private readonly auras = computed(() => this.chooseAuras());
   protected readonly chart = computed(() => {
     const duration = this.choices.duration();
-    const { unit, periods } = countAuras(this.auras(), duration);
+    const compared = this.choices.compared();
+    // All lines have to count the same, or the chart could not compare them.
+    const unit = findUnit(
+      compared.length > 0 ? compared.flatMap(({ guid }) => this.chooseAuras(guid)) : this.auras(),
+    );
     const label = unit === 'stacks' ? 'Stacks' : `Active ${this.view().name.toLowerCase()}`;
-    return this.auras().length > 0 ? { label, values: findHighest(periods, duration) } : undefined;
+    const lines = this.choices.drawLines((guid) =>
+      findHighest(countAuras(this.chooseAuras(guid), duration, unit).periods, duration),
+    );
+    return this.auras().length + compared.length > 0 ? { label, lines } : undefined;
   });
   private readonly groups = computed(() => {
     const [grouping, duration] = [this.choices.grouping(), this.choices.duration()];
@@ -199,6 +209,14 @@ export class AuraMeter {
     const whose = caster ? `${what} from ${caster}` : what;
     return `${owner ?? everyone} had no ${whose} in this ${this.choices.rangeName()}.`;
   });
+
+  /** Finds what the visitor chose, or the same of a player that the chart compares. */
+  private chooseAuras(compared?: string): AuraSpan[] {
+    const players = this.players();
+    return this.aurasOfSide().filter((aura) =>
+      this.choices.include((grouping) => nameAura(aura, grouping, players).id, compared),
+    );
+  }
 
   /** In the order of their names, because there can be more than a hundred. */
   private listGroups(grouping: Grouping): FilterOption[] {

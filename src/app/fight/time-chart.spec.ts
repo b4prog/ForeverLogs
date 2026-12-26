@@ -1,13 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { TimeChart } from './time-chart';
+import { type ChartLine, TimeChart } from './time-chart';
 import type { TimeRange } from './time-range';
 
 describe('TimeChart', () => {
   /** Renders a fight of 100 seconds, so that a second is also a percent of the chart. */
-  async function render(range: TimeRange = { from: 0, to: 100 }) {
+  async function render(
+    range: TimeRange = { from: 0, to: 100 },
+    lines: ChartLine[] = [{ id: '', values: [100, 400, 300, 200] }],
+  ) {
     const fixture = TestBed.createComponent(TimeChart);
     fixture.componentRef.setInput('label', 'Damage per second');
-    fixture.componentRef.setInput('values', [100, 400, 300, 200]);
+    fixture.componentRef.setInput('lines', lines);
     fixture.componentRef.setInput('duration', 100_000);
     fixture.componentRef.setInput('range', range);
     await fixture.whenStable();
@@ -32,6 +35,13 @@ describe('TimeChart', () => {
       range: () => fixture.componentInstance.range(),
       summary: () => plot.getAttribute('aria-label'),
       reading: () => text('.plot p'),
+      /** The name of each compared player, with the value under the pointer. */
+      legend: () =>
+        [...chart.querySelectorAll('li')].map(({ textContent }) =>
+          textContent.replace(/\s+/g, ' ').trim(),
+        ),
+      styles: (selector: string) =>
+        [...chart.querySelectorAll<HTMLElement>(selector)].map(({ style }) => style),
       caption: () => text('figcaption span'),
       /** The name of each end of the slider, where it is, and how far it can go. */
       slider: () =>
@@ -81,6 +91,59 @@ describe('TimeChart', () => {
     expect(reading()).toBe('300 at 1:02');
     await point('pointerleave', 60, { buttons: 0 });
     expect(reading()).toBeUndefined();
+  });
+
+  describe('with several players', () => {
+    const lines = [
+      { id: 'a', name: 'Ilvara', color: 'red', values: [100, 400, 300, 200] },
+      { id: 'b', name: 'Morthan', color: 'blue', values: [0, 100, 1600, 0] },
+    ];
+
+    it('draws a line for each, in its own color', async () => {
+      const { find, styles } = await render(undefined, lines);
+      expect(find('.drawing .line').getAttribute('d')).toMatch(/^M0,95\.00L/);
+      expect(styles('.drawing .line').map(({ stroke }) => stroke)).toEqual(['red', 'blue']);
+      expect(styles('.key').map(({ background }) => background)).toEqual(['red', 'blue']);
+      expect(styles('.area')).toEqual([]);
+    });
+
+    it('highlights the line whose name the visitor points at or presses', async () => {
+      const { act, find } = await render(undefined, lines);
+      const [first, second] = find('ul').querySelectorAll('button');
+      const faded = () =>
+        [...find('.drawing').querySelectorAll('.line')].map(({ classList }) =>
+          classList.contains('faded'),
+        );
+      const point = (type: string, pointerType = 'mouse') =>
+        act(() => first?.dispatchEvent(new PointerEvent(type, { pointerType })));
+      await point('pointerenter', 'touch');
+      expect(faded()).toEqual([false, false]);
+      await point('pointerenter');
+      expect(faded()).toEqual([false, true]);
+      await point('pointerleave');
+      expect(faded()).toEqual([false, false]);
+      await act(() => second?.click());
+      expect(faded()).toEqual([true, false]);
+      expect(second?.getAttribute('aria-pressed')).toBe('true');
+      await act(() => second?.click());
+      expect(faded()).toEqual([false, false]);
+    });
+
+    it('reads the value of each under the pointer', async () => {
+      const { point, reading, legend, styles } = await render(undefined, lines);
+      expect(legend()).toEqual(['Ilvara', 'Morthan']);
+      await point('pointermove', 60, { buttons: 0 });
+      expect(reading()).toBe('at 1:02');
+      expect(legend()).toEqual(['Ilvara 300', 'Morthan 1,600']);
+      expect(styles('.dot').map(({ top }) => top)).toEqual(['85%', '20%']);
+    });
+
+    it('tells the highest value of each to those who do not see the chart', async () => {
+      const { summary } = await render(undefined, lines);
+      expect(summary()).toBe(
+        'Damage per second: Ilvara highest at 0:37, with 400; Morthan highest at 1:02, with 1,600',
+      );
+    });
   });
 
   it('keeps what a finger pointed at after it went up', async () => {

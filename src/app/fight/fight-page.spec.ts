@@ -162,6 +162,7 @@ describe('FightPage', () => {
       'Damage done',
       'Damage taken',
       'Healing',
+      'Healing taken',
       'Buffs',
       'Debuffs',
       'Casts',
@@ -199,8 +200,8 @@ describe('FightPage', () => {
     expect(page.title()).toBe('Frost Warden, try 2, replay - ForeverLogs');
   });
 
-  it('keeps the player and the part of the fight for another analysis, but nothing else', async () => {
-    const player = `by=ability&player=${MAGE}&from=5&to=40`;
+  it('keeps the players and the part of the fight for another analysis, but nothing else', async () => {
+    const player = `by=ability&player=${MAGE}&compare=${MAGE}&from=5&to=40`;
     const page = await open(`?${player}&ability=Frostbolt&target=250001`);
     await page.follow('Damage taken');
     expect(page.query()).toBe(`?${player}&show=damage-taken`);

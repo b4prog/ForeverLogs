@@ -2,8 +2,9 @@ import { Component, computed, input } from '@angular/core';
 import { FilterSelect } from '../shared/filter-select';
 import type { Grouping } from './group-hits';
 import { LinkGroup } from './link-group';
-import type { MeterChoices } from './meter-choices';
-import { TimeChart } from './time-chart';
+import { MAX_COMPARED, type MeterChoices } from './meter-choices';
+import { PlayerPicker } from './player-picker';
+import { type ChartLine, TimeChart } from './time-chart';
 
 export type GroupingNames = Readonly<Record<Grouping, { one: string; all: string }>>;
 
@@ -20,7 +21,7 @@ export const GROUPING_NAMES: GroupingNames = {
  */
 @Component({
   selector: 'app-meter-view',
-  imports: [FilterSelect, LinkGroup, TimeChart],
+  imports: [FilterSelect, LinkGroup, PlayerPicker, TimeChart],
   host: { '(window:popstate)': 'choices().forgetRange()' },
   template: `
     @let choices = this.choices();
@@ -35,12 +36,20 @@ export const GROUPING_NAMES: GroupingNames = {
             (chosen)="choices.choose(filter.grouping, $event)"
           />
         }
+        @if (choices.comparable().length > 1) {
+          <app-player-picker
+            [players]="choices.comparable()"
+            [selected]="compared()"
+            [max]="max"
+            (chosen)="choices.compare($event)"
+          />
+        }
       </div>
     }
     @if (chart(); as chart) {
       <app-time-chart
         [label]="chart.label"
-        [values]="chart.values"
+        [lines]="chart.lines"
         [duration]="choices.duration()"
         [(range)]="choices.range"
       />
@@ -75,7 +84,8 @@ export const GROUPING_NAMES: GroupingNames = {
       font-size: 0.875rem;
     }
     @media (max-width: 26rem) {
-      app-filter-select {
+      app-filter-select,
+      app-player-picker {
         width: 100%;
       }
     }
@@ -87,11 +97,19 @@ export class MeterView {
   /** What the table is about, such as the damage. */
   readonly amount = input.required<string>();
   /** Missing if there is nothing to show. */
-  readonly chart = input<{ label: string; values: number[] }>();
+  readonly chart = input<{ label: string; lines: readonly ChartLine[] }>();
   /** Tells why there is no table, or nothing if there is one. */
   readonly nothing = input.required<string>();
   /** Explains the table if its columns alone could mislead. */
   readonly note = input<string>();
+
+  protected readonly max = MAX_COMPARED;
+  /** The GUIDs of the players that the chart compares. */
+  protected readonly compared = computed(() =>
+    this.choices()
+      .compared()
+      .map(({ guid }) => guid),
+  );
 
   protected readonly links = computed(() =>
     this.choices()

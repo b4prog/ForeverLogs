@@ -57,6 +57,11 @@ import { RouterLink } from '@angular/router';
           whole fight.
         </p>
         <p>
+          To compare up to six players, tick them under <b>Compare on the chart</b>. The chart then
+          has a line for each of them, and the table stays the same. Point at a name above the chart
+          to highlight its line.
+        </p>
+        <p>
           To zoom into the room of a replay, use its buttons, or the wheel of the mouse while you
           hold Ctrl or ⌘. Then drag the room to move it.
         </p>
