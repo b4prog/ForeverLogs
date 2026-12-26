@@ -76,9 +76,43 @@ describe('findChannelEnds', () => {
     expect(find(...channel(110, 113), at(111, death(mage, { feigned: true })))).toEqual([[10, 13]]);
   });
 
-  it('accepts what the log has a bit too late', () => {
-    expect(find(...channel(110, 113), at(112.9, cast(mage)))).toEqual([[10, 13]]);
-    expect(find(...channel(110, 113), at(112.8, cast(mage)))).toEqual([]);
+  it.each([
+    [110.2, [[10, 13]]],
+    [110.201, []],
+    [112.849, []],
+    [112.85, [[10, 13]]],
+  ])(
+    'allows another cast, here at second %d, only within 150 ms of the start and the end',
+    (second, channels) => {
+      // The aura begins at second 110.05.
+      expect(find(...channel(110, 113), at(second, cast(mage)))).toEqual(channels);
+    },
+  );
+
+  it.each([
+    [109.849, []],
+    [109.85, [[9.85, 13]]],
+    [110.15, [[10.15, 13]]],
+    [110.151, []],
+  ])(
+    'finds the cast of an aura, here at second %d, only within 150 ms of its start',
+    (second, channels) => {
+      const lines = [
+        at(second, cast(mage, {}, { spell: SPELL, target: boss })),
+        at(110, aura('APPLIED', mage, boss, ID)),
+        at(113, aura('REMOVED', mage, boss, ID)),
+      ];
+      expect(find(...lines)).toEqual(channels);
+    },
+  );
+
+  it('knows that a cast did not give somebody an aura that was already over', () => {
+    const lines = [
+      at(120, aura('APPLIED', mage, boss, ID)),
+      at(120.05, aura('REMOVED', mage, boss, ID)),
+      at(120.1, cast(mage, {}, { spell: SPELL, target: boss })),
+    ];
+    expect(find(...channel(110, 113), ...lines)).toEqual([[10, 13]]);
   });
 
   it('knows that a caster can channel the spell again before the last one ends', () => {

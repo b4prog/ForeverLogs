@@ -95,23 +95,24 @@ function describeAura(
   acts: readonly Act[],
   duration: number,
 ): CastAura | undefined {
+  // A cast after the end of the aura cannot have given it, or a channel would end before it starts.
   const casts = [from, ...renewals]
-    .flatMap((time) => findBetween(acts, time - MAX_DELAY, time + MAX_DELAY))
+    .flatMap((time) => findWithin(acts, time - MAX_DELAY, Math.min(time + MAX_DELAY, to)))
     .flatMap(({ cast }) => (cast?.spell.id === spell.id && isInstant(cast) ? cast : []));
   if (casts.length === 0) {
     return undefined;
   }
-  const isAlone = findBetween(acts, from + MAX_DELAY, to - MAX_DELAY).every(
+  const isAlone = findWithin(acts, from + MAX_DELAY + 1, to - MAX_DELAY - 1).every(
     ({ cast }) => cast && casts.includes(cast),
   );
   const tellsNothing = to - from < MIN_LENGTH || to >= duration;
   return { spellId: spell.id, casts, end: to, isAlone: tellsNothing ? undefined : isAlone };
 }
 
-/** Finds what a unit did after one time and up to another one. */
-function findBetween(acts: readonly Act[], from: number, to: number): Act[] {
+/** Finds what a unit did from one time to another one, with both of them. All are whole milliseconds. */
+function findWithin(acts: readonly Act[], from: number, to: number): Act[] {
   const count = (time: number) => countUntil(acts, time, (act) => act.time);
-  return acts.slice(count(from), count(to));
+  return acts.slice(count(from - 1), count(to));
 }
 
 function isInstant({ from, time, isFinished }: Cast): boolean {
