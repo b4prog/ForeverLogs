@@ -62,8 +62,13 @@ import { RouterLink } from '@angular/router';
           to highlight its line.
         </p>
         <p>
-          To zoom into the room of a replay, use its buttons, or the wheel of the mouse while you
-          hold Ctrl or ⌘. Then drag the room to move it.
+          The <b>Heatmap</b> colors the parts of the room where the raid spent most of its time.
+          Tick some names under <b>Players</b> to see only where those were. To see only a part of
+          the fight, first drag over that part on the chart of the damage or the healing.
+        </p>
+        <p>
+          To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse
+          while you hold Ctrl or ⌘. Then drag the room to move it.
         </p>
       </li>
     </ol>

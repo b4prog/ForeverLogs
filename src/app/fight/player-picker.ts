@@ -3,7 +3,7 @@ import { ClassIcon } from '../class-icon/class-icon';
 import type { Player } from '../combat-log/fight';
 import { namePlayer } from './name-player';
 
-/** Lets the visitor choose several players, to compare them on the chart. */
+/** Lets the visitor choose several players, such as to compare them on a chart. */
 @Component({
   selector: 'app-player-picker',
   imports: [ClassIcon],
@@ -18,12 +18,12 @@ import { namePlayer } from './name-player';
   template: `
     <details #details>
       <summary #summary>
-        <span class="label">Compare on the chart</span>
+        <span class="label">{{ label() }}</span>
         <span class="field">{{ count() }}</span>
       </summary>
       <div class="panel">
         <fieldset>
-          <legend>Up to {{ max() }} players</legend>
+          <legend>{{ hasLimit() ? 'Up to ' + max() + ' players' : 'Players' }}</legend>
           @for (player of players(); track player.guid) {
             <label>
               <input
@@ -49,7 +49,12 @@ import { namePlayer } from './name-player';
     </details>
     <!-- Not in the summary, which is a button itself. -->
     @if (selected().length > 0) {
-      <button type="button" aria-label="Stop comparing" title="Stop comparing" (click)="clear()">
+      <button
+        type="button"
+        [attr.aria-label]="clearLabel()"
+        [title]="clearLabel()"
+        (click)="clear()"
+      >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13" /></svg>
       </button>
     }
@@ -161,21 +166,27 @@ export class PlayerPicker {
   private readonly details = viewChild.required<ElementRef<HTMLDetailsElement>>('details');
   private readonly summary = viewChild.required<ElementRef<HTMLElement>>('summary');
 
+  readonly label = input.required<string>();
+  /** What it means if nobody is chosen, such as `Whole raid`. */
+  readonly nobody = input.required<string>();
+  /** The name of the button that removes all players. */
+  readonly clearLabel = input.required<string>();
   readonly players = input.required<readonly Player[]>();
   /** The GUIDs of the chosen players, in the order in which the visitor chose them. */
   readonly selected = input.required<readonly string[]>();
-  /** How many players the visitor can choose. */
-  readonly max = input.required<number>();
+  /** How many players the visitor can choose. Missing if there is no limit. */
+  readonly max = input(Infinity);
 
   /** The visitor chose other players. It has the GUIDs of all of them. */
   readonly chosen = output<string[]>();
 
   protected readonly namePlayer = namePlayer;
+  protected readonly hasLimit = computed(() => Number.isFinite(this.max()));
   protected readonly isFull = computed(() => this.selected().length >= this.max());
   protected readonly count = computed(() => {
     const { length } = this.selected();
     return length === 0
-      ? 'No players'
+      ? this.nobody()
       : `${length.toString()} ${length === 1 ? 'player' : 'players'}`;
   });
 

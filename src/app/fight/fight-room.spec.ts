@@ -7,21 +7,25 @@ import { at, BOSS, cast, hit, KILL, MAGE, START, unit } from '../combat-log/test
 import { readFight } from '../combat-log/testing/read-fight';
 import { saveLog } from '../library/log-database';
 import { summarize } from '../library/stored-log';
-import { ReplayView } from './replay-view';
+import { FightRoom, ROOM_VIEWS } from './fight-room';
 
-describe('ReplayView', () => {
+describe('FightRoom', () => {
   const [mage, boss] = [unit(MAGE), unit(BOSS)];
 
   /** Shows the only try of a log, which the browser can have lost. */
-  async function render(found: FoundFight, { isStored = true } = {}) {
+  async function render(found: FoundFight, { isStored = true, view: id = 'replay' } = {}) {
     const { fight } = found;
     const fights = [summarize(fight)];
     const log = { startTime: 1, fileSize: 1, fights };
     await saveLog(log, isStored ? [await packFight(found)] : []);
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    const fixture = TestBed.createComponent(ReplayView);
+    const fixture = TestBed.createComponent(FightRoom);
     fixture.componentRef.setInput('fight', fight);
     fixture.componentRef.setInput('log', log);
+    fixture.componentRef.setInput(
+      'view',
+      ROOM_VIEWS.find((view) => view.id === id),
+    );
     fixture.detectChanges();
     const view = fixture.nativeElement as HTMLElement;
     const text = (selector: string) =>
@@ -32,6 +36,10 @@ describe('ReplayView', () => {
       messageBefore,
       message: text('[role=status]'),
       label: view.querySelector('[role=img]')?.getAttribute('aria-label'),
+      title: text('h2'),
+      labels: [...view.querySelectorAll('[role=img]')].map((image) =>
+        image.getAttribute('aria-label'),
+      ),
       time: text('.time'),
       note: text('p:not([role])'),
     };
@@ -70,6 +78,22 @@ describe('ReplayView', () => {
     expect(view.time).toBe('0:00 / 0:50');
     expect(view.note).toMatch(/^ForeverLogs does not know this room yet, so the drawing shows/);
     expect(view.message).toBe('');
+  });
+
+  it('shows the heatmap in the same drawing', async () => {
+    const found = readFight(
+      at(10, START),
+      at(20, cast(mage, { x: 0, y: 0 })),
+      at(22, cast(mage, { x: 12, y: 0 })),
+      at(60, KILL),
+    );
+    const view = await render(found, { view: 'heatmap' });
+    expect(view.title).toBe('Heatmap');
+    expect(view.time).toBeUndefined();
+    expect(view.labels).toEqual([
+      'The room of Frost Warden, 6 by 18 yards',
+      expect.stringMatching(/^Heatmap of the raid/),
+    ]);
   });
 
   it('says that the log does not tell where anybody was', async () => {

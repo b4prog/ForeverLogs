@@ -19,6 +19,15 @@
   --gain: light-dark(#017c5d, #4bbf9d);
   /* What is around the floor, in the drawing of a room. */
   --solid: light-dark(#e6eaf0, #0f131a);
+  /*
+   * The areas of a heatmap, by the part of the time that somebody spent there. The strongest color stands
+   * out the most from the floor in both themes, so nobody needs to tell the hues apart.
+   */
+  --heat-95: light-dark(#fbd48a, #55301f);
+  --heat-80: light-dark(#f6aa52, #8a3f20);
+  --heat-60: light-dark(#e37a33, #c05a22);
+  --heat-40: light-dark(#bd4722, #ec9238);
+  --heat-20: light-dark(#7f1d1a, #ffdb85);
   /* Behind the name of a spell that somebody casts. So close to a surface that it cannot flash. */
   --cast: light-dark(#ffe7b5, #4d3f1f);
   /* The classes of the game, for marks such as bars and not for text: these reach a contrast of 3. */

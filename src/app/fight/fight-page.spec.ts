@@ -170,6 +170,7 @@ describe('FightPage', () => {
       'Dispels',
       'Deaths',
       'Replay',
+      'Heatmap',
     ]);
     expect(page.current()).toEqual(['Damage done']);
     expect(page.heading()).toBe('Damage done');
@@ -198,6 +199,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Replay']);
     expect(page.heading()).toBe('Replay');
     expect(page.title()).toBe('Frost Warden, try 2, replay - ForeverLogs');
+    await page.follow('Heatmap');
+    expect(page.query()).toBe('?show=heatmap');
+    expect(page.current()).toEqual(['Heatmap']);
+    expect(page.heading()).toBe('Heatmap');
+    expect(page.title()).toBe('Frost Warden, try 2, heatmap - ForeverLogs');
   });
 
   it('keeps the players and the part of the fight for another analysis, but nothing else', async () => {
