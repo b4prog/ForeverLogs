@@ -74,6 +74,11 @@ import { RouterLink } from '@angular/router';
           damage or the healing.
         </p>
         <p>
+          In the replay, click on a player or a boss, on the drawing or on its bars. Below the raid,
+          you then see what it has done so far with each ability: the healing of a healer, and the
+          damage of anybody else.
+        </p>
+        <p>
           To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse
           while you hold Ctrl or ⌘. Then drag the room to move it.
         </p>

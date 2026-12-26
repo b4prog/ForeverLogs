@@ -339,3 +339,40 @@ test('zooms into the room of a replay, and gives it the place of the raid', asyn
     expect((await boxOf(drawing)).width).toBeGreaterThan(whole.width);
   });
 });
+
+test('lists what the chosen boss did so far, below the raid or below the room', async ({
+  page,
+}) => {
+  await openKill(page);
+  await page.getByRole('link', { name: 'Replay' }).click();
+  const list = page.getByRole('table', { name: 'Damage done by Frost Warden' });
+  const raid = page.locator('app-raid-list');
+  const stage = page.locator('.stage');
+  /** Tells whether the list starts right below another box, with the same left edge. */
+  const isBelow = async (locator: Locator) => {
+    const [box, other] = [
+      await page.locator('app-output-list').boundingBox(),
+      await locator.boundingBox(),
+    ];
+    const gap = (box?.y ?? NaN) - (other?.y ?? NaN) - (other?.height ?? NaN);
+    return box?.x === other?.x && Math.abs(gap - 16) < 1;
+  };
+  await page.getByRole('button', { name: /^Frost Warden/ }).click();
+  await expect(page.getByText('No damage so far.')).toBeVisible();
+  await page.getByRole('slider', { name: 'Time' }).fill('20000');
+  await expect(list.getByRole('row')).toHaveText(
+    [
+      'Ability Damage Per second Share',
+      'Frostbolt 660 33.0 62.3%',
+      'Melee 400 20.0 37.7%',
+      'Total 1,060 53.0',
+    ],
+    { useInnerText: true },
+  );
+  expect(await isBelow(raid)).toBe(true);
+  await page.getByRole('button', { name: 'Minimize the raid' }).click();
+  await expect.poll(() => isBelow(stage)).toBe(true);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(() => isBelow(raid)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

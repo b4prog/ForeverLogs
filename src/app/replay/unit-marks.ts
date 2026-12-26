@@ -3,7 +3,7 @@ import type { GroundMarker } from '../combat-log/find-markers';
 import { type Box, placeIn } from '../room/room-box';
 import { CastBar } from './cast-bar';
 import { MarkerSign } from './marker-sign';
-import type { ReplayUnit } from './replay';
+import { isChoosable, type ReplayUnit } from './replay';
 import { UnitSign } from './unit-sign';
 
 /** In pixels. A pointer reaches a unit from this far away, because it is small and does not stand still. */
@@ -26,10 +26,10 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
 @Component({
   selector: 'app-unit-marks',
   imports: [CastBar, MarkerSign, UnitSign],
-  // The health bars tell the rest of it as text, and also let the keyboard choose a player.
+  // The health bars tell the rest of it as text, and also let the keyboard choose a unit.
   host: {
     'aria-hidden': 'true',
-    '[class.link]': "pointed()?.role === 'player'",
+    '[class.link]': 'isLink()',
     '(pointerdown)': 'press($event)',
     '(pointermove)': 'point($event)',
     '(pointerleave)': 'leave($event)',
@@ -124,11 +124,13 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
     .guess {
       opacity: 0.5;
     }
-    /* Also above the names. */
     .chosen {
-      z-index: 1;
       outline: 3px solid var(--link);
       outline-offset: 2px;
+    }
+    /* Also above the names. A boss is so large that it would hide the players around it. */
+    .player.chosen {
+      z-index: 1;
     }
     /*
      * The name is under the sign, and the spell under the name. Next to the edge of the drawing, they move
@@ -172,12 +174,12 @@ export class UnitMarks {
   readonly units = input.required<readonly ReplayUnit[]>();
   /** The raid markers that are on the ground now. */
   readonly markers = input.required<readonly GroundMarker[]>();
-  /** The ID of a player. */
+  /** The ID of a player or a boss. */
   readonly chosen = input<string>();
   /** Whether everybody has a name, and not only the most important ones. */
   readonly hasAllNames = input(false);
 
-  /** The visitor clicked on the player with this ID. */
+  /** The visitor clicked on the player or the boss with this ID. */
   readonly clicked = output<string>();
 
   protected readonly markerMarks = computed(() =>
@@ -237,6 +239,11 @@ export class UnitMarks {
       .sort((mark, other) => mark.distance - other.distance)[0];
   });
 
+  protected readonly isLink = computed(() => {
+    const unit = this.pointed();
+    return unit !== undefined && isChoosable(unit);
+  });
+
   protected press(event: PointerEvent): void {
     this.pressed = event;
     this.point(event);
@@ -258,13 +265,14 @@ export class UnitMarks {
     const { clientX: x, clientY: y } = this.pressed ?? { clientX, clientY };
     const isDrag = Math.hypot(clientX - x, clientY - y) > CLICK;
     const unit = this.pointed();
-    if (!isDrag && unit?.role === 'player') {
+    if (!isDrag && unit && isChoosable(unit)) {
       this.clicked.emit(unit.id);
     }
   }
 
+  /** A chosen boss stays behind the players, who often stand on top of it. */
   private layerOf({ id, role, isDead }: Pick<ReplayUnit, 'id' | 'role' | 'isDead'>): number {
-    if (id === this.chosen()) {
+    if (id === this.chosen() && role === 'player') {
       return LAYERS.chosen;
     }
     return LAYERS[isDead ? 'dead' : role];

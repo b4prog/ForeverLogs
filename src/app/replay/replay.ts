@@ -53,6 +53,11 @@ export const ROLE_COLORS: Readonly<Record<Role, string>> = {
   friend: 'var(--gain)',
 };
 
+/** Whether the visitor can choose a unit, to see what it does. */
+export function isChoosable({ role }: Pick<ReplayUnit, 'role'>): boolean {
+  return role === 'player' || role === 'boss';
+}
+
 /** Tells where everybody was at any time of a fight. All times are in milliseconds after the pull. */
 export class Replay {
   readonly duration: number;

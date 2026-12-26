@@ -234,6 +234,18 @@ describe('UnitMarks', () => {
     }
   });
 
+  it('keeps a chosen boss behind the players, and lets the visitor click on it', async () => {
+    const units = [create('boss', 'Frost Warden'), create('player', 'Arvendel', { x: 10 })];
+    const { signs, point, click, clicked } = await render(units, { chosen: 'Frost Warden' });
+    expect(signs().map(([, , className]) => className)).toEqual([
+      'sign boss chosen',
+      'sign player',
+    ]);
+    await point('pointermove', 25, 50);
+    click();
+    expect(clicked).toEqual(['Frost Warden']);
+  });
+
   it('keeps the name that a finger asked for', async () => {
     const { point, firstNames } = await render(UNITS);
     await point('pointerdown', 10, 90, 'touch');
@@ -243,14 +255,18 @@ describe('UnitMarks', () => {
     expect(firstNames()).toEqual([]);
   });
 
-  it('tells on which player the visitor clicks', async () => {
+  it('tells on which player or boss the visitor clicks, but not on others', async () => {
     const { point, click, clicked } = await render(UNITS);
     click();
+    for (const y of [60, 10]) {
+      await point('pointermove', 10, y);
+      click();
+    }
     await point('pointermove', 10, 40);
     click();
     await point('pointermove', 10, 90);
     click();
-    expect(clicked).toEqual(['Arvendel Thornwell']);
+    expect(clicked).toEqual(['Frost Warden', 'Arvendel Thornwell']);
   });
 
   it('does not choose the player where the visitor starts or ends to drag the drawing', async () => {

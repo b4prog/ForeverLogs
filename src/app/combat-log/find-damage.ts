@@ -45,6 +45,26 @@ export function findDamageTaken(fight: Fight): Hit[] {
   });
 }
 
+/**
+ * Finds the damage that an enemy did to the players and to what they control, until the end of the fight.
+ *
+ * It has what the creatures of that enemy did too, because some bosses hardly hurt anybody themselves. Each
+ * hit has its full strength, as in `findDamageTaken`.
+ */
+export function findDamageByEnemy(fight: Fight, enemy: string): Hit[] {
+  return fight.events.filter(isDamageTaken).flatMap((event) => {
+    const { source, target } = event;
+    const isByEnemy = source?.guid === enemy;
+    const isByItsCreature = source !== undefined && fight.owners.get(source.guid) === enemy;
+    const isOnRaid = isPlayer(target.guid) || isControlledByPlayer(target);
+    if (!(isByEnemy || isByItsCreature) || !isOnRaid || event.time > fight.endTime) {
+      return [];
+    }
+    const pet = isByEnemy ? undefined : source;
+    return { ...readDamage(event), time: timeInFight(event, fight), source, pet, target };
+  });
+}
+
 /** The log has a miss when shields absorbed the whole hit. */
 function isDamage(event: LogEvent): event is DamageEvent | DamageLandedEvent | MissEvent {
   return (

@@ -281,6 +281,72 @@ describe('ReplayStage', () => {
     expect(page.address()).toBe('/start');
   });
 
+  it('chooses the boss like a player, but only one of both', async () => {
+    const page = await render('?at=5');
+    await page.click('.bosses button');
+    expect(page.address()).toBe(`/?at=5&boss=${BOSS}`);
+    expect(page.pressed()).toEqual(['Frost']);
+    expect(page.signs()[0]).toMatch(/^sign boss .*chosen/);
+    await page.click('app-raid-list li button', 1);
+    expect(page.address()).toBe(`/?at=5&player=${WARLOCK}`);
+    expect(page.pressed()).toEqual(['Morthan']);
+    await page.clickOnDrawing(BOSS);
+    expect(page.address()).toBe(`/?at=5&boss=${BOSS}`);
+    await page.click('.bosses button');
+    expect(page.address()).toBe('/?at=5');
+    expect(page.pressed()).toEqual([]);
+  });
+
+  it('prefers the player if the address also has a boss', async () => {
+    const page = await render(`?boss=${BOSS}&player=${MAGE}`);
+    expect(page.pressed()).toEqual(['Ilvara']);
+  });
+
+  it('lists what the chosen player did so far', async () => {
+    const page = await render(`?at=1.9&player=${MAGE}`);
+    expect(page.texts('app-output-list h3')).toEqual(['Damage done by Ilvara Dawnwhisper']);
+    expect(page.texts('app-output-list p')).toEqual(['No damage so far.']);
+    await page.slideTo(5000);
+    expect(page.texts('app-output-list tr')).toEqual([
+      'AbilityDamagePer secondShare',
+      'Frostbolt 20040.0100.0%',
+      'Total20040.0',
+    ]);
+    await page.slideTo(2000);
+    expect(page.texts('app-output-list tbody td')).toEqual(['100', '50.0', '100.0%']);
+  });
+
+  it('lists the healing of a healer', async () => {
+    const page = await render(`?at=60&player=${WARLOCK}`, [
+      ...EVENTS,
+      at(155, heal(warlock, mage, { amount: 1200 })),
+    ]);
+    expect(page.texts('app-output-list h3')).toEqual(['Healing done by Morthan Duskweaver']);
+    expect(page.texts('app-output-list tbody tr')).toEqual(['Heal 1,20020.0100.0%']);
+  });
+
+  it('lists what the chosen boss did so far', async () => {
+    const page = await render(`?at=20&boss=${BOSS}`);
+    expect(page.texts('app-output-list h3')).toEqual(['Damage done by Frost Warden']);
+    expect(page.texts('app-output-list tbody tr')).toEqual(['Frostbolt 1005.0100.0%']);
+  });
+
+  it.each(['', '?player=x', `?boss=${IMP}`])(
+    'has no list if nobody of the replay is chosen: "%s"',
+    async (address) => {
+      const page = await render(address);
+      expect(page.texts('app-output-list')).toEqual([]);
+    },
+  );
+
+  it('does not let the visitor choose a friend, which does nothing', async () => {
+    const page = await render('', [
+      ...EVENTS,
+      at(155, heal(mage, unit(OTHER_BOSS, '0xa18'), {}, { health: 300 })),
+    ]);
+    expect(page.texts('.bosses button')).toEqual(['Frost Warden 90%']);
+  });
+
   it('gives the place of the raid to the drawing, and still does for the next try', async () => {
     const page = await render();
     expect(page.isMinimized()).toBe(false);
