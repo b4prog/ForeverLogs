@@ -85,7 +85,7 @@ function isInstant({ from, time, isFinished }: Cast): boolean {
 
 /** Gives what a unit does with a spell, and then what became of it. The others are what it cast before. */
 function describe({ cast, end, castTime }: Entry, others: readonly Entry[]): CastPhase[] {
-  const { from, time, interrupt } = cast;
+  const { from, time, target, interrupt } = cast;
   const since = interrupt?.time ?? time;
   const work = isInstant(cast)
     ? { state: 'channeling' as const }
@@ -93,8 +93,8 @@ function describe({ cast, end, castTime }: Entry, others: readonly Entry[]): Cas
   const state = findOutcome(cast);
   const spells = state === 'finished' ? listSpells(cast, others) : [cast.spell];
   return [
-    { ...work, from, to: end, since: from, spells: [cast.spell] },
-    { state, from: end, to: since + RECENT, since, spells },
+    { ...work, from, to: end, since: from, spells: [cast.spell], target },
+    { state, from: end, to: since + RECENT, since, spells, target },
   ];
 }
 

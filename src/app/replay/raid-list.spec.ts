@@ -31,17 +31,32 @@ describe('RaidList', () => {
     await fixture.whenStable();
     const list = fixture.nativeElement as HTMLElement;
     const read = ({ textContent }: Element) => textContent.replace(/\s+/g, ' ').trim();
-    const buttons = [...list.querySelectorAll('button')];
+    const buttons = [...list.querySelectorAll<HTMLElement>('li button')];
     return {
       clicked,
       title: [...list.querySelectorAll('h3')].map(read),
       texts: buttons.map(read),
-      bars: [...list.querySelectorAll<HTMLElement>('app-health-bar .bar span')].map(({ style }) => [
+      bars: [...list.querySelectorAll<HTMLElement>('app-unit-bars .health span')].map(
+        ({ style }) => [style.width, style.background],
+      ),
+      targetBars: [...list.querySelectorAll<HTMLElement>('.target .bar span')].map(({ style }) => [
         style.width,
         style.background,
       ]),
+      resources: [...list.querySelectorAll('.resource')].map((bar) => {
+        const filling = bar.querySelector<HTMLElement>('span');
+        return filling ? [filling.style.width, filling.style.background] : undefined;
+      }),
       pressed: buttons.map((button) => button.getAttribute('aria-pressed')),
       click: (position: number) => buttons[position]?.click(),
+      count: () => list.querySelectorAll('li').length,
+      toggle: async () => {
+        const button = list.querySelector<HTMLElement>('.toggle');
+        const name = button?.textContent.trim();
+        button?.click();
+        await fixture.whenStable();
+        return name;
+      },
     };
   }
 
@@ -77,6 +92,43 @@ describe('RaidList', () => {
     ]);
   });
 
+  it('shows the resource of a player, and the target of the cast', async () => {
+    const [first] = PLAYERS;
+    const place = { x: 0, y: 0, facing: 0, isGuess: false, health: 1 };
+    const now = { ...place, resource: { kind: 'rage' as const, part: 0.254 } };
+    const cast: CastMoment = { state: 'finished', spells: [inventSpell('Execute')], age: 0 };
+    const target = { name: 'Frost Warden', color: 'var(--loss)' };
+    const { texts, resources } = await render(
+      undefined,
+      first ? [{ ...first, now, cast, target }, first] : [],
+    );
+    expect(texts).toEqual([
+      'Arvendel Thornwell 100% 26% rage has cast Execute → on Frost Warden',
+      'Arvendel Thornwell 100%',
+    ]);
+    // The other player has the place for it, so that the bars stay in line.
+    expect(resources).toEqual([['26%', 'var(--rage)'], undefined]);
+  });
+
+  it('shows the health and the resource of the target', async () => {
+    const [first] = PLAYERS;
+    const cast: CastMoment = { state: 'finished', spells: [inventSpell('Mana Burn')], age: 0 };
+    const place = { x: 0, y: 0, facing: 0, isGuess: false };
+    const now = { ...place, health: 0.321, resource: { kind: 'mana' as const, part: 0.5 } };
+    const target = { name: 'Frost Warden', color: 'var(--loss)', now };
+    const { texts, targetBars } = await render(
+      undefined,
+      first ? [{ ...first, cast, target }] : [],
+    );
+    expect(texts).toEqual([
+      'Arvendel Thornwell 100% has cast Mana Burn → on Frost Warden 33% 50% mana',
+    ]);
+    expect(targetBars).toEqual([
+      ['33%', 'var(--loss)'],
+      ['50%', 'var(--mana)'],
+    ]);
+  });
+
   it('does not tell how many it has not seen if the log shows everybody', async () => {
     const { title } = await render(undefined, PLAYERS.slice(0, 4));
     expect(title).toEqual(['Raid 3 of 4 alive']);
@@ -88,5 +140,14 @@ describe('RaidList', () => {
     click(3);
     click(1);
     expect(clicked).toEqual(['Dorian', 'Brenna']);
+  });
+
+  it('only keeps its heading while it is minimized', async () => {
+    const { title, count, toggle } = await render();
+    expect(await toggle()).toBe('Minimize the raid');
+    expect(count()).toBe(0);
+    expect(title).toEqual(['Raid 3 of 7 alive, 2 not seen']);
+    expect(await toggle()).toBe('Show the raid');
+    expect(count()).toBe(7);
   });
 });

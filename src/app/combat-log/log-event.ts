@@ -49,6 +49,19 @@ export interface UnitState {
   maxHealth: number;
   /** What its shields can still absorb. */
   absorb: number;
+  /**
+   * The kind of its resource, as in `EnergizeEvent`. If the unit has several, such as energy and combo
+   * points, this is the first one. A cast that costs something else has that instead: combo points, or
+   * health with -2.
+   */
+  powerType: number;
+  /**
+   * What is left of the resource. The log has it from before the cost of a cast, but this is without that
+   * cost. The log counts rage in tenths, also in the maximum.
+   */
+  power: number;
+  /** This is 0 for a unit without a resource, such as most creatures. */
+  maxPower: number;
   /** In yards. It grows to the north. */
   x: number;
   /** In yards. It grows to the west. */

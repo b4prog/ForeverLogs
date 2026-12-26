@@ -339,13 +339,24 @@ function readState(fields: LogFields): UnitState {
     maxHealth: fields.number(),
     // Attack power, spell power, armor and two fields that are always 0.
     absorb: fields.skip(5).number(),
-    // Type, amount, maximum and cost of the power. A unit with two powers has both: `3|4`.
-    x: fields.skip(4).number(),
+    ...readPower(fields),
+    x: fields.number(),
     y: fields.number(),
     // The map, which is always 0 in a raid.
     facing: fields.skip(1).number(),
     level: fields.number(),
   };
+}
+
+/** A unit with two powers has both in each field, such as `3|4` for the types. */
+function readPower(fields: LogFields) {
+  const [powerType, power, maxPower, cost] = [
+    fields.firstNumber(),
+    fields.firstNumber(),
+    fields.firstNumber(),
+    fields.firstNumber(),
+  ];
+  return { powerType, power: Math.max(0, power - cost), maxPower };
 }
 
 function readGuid(fields: LogFields): string | undefined {

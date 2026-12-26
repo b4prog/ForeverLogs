@@ -46,13 +46,23 @@ export function unit(guid: string, flags = guid.startsWith('Player-') ? '0x512' 
   return `${guid},"${NAMES.get(guid) ?? 'Somebody'}",${flags},0x80000000`;
 }
 
+/** The power has its type, its amount, its maximum and the cost of the cast. */
 export function state(
   unitFields: string,
-  { owner = NO_GUID, health = 900, maxHealth = 1000, level = 63, x = 1, y = 2, facing = 3 } = {},
+  {
+    owner = NO_GUID,
+    health = 900,
+    maxHealth = 1000,
+    level = 63,
+    x = 1,
+    y = 2,
+    facing = 3,
+    power = '0,0,0,0',
+  } = {},
 ): string {
   const [guid] = unitFields.split(',');
   const place = `${x.toFixed(2)},${y.toFixed(2)},0,${facing.toFixed(4)}`;
-  return [guid, owner, health, maxHealth, '0,0,0,0,0,0,0,0,0,0', place, level].join();
+  return [guid, owner, health, maxHealth, '0,0,0,0,0,0', power, place, level].join();
 }
 
 export const FROSTBOLT = '116,"Frostbolt",16';

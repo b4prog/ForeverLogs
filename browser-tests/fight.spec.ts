@@ -217,7 +217,7 @@ test('shows what led to a death, also after a refresh', async ({ page }) => {
 
 test('plays a try in the room of all tries, also on a narrow screen', async ({ page }) => {
   const drawing = page.getByRole('img', { name: 'The room of Frost Warden, 64 by 25 yards' });
-  const scale = page.locator('.plan > .bar');
+  const scale = page.locator('.sizes > .bar');
   const mage = page.locator('app-unit-marks .player').first();
   const time = page.getByRole('slider', { name: 'Time' });
   /** Where something is, in pixels. */
@@ -254,5 +254,68 @@ test('plays a try in the room of all tries, also on a narrow screen', async ({ p
     const value = await time.inputValue();
     await page.reload();
     await expect(time).toHaveValue(value);
+  });
+});
+
+test('zooms into the room of a replay, and gives it the place of the raid', async ({ page }) => {
+  await openKill(page);
+  await page.getByRole('link', { name: 'Replay' }).click();
+  const drawing = page.getByRole('img', { name: /^The room of/ });
+  const view = page.locator('.view');
+  const boxOf = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    return box ?? { x: 0, y: 0, width: 0, height: 0 };
+  };
+  /** What the drawing has at this point of the window, as a part of its width and height. */
+  const partAt = async (x: number, y: number) => {
+    const box = await boxOf(drawing);
+    return [(x - box.x) / box.width, (y - box.y) / box.height];
+  };
+  const middle = async () => {
+    const { x, y, width, height } = await boxOf(view);
+    return partAt(x + width / 2, y + height / 2);
+  };
+  const isNear = (part: number[], other: number[]) =>
+    part.every((value, index) => Math.abs(value - (other[index] ?? NaN)) < 0.01);
+  await expect(drawing).toBeVisible();
+  await view.evaluate((element) => {
+    element.scrollIntoView();
+  });
+  const whole = await boxOf(drawing);
+  const { x, y, width, height } = await boxOf(view);
+  const point = [x + 0.7 * width, y + 0.6 * height] as const;
+  await test.step('zoom in where the mouse is', async () => {
+    const part = await partAt(...point);
+    await page.mouse.move(...point);
+    await page.keyboard.down('Control');
+    for (let turn = 0; turn < 4; turn += 1) {
+      await page.mouse.wheel(0, -100);
+    }
+    await page.keyboard.up('Control');
+    await expect(page.getByRole('button', { name: '272%' })).toBeVisible();
+    await expect.poll(async () => isNear(await partAt(...point), part)).toBe(true);
+    expect((await boxOf(view)).height).toBeCloseTo(height, 0);
+  });
+  await test.step('drag the room', async () => {
+    const before = await boxOf(drawing);
+    await page.mouse.down();
+    await page.mouse.move(point[0] - 50, point[1] - 20, { steps: 5 });
+    await page.mouse.up();
+    const after = await boxOf(drawing);
+    expect([after.x - before.x, after.y - before.y].map(Math.round)).toEqual([-50, -20]);
+    await expect(page).not.toHaveURL(/player=/);
+  });
+  await test.step('minimize the raid, with the same place in the middle', async () => {
+    const before = await middle();
+    await page.getByRole('button', { name: 'Minimize the raid' }).click();
+    await expect.poll(async () => (await boxOf(view)).width).toBeGreaterThan(width + 100);
+    await expect.poll(async () => isNear(await middle(), before)).toBe(true);
+  });
+  await test.step('go back to the whole room, which is larger now', async () => {
+    await page.getByRole('button', { name: 'show the whole room' }).click();
+    await expect
+      .poll(async () => (await boxOf(drawing)).width)
+      .toBeLessThanOrEqual((await boxOf(view)).width + 1);
+    expect((await boxOf(drawing)).width).toBeGreaterThan(whole.width);
   });
 });

@@ -56,6 +56,10 @@ import { RouterLink } from '@angular/router';
           active, who cast what, and what led to each death. You can also watch a replay of the
           whole fight.
         </p>
+        <p>
+          To zoom into the room of a replay, use its buttons, or the wheel of the mouse while you
+          hold Ctrl or ⌘. Then drag the room to move it.
+        </p>
       </li>
     </ol>
     <h2>Your logs stay on your computer</h2>

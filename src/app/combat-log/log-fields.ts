@@ -57,6 +57,12 @@ export class LogFields {
     return value;
   }
 
+  /** The first one of several numbers, such as `3` for `3|4`. Most fields only have one. */
+  firstNumber(): number {
+    const [first = ''] = this.next().split('|', 1);
+    return new LogFields(first).number();
+  }
+
   /** A text in quotation marks. It can contain more of them, as the names of some creatures do. */
   text(): string {
     return this.inside('"', '"');

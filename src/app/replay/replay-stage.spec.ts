@@ -25,6 +25,7 @@ import {
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { goBack } from '../fight/testing/go-back';
+import { ReplayLayout } from './replay-layout';
 import { ReplayStage } from './replay-stage';
 import { UnitMarks } from './unit-marks';
 
@@ -97,6 +98,7 @@ describe('ReplayStage', () => {
       },
       label: page.querySelector('[role=img]')?.getAttribute('aria-label'),
       isBig: page.querySelector('app-replay-stage')?.classList.contains('big'),
+      isMinimized: () => page.querySelector('app-replay-stage')?.classList.contains('minimized'),
       time: () => texts('.time')[0],
       /** Where each sign on the drawing is. */
       signs: () =>
@@ -191,7 +193,7 @@ describe('ReplayStage', () => {
       'Morthan Duskweaver 90% has cast Shadowburn',
     ]);
     expect(page.texts('app-unit-marks app-cast-bar')).toEqual(['casting Frostbolt']);
-    await page.click('app-raid-list button', 1);
+    await page.click('app-raid-list li button', 1);
     expect(page.texts('app-unit-marks app-cast-bar')).toEqual([
       'casting Frostbolt',
       'has cast Shadowburn',
@@ -258,14 +260,14 @@ describe('ReplayStage', () => {
 
   it('chooses a player on the list, and nobody with another click', async () => {
     const page = await render('?by=player&from=10');
-    await page.click('app-raid-list button', 1);
+    await page.click('app-raid-list li button', 1);
     expect(page.address()).toBe(`/?from=10&player=${WARLOCK}`);
     expect(page.pressed()).toEqual(['Morthan']);
     expect(page.texts('app-unit-marks span.first')).toEqual(['Morthan']);
-    await page.click('app-raid-list button', 0);
+    await page.click('app-raid-list li button', 0);
     expect(page.address()).toBe(`/?from=10&player=${MAGE}`);
     expect(page.pressed()).toEqual(['Ilvara']);
-    await page.click('app-raid-list button', 0);
+    await page.click('app-raid-list li button', 0);
     expect(page.address()).toBe('/?from=10');
     expect(page.pressed()).toEqual([]);
   });
@@ -277,6 +279,15 @@ describe('ReplayStage', () => {
     expect(page.pressed()).toEqual(['Morthan']);
     await goBack();
     expect(page.address()).toBe('/start');
+  });
+
+  it('gives the place of the raid to the drawing, and still does for the next try', async () => {
+    const page = await render();
+    expect(page.isMinimized()).toBe(false);
+    await page.click('app-raid-list .toggle');
+    expect(page.isMinimized()).toBe(true);
+    expect(page.texts('app-raid-list li')).toEqual([]);
+    expect(TestBed.inject(ReplayLayout).isRaidMinimized()).toBe(true);
   });
 
   it('names everybody if the visitor wants that', async () => {
@@ -296,7 +307,16 @@ describe('ReplayStage', () => {
       'Dead',
       'Place not certain',
       'Cast, full when it is done',
+      'Target of the cast',
     ]);
+  });
+
+  it('explains only the resources that somebody has', async () => {
+    const page = await render('', [
+      at(101, cast(warlock, { power: '3,10,100,0' })),
+      at(102, cast(mage, { power: '0,10,100,0' })),
+    ]);
+    expect(page.texts('.signs li').slice(-2)).toEqual(['Mana', 'Energy']);
   });
 
   it('shows the raid markers of this room, as long as they are there', async () => {

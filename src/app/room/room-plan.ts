@@ -1,7 +1,8 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import type { Room } from './room';
 import { findBox, measureFloor } from './room-box';
 import { drawEdges, drawLine, drawShape } from './room-paths';
+import { RoomView } from './room-view';
 
 /**
  * Draws a room from above, with north at the top. What has the attribute `marks` goes on top of the drawing,
@@ -9,23 +10,28 @@ import { drawEdges, drawLine, drawShape } from './room-paths';
  */
 @Component({
   selector: 'app-room-plan',
+  imports: [RoomView],
   template: `
     <div class="plan" [style.--ratio]="box().width / box().height">
-      <div class="drawing">
-        <svg role="img" [attr.aria-label]="label()" [attr.viewBox]="viewBox()">
-          <path class="floor" [attr.d]="floor()" />
-          <path class="area" [class.water]="room().area?.isWater" [attr.d]="area()" />
-          <path class="step" [attr.d]="areaEnd()" />
-          <path class="step" [attr.d]="steps()" />
-          <path class="opening" [attr.d]="edges().openings" />
-          <path class="wall" [attr.d]="edges().walls" />
-        </svg>
-        <ng-content select="[marks]" />
-      </div>
-      <div class="bar" [style.width.%]="(100 * scale()) / box().width"></div>
-      <div class="scale">
-        <span>{{ scale() }} yards</span>
-        <span>{{ sides().join(' × ') }} yards, north is up</span>
+      <app-room-view [(zoom)]="zoom">
+        <div class="drawing">
+          <svg role="img" [attr.aria-label]="label()" [attr.viewBox]="viewBox()">
+            <path class="floor" [attr.d]="floor()" />
+            <path class="area" [class.water]="room().area?.isWater" [attr.d]="area()" />
+            <path class="step" [attr.d]="areaEnd()" />
+            <path class="step" [attr.d]="steps()" />
+            <path class="opening" [attr.d]="edges().openings" />
+            <path class="wall" [attr.d]="edges().walls" />
+          </svg>
+          <ng-content select="[marks]" />
+        </div>
+      </app-room-view>
+      <div class="sizes">
+        <div class="bar" [style.width.%]="(100 * zoom() * scale()) / box().width"></div>
+        <div class="scale">
+          <span>{{ scale() }} yards</span>
+          <span>{{ sides().join(' × ') }} yards, north is up</span>
+        </div>
       </div>
     </div>
     <ng-content />
@@ -53,14 +59,18 @@ import { drawEdges, drawLine, drawShape } from './room-paths';
     :host {
       display: block;
     }
-    /* As wide as possible, but never higher than the screen. */
+    /* The whole room is as wide as possible, but never higher than the screen. */
     .plan {
-      width: min(100%, var(--ratio) * min(38rem, 80vh));
-      margin: 1.25rem auto 0.5rem;
+      --plan-height: var(--room-height, min(38rem, 80vh));
+      margin-block: 1.25rem 0.5rem;
     }
     .drawing {
       position: relative;
-      background: var(--solid);
+    }
+    /* As wide as the whole room. */
+    .sizes {
+      width: min(100%, var(--ratio) * var(--plan-height));
+      margin-inline: auto;
     }
     svg {
       display: block;
@@ -147,8 +157,10 @@ export class RoomPlan {
     const { x, y, width, height } = this.box();
     return [x, y, width, height].join(' ');
   });
-  /** In yards. A floor from a log can be smaller than 20 yards. */
-  protected readonly scale = computed(() => (this.box().width < 60 ? 5 : 20));
+  /** How many times as large as the whole room the drawing is. */
+  protected readonly zoom = signal(1);
+  /** In yards. A floor from a log can be smaller than 20 yards, and so can the part that a visitor sees. */
+  protected readonly scale = computed(() => (this.box().width / this.zoom() < 60 ? 5 : 20));
   protected readonly label = computed(
     () => `The room of ${this.name()}, ${this.sides().join(' by ')} yards`,
   );

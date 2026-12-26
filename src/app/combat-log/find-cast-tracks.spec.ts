@@ -70,6 +70,23 @@ describe('findCastTracks', () => {
     ]);
   });
 
+  it('knows the target from the start of a cast, unless the cast is never finished', () => {
+    const phases = find(
+      at(110, castStart(mage)),
+      at(112.5, cast(mage, {}, { spell: FROSTBOLT, target: boss })),
+      at(120, castStart(mage)),
+      at(121, castStart(mage)),
+      at(123, finish(mage)),
+    ).get(MAGE);
+    expect(phases?.map(({ state, target }) => [state, target?.guid])).toEqual([
+      ['casting', BOSS],
+      ['finished', BOSS],
+      ['unfinished', undefined],
+      ['casting', undefined],
+      ['finished', undefined],
+    ]);
+  });
+
   it('shows casts that follow each other at once, each with its own cast time', () => {
     const lines = [
       ...[at(110, castStart(mage)), at(112, finish(mage))],

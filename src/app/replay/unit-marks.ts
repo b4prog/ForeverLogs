@@ -9,6 +9,9 @@ import { UnitSign } from './unit-sign';
 /** In pixels. A pointer reaches a unit from this far away, because it is small and does not stand still. */
 const REACH = 20;
 
+/** In pixels. If the pointer moves by more while it is down, the visitor drags the drawing. */
+const CLICK = 5;
+
 /** The signs of the lower layers are behind the others. The dead are behind everybody. */
 const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> = {
   dead: 0,
@@ -27,10 +30,10 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
   host: {
     'aria-hidden': 'true',
     '[class.link]': "pointed()?.role === 'player'",
-    '(pointerdown)': 'point($event)',
+    '(pointerdown)': 'press($event)',
     '(pointermove)': 'point($event)',
     '(pointerleave)': 'leave($event)',
-    '(click)': 'choose()',
+    '(click)': 'choose($event)',
   },
   template: `
     @for (mark of markerMarks(); track mark.marker) {
@@ -83,7 +86,7 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
       position: absolute;
       inset: 0;
       container-type: size;
-      cursor: crosshair;
+      cursor: var(--cursor, crosshair);
       user-select: none;
     }
     :host(.link) {
@@ -207,6 +210,8 @@ export class UnitMarks {
     this.namedMarks().filter((mark) => mark.cast && (mark.isFirst || isMain(mark))),
   );
 
+  /** Where the pointer went down. */
+  private pressed?: Pick<PointerEvent, 'clientX' | 'clientY'>;
   /** Where the pointer is on the drawing, whose size is in pixels. */
   private readonly pointer = signal<{ x: number; y: number; size: DOMRect } | undefined>(undefined);
   /**
@@ -232,6 +237,11 @@ export class UnitMarks {
       .sort((mark, other) => mark.distance - other.distance)[0];
   });
 
+  protected press(event: PointerEvent): void {
+    this.pressed = event;
+    this.point(event);
+  }
+
   protected point({ clientX, clientY }: PointerEvent): void {
     const size = this.element.getBoundingClientRect();
     this.pointer.set({ x: clientX - size.left, y: clientY - size.top, size });
@@ -244,9 +254,11 @@ export class UnitMarks {
     }
   }
 
-  protected choose(): void {
+  protected choose({ clientX, clientY }: MouseEvent): void {
+    const { clientX: x, clientY: y } = this.pressed ?? { clientX, clientY };
+    const isDrag = Math.hypot(clientX - x, clientY - y) > CLICK;
     const unit = this.pointed();
-    if (unit?.role === 'player') {
+    if (!isDrag && unit?.role === 'player') {
       this.clicked.emit(unit.id);
     }
   }

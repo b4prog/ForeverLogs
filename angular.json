@@ -66,7 +66,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "setupFiles": ["src/testing/block-network.ts"]
+            "setupFiles": ["src/testing/block-network.ts", "src/testing/no-resize-observer.ts"]
           }
         }
       }

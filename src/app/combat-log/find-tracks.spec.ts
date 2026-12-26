@@ -283,4 +283,26 @@ describe('findTracks', () => {
     );
     expect(describeLives(findTracks(fight), BOSS)).toEqual(['0 to 60 †, 2']);
   });
+
+  it.each([
+    ['mana', '0,1300,5200,300', { kind: 'mana', part: 1000 / 5200 }],
+    ['rage', '1,250,1000,0', { kind: 'rage', part: 0.25 }],
+    ['energy, and not the combo points', '3|4,60|5,100|5,35|5', { kind: 'energy', part: 0.25 }],
+    ['nothing if it has none', '1,0,0,0', undefined],
+    ['at most all of it', '0,120,100,0', { kind: 'mana', part: 1 }],
+  ])('has the resource of a unit: %s', (_, power, resource) => {
+    const tracks = findTracks(
+      readFight(at(100, START), at(101, cast(unit(MAGE), { power })), at(160, KILL)).fight,
+    );
+    const samples = tracks.find(({ guid }) => guid === MAGE)?.lives[0]?.samples;
+    expect(samples?.map((sample) => sample.resource)).toEqual([resource, resource]);
+  });
+
+  it('keeps the resource while a cast costs something else, such as health or combo points', () => {
+    const powers = ['0,500,1000,0', '-2,900,1000,300', '4,5,5,5'];
+    const lines = powers.map((power, index) => at(101 + index, cast(unit(MAGE), { power })));
+    const { fight } = readFight(at(100, START), ...lines, at(160, KILL));
+    const samples = findTracks(fight).find(({ guid }) => guid === MAGE)?.lives[0]?.samples;
+    expect(samples?.map(({ resource }) => resource?.part)).toEqual([0.5, 0.5, 0.5, 0.5]);
+  });
 });

@@ -44,6 +44,17 @@ describe('findMoment', () => {
     ]);
   });
 
+  it('has the resource of the last event until the next one, and none for the dead', () => {
+    const [full, half] = [1, 0.5].map((part) => ({ kind: 'mana' as const, part }));
+    const samples = [sample(0), sample(1000, { resource: full }), sample(2000, { resource: half })];
+    const player = track(life(samples, { end: 3000, hasDied: true }));
+    const times = [0, 1000, 1999, 2000, 3000];
+    expect(times.map((time) => findMoment(player, time)?.resource)).toEqual([
+      ...[undefined, full, full],
+      ...[half, undefined],
+    ]);
+  });
+
   it('never has more health than the maximum', () => {
     const player = track(
       life([sample(1000, { health: 1500 }), sample(2000, { health: 0, maxHealth: 0 })]),
