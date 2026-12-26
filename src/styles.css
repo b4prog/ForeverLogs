@@ -11,7 +11,10 @@
   --text-muted: light-dark(#566075, #a7b0c3);
   --link: light-dark(#0b5f8c, #7cc4e8);
   --accent: light-dark(#9a6200, #f2b84b);
-  /* What a player loses and gains. People who are color blind can tell them apart too. */
+  /*
+   * What a player loses and gains. People who are color blind can tell them apart too. The first is also
+   * for what deletes something.
+   */
   --loss: light-dark(#b32517, #ea615c);
   --gain: light-dark(#017c5d, #4bbf9d);
   /* What is around the floor, in the drawing of a room. */

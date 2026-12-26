@@ -119,6 +119,7 @@ import type { StoredLog } from './stored-log';
     app-delete-log {
       position: relative;
       grid-area: 1 / 2 / span 2;
+      margin-right: -0.5rem;
     }
     @media (max-width: 26rem) {
       .choices,

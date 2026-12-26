@@ -16,8 +16,14 @@ import type { StoredLog } from './stored-log';
 @Component({
   selector: 'app-delete-log',
   template: `
-    <button #button type="button" (click)="ask(dialog)">
-      Delete<span class="visually-hidden"> {{ name() }}</span>
+    <button #button type="button" class="ask" (click)="ask(dialog)">
+      <!-- The tooltip only explains the icon. Screen readers have the text below. -->
+      <span class="icon" title="Delete" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5" />
+        </svg>
+      </span>
+      <span class="visually-hidden">Delete {{ name() }}</span>
     </button>
     <dialog #dialog [attr.aria-labelledby]="questionId()">
       <h2 [id]="questionId()">Delete this log?</h2>
@@ -38,6 +44,29 @@ import type { StoredLog } from './stored-log';
     </dialog>
   `,
   styles: `
+    .ask {
+      padding: 0;
+      border-color: transparent;
+      background: none;
+      color: var(--loss);
+    }
+    .ask:hover {
+      background: var(--border);
+    }
+    .icon {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    svg {
+      width: 1.375rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.75;
+    }
     dialog {
       box-sizing: border-box;
       max-width: min(30rem, 100% - 2rem);
