@@ -92,7 +92,9 @@ describe('AuraMeter', () => {
         return [100 - parseFloat(before?.style.right ?? ''), parseFloat(after?.style.left ?? '')];
       },
       colors: () =>
-        [...page.querySelectorAll<SVGElement>('tbody svg')].map(({ style }) => style.color),
+        [...page.querySelectorAll<SVGElement>('tbody app-time-strip svg')].map(
+          ({ style }) => style.color,
+        ),
       note: () => texts(page, '.note'),
       region: () => page.querySelector('[role=region]')?.getAttribute('aria-label'),
       /** The side of the auras, and what the rows are. */
@@ -224,6 +226,7 @@ describe('AuraMeter', () => {
       ['Ilvara Dawnwhisper Mage', '50.0%', '1'],
     ]);
     expect(page.colors()).toEqual(['var(--warlock)', 'var(--mage)']);
+    expect(document.querySelectorAll('.name app-class-icon')).toHaveLength(2);
     await page.follow('Morthan Duskweaver');
     expect(page.address()).toBe(`/?ability=Arcane Intellect&by=source&player=${WARLOCK}`);
     expect(page.rows()).toEqual([['Ilvara Dawnwhisper Mage', '66.7%', '2']]);

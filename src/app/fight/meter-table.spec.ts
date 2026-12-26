@@ -49,6 +49,7 @@ describe('MeterTable', () => {
       names: () => texts(table, 'tbody th'),
       /** The names that have an icon. */
       icons: () => texts(table, '.name:has(app-spell-icon)'),
+      classIcons: () => texts(table, '.name:has(app-class-icon)'),
       bars: () =>
         [...table.querySelectorAll<HTMLElement>('.bar')].map(({ style }) => [
           style.width,
@@ -129,6 +130,13 @@ describe('MeterTable', () => {
     expect(icons()).toEqual([]);
     await setInputs({ rows: [{ ...druid, spellId: 10157 }, warlock] });
     expect(icons()).toEqual(['Élune']);
+  });
+
+  it('has an icon before the name of a player whose class it knows', async () => {
+    const { setInputs, classIcons } = await render();
+    expect(classIcons()).toEqual([]);
+    await setInputs({ rows: [{ ...mage, playerClass: 'Mage' }, warlock] });
+    expect(classIcons()).toEqual(['Ilvara Mage']);
   });
 
   it('has no last row if the rows do not add up to anything', async () => {

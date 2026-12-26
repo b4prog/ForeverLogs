@@ -55,6 +55,7 @@ describe('Replay', () => {
   it('has a color for a player whose class the log does not tell', () => {
     const [player] = replay(at(101, cast(mage))).unitsAt(0);
     expect(player).toMatchObject({ name: 'Ilvara Dawnwhisper', color: 'var(--text-muted)' });
+    expect(player?.playerClass).toBeUndefined();
   });
 
   it('tells where everybody is at any time', () => {

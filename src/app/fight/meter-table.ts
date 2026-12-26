@@ -12,6 +12,8 @@ import {
   viewChildren,
 } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
+import { ClassIcon } from '../class-icon/class-icon';
+import type { PlayerClass } from '../combat-log/fight';
 import { SpellIcon } from '../spell-icon/spell-icon';
 import type { TimeRange } from './time-range';
 import { TimeStrip } from './time-strip';
@@ -23,6 +25,8 @@ export interface MeterRow {
   name: string;
   /** What else tells the row apart, such as the class of the player. */
   detail?: string;
+  /** Gives the row its icon. Missing if the row is no player, or if the site does not know the class. */
+  playerClass?: PlayerClass;
   /** The spell that gives the row its icon, or `NO_SPELL`. Missing if the row is no ability. */
   spellId?: number;
   /** The color of the bar or of the timeline, as CSS has it. */
@@ -54,7 +58,7 @@ const NAMES = -1;
  */
 @Component({
   selector: 'app-meter-table',
-  imports: [RouterLink, SpellIcon, TimeStrip],
+  imports: [ClassIcon, RouterLink, SpellIcon, TimeStrip],
   template: `
     <div #region role="region" tabindex="-1" [attr.aria-label]="label()">
       <table>
@@ -84,6 +88,9 @@ const NAMES = -1;
                 <span class="name">
                   @if (row.spellId !== undefined) {
                     <app-spell-icon [spellId]="row.spellId" />
+                  }
+                  @if (row.playerClass; as playerClass) {
+                    <app-class-icon [playerClass]="playerClass" />
                   }
                   @if (row.link; as link) {
                     <a
@@ -256,6 +263,7 @@ const NAMES = -1;
       overflow-wrap: anywhere;
       white-space: normal;
     }
+    app-class-icon,
     app-spell-icon {
       margin-right: 0.5rem;
     }

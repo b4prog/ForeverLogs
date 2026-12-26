@@ -157,6 +157,7 @@ export class AuraMeter {
         id,
         name,
         detail,
+        playerClass,
         spellId,
         color: classColor(playerClass),
         link: this.choices.linkTo(id),

@@ -6,8 +6,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
 - Test data must be invented or anonymized.
-- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exception is the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon. Never send anything else with it, such as a cookie or the address of the page.
-- Never add Blizzard artwork or other game files to the repository. The icons of spells come from Wowhead when a visitor needs them, and the pictures of the README do not have them.
+- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exceptions are the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon, and the name of the icon of a spell or a class, which loads its picture from there. Never send anything else with them, such as a cookie or the address of the page.
+- Never add Blizzard artwork or other game files to the repository. The icons of spells and classes come from Wowhead when a visitor needs them, and the pictures of the README do not have them.
 
 ## Workflow
 
@@ -47,6 +47,11 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs to it.
 - Show an icon with `<app-spell-icon>`, next to the name of the spell. The icon is hidden from screen readers.
 - The site has to work without Wowhead. The unit tests and the browser tests cannot reach it.
+
+## Class icons
+
+- `src/app/class-icon/` shows the icon of the game from Wowhead, and our own drawing of each class until it is there or without Wowhead.
+- Show an icon with `<app-class-icon>`, next to the name of the player. The icon is hidden from screen readers, so the name of the class has to be there as text.
 
 ## Rooms
 

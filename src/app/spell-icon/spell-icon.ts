@@ -1,7 +1,7 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { NO_SPELL } from './no-spell';
 import { SpellIconStore } from './spell-icon-store';
-import { addressOfIcon } from './wowhead';
+import { WowheadPicture } from './wowhead-picture';
 
 /**
  * Shows the icon of a spell, whose name has to be next to it. The picture comes from Wowhead. Until it is
@@ -9,22 +9,13 @@ import { addressOfIcon } from './wowhead';
  */
 @Component({
   selector: 'app-spell-icon',
+  imports: [WowheadPicture],
   host: { 'aria-hidden': 'true' },
   template: `
     <svg viewBox="0 0 16 16">
       <path d="M8 2.5 9.5 6.5 13.5 8 9.5 9.5 8 13.5 6.5 9.5 2.5 8 6.5 6.5Z" />
     </svg>
-    @if (address(); as address) {
-      <!-- Wowhead gets no cookie, and not the address of this page. -->
-      <img
-        alt=""
-        crossorigin="anonymous"
-        referrerpolicy="no-referrer"
-        loading="lazy"
-        [src]="address"
-        (error)="missing.set(address)"
-      />
-    }
+    <app-wowhead-picture [icon]="icon()" />
   `,
   styles: `
     /* As high as the text next to it, so that no line gets higher. */
@@ -41,8 +32,7 @@ import { addressOfIcon } from './wowhead';
       vertical-align: -0.3em;
       overflow: hidden;
     }
-    svg,
-    img {
+    svg {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -59,13 +49,7 @@ export class SpellIcon {
   /** `NO_SPELL` for what is no spell. */
   readonly spellId = input.required<number>();
 
-  /** The address of a picture that did not load. */
-  protected readonly missing = signal<string | undefined>(undefined);
-  protected readonly address = computed(() => {
-    const icon = this.store.find(this.spellId());
-    const address = icon && addressOfIcon(icon);
-    return address === this.missing() ? undefined : address;
-  });
+  protected readonly icon = computed(() => this.store.find(this.spellId()));
 
   constructor() {
     effect(() => {
