@@ -91,7 +91,8 @@ describe('AuraMeter', () => {
         const [before, after] = page.querySelectorAll<HTMLElement>('tbody .outside');
         return [100 - parseFloat(before?.style.right ?? ''), parseFloat(after?.style.left ?? '')];
       },
-      colors: () => [...page.querySelectorAll<SVGElement>('tbody path')].map((p) => p.style.fill),
+      colors: () =>
+        [...page.querySelectorAll<SVGElement>('tbody svg')].map(({ style }) => style.color),
       note: () => texts(page, '.note'),
       region: () => page.querySelector('[role=region]')?.getAttribute('aria-label'),
       /** The side of the auras, and what the rows are. */

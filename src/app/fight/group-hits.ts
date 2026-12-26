@@ -56,6 +56,21 @@ export function groupHits(hits: readonly Hit[], grouping: Grouping, players: Pla
   return [...groups.values()];
 }
 
+/** Puts the things together whose names have the same ID. */
+export function collect<Thing>(
+  things: readonly Thing[],
+  nameOf: (thing: Thing) => GroupName,
+): { name: GroupName; things: Thing[] }[] {
+  const groups = new Map<string, { name: GroupName; things: Thing[] }>();
+  for (const thing of things) {
+    const name = nameOf(thing);
+    const group = groups.get(name.id) ?? { name, things: [] };
+    group.things.push(thing);
+    groups.set(name.id, group);
+  }
+  return [...groups.values()];
+}
+
 /** Puts groups together, such as all the players of the raid. */
 export function addGroups(name: string, groups: readonly HitGroup[]): HitGroup {
   return groups.reduce(add, { id: '', name, ...NOTHING });

@@ -15,6 +15,8 @@ import { describeTry, nameTry } from '../library/describe-try';
 import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
+import { ActionMeter } from './action-meter';
+import { ACTION_VIEWS } from './action-view';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
 import { AuraMeter } from './aura-meter';
 import { AURA_VIEWS } from './aura-view';
@@ -23,12 +25,12 @@ import { FightMeter } from './fight-meter';
 import type { MeterChoices } from './meter-choices';
 
 /** What the page can show of a try, in the order of its links. */
-const VIEWS = [...ANALYSES, ...AURA_VIEWS, { id: 'deaths', name: 'Deaths' }];
+const VIEWS = [...ANALYSES, ...AURA_VIEWS, ...ACTION_VIEWS, { id: 'deaths', name: 'Deaths' }];
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [AuraMeter, DeathList, FightMeter, RouterLink],
+  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -53,6 +55,8 @@ const VIEWS = [...ANALYSES, ...AURA_VIEWS, { id: 'deaths', name: 'Deaths' }];
           <app-fight-meter #meter [fight]="fight.value()" [analysis]="analysis" />
         } @else if (auraView(); as auraView) {
           <app-aura-meter #meter [fight]="fight.value()" [view]="auraView" />
+        } @else if (actionView(); as actionView) {
+          <app-action-meter #meter [fight]="fight.value()" [view]="actionView" />
         } @else {
           <app-death-list [fight]="fight.value()" />
         }
@@ -107,6 +111,10 @@ export class FightPage {
   protected readonly analysis = computed(() => ANALYSES.find(({ id }) => id === this.view().id));
   /** Missing for a view that is not about auras. */
   protected readonly auraView = computed(() => AURA_VIEWS.find(({ id }) => id === this.view().id));
+  /** Missing for a view that is not about casts, interrupts or dispels. */
+  protected readonly actionView = computed(() =>
+    ACTION_VIEWS.find(({ id }) => id === this.view().id),
+  );
 
   /** Missing for the deaths, which only have the part of the fight that the address has. */
   private readonly meter = viewChild<Pick<MeterChoices, 'rangeChoices'>>('meter');

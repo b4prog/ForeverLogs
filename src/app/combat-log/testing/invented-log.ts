@@ -54,7 +54,8 @@ export function state(
   return [guid, owner, health, '1000,0,0,0,0,0,0,0,0,0,0,1.00,2.00,0,3.0', level].join();
 }
 
-const FROSTBOLT = '116,"Frostbolt",16';
+export const FROSTBOLT = '116,"Frostbolt",16';
+const ARCANE_INTELLECT = '1459,"Arcane Intellect",64';
 const HEAL = '2054,"Heal",2';
 const SHIELD = '17,"Power Word: Shield",2';
 
@@ -127,8 +128,26 @@ export function death(target: string, { feigned = false } = {}): string {
 }
 
 /** The source casts a spell that does nothing else. The log has the state of the source. */
-export function cast(source: string, sourceState = {}): string {
-  return `SPELL_CAST_SUCCESS,${source},${NOBODY},1459,"Arcane Intellect",64,${state(source, sourceState)}`;
+export function cast(
+  source: string,
+  sourceState = {},
+  { spell = ARCANE_INTELLECT, target = NOBODY } = {},
+): string {
+  return `SPELL_CAST_SUCCESS,${source},${target},${spell},${state(source, sourceState)}`;
+}
+
+/** The source starts to cast a spell. The log does not tell on whom. */
+export function castStart(source: string, spell = FROSTBOLT): string {
+  return `SPELL_CAST_START,${source},${NOBODY},${spell}`;
+}
+
+export function castFailed(source: string, reason: string, spell = FROSTBOLT): string {
+  return `SPELL_CAST_FAILED,${source},${NOBODY},${spell},"${reason}"`;
+}
+
+/** The source stops the target, which casts a spell. */
+export function interrupt(source: string, target: string, spell = FROSTBOLT): string {
+  return `SPELL_INTERRUPT,${source},${target},1769,"Kick",1,${spell}`;
 }
 
 /** A shield absorbs this much of a melee hit. */
@@ -149,6 +168,11 @@ export function aura(change: string, source: string, target: string, spellId = 1
 export function debuff(change: string, source: string, target: string, stacks?: number): string {
   const count = stacks === undefined ? '' : `,${stacks.toString()}`;
   return `SPELL_AURA_${change},${source},${target},11597,"Sunder Armor",1,DEBUFF${count}`;
+}
+
+/** The source removes the debuff of `debuff` from the target. */
+export function dispel(source: string, target: string): string {
+  return `SPELL_DISPEL,${source},${target},4987,"Cleanse",2,11597,"Sunder Armor",1,DEBUFF`;
 }
 
 /** What the game tells about a player at the pull, with the IDs of some auras and who cast them. */

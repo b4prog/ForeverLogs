@@ -38,6 +38,16 @@ export function countPerSecond(
   return values;
 }
 
+/** Cuts a fight into the same pieces, and counts how many of these times each of them has. */
+export function countTimes(times: readonly number[], duration: number): number[] {
+  const counts = cut(duration);
+  for (const time of times) {
+    const piece = findPiece(time, duration, counts.length);
+    counts[piece] = (counts[piece] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** Cuts a fight into the same pieces, and gives the highest number in each. */
 export function findHighest(periods: readonly Period[], duration: number): number[] {
   return cut(duration).map((_, index, { length }) => {

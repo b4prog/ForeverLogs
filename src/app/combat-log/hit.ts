@@ -1,6 +1,6 @@
 import type { Fight } from './fight';
 import type { Environment, LogEvent, Spell, Unit } from './log-event';
-import { LogHistory } from './log-history';
+import { historyAtPull, type LogHistory } from './log-history';
 import { isControlledByPlayer, isHostile, isPlayer } from './unit';
 
 /** What a player did or took at once, such as a blow, a tick of a poison or a heal. */
@@ -44,10 +44,11 @@ export interface Hit {
 
 /**
  * When something happened, in milliseconds after the pull. The last hits and deaths can come just after
- * the end of the fight, and count as at the end.
+ * the end of the fight, and count as at the end. The log can also have an event from just before the pull
+ * after it, and that one counts as at the pull.
  */
 export function timeInFight({ time }: LogEvent, { startTime, endTime }: Fight): number {
-  return Math.min(time, endTime) - startTime;
+  return Math.max(0, Math.min(time, endTime) - startTime);
 }
 
 /** Finds hits in the events of a fight. The history has who controls each unit at that time. */
@@ -55,11 +56,7 @@ export function findHits(
   fight: Fight,
   read: (event: LogEvent, history: LogHistory) => Hit | undefined,
 ): Hit[] {
-  const history = new LogHistory(fight);
-  // The owners of a fight are the last ones. These auras tell who controlled an enemy at the pull.
-  fight.auras.forEach((aura) => {
-    history.add(aura);
-  });
+  const history = historyAtPull(fight);
   return fight.events.flatMap((event) => {
     history.add(event);
     return read(event, history) ?? [];

@@ -155,6 +155,18 @@ export class LogHistory {
 }
 
 /**
+ * What the log said before the pull. The owners of a fight are the last ones, so its auras have to tell who
+ * controlled an enemy at the pull.
+ */
+export function historyAtPull(fight: Fight): LogHistory {
+  const history = new LogHistory(fight);
+  fight.auras.forEach((aura) => {
+    history.add(aura);
+  });
+  return history;
+}
+
+/**
  * Tells which events are about the same aura. The same spell from two players makes two auras.
  *
  * From two creatures it only makes one. The log can name another creature when the aura ends than when

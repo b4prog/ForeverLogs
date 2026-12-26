@@ -236,7 +236,13 @@ export interface DrainEvent extends SpellEvent {
   maxPower: number;
 }
 
-/** The source started to cast a spell. The log never tells on whom. */
+/**
+ * The source started to cast a spell. The log never tells on whom.
+ *
+ * A `CastEvent` of the same spell follows if the source finishes it. If not, the log does not tell when or
+ * why it stopped, except for an interrupt and for the player who recorded the log. A unit has to stop one
+ * cast before it starts another, but a hunter goes on with Auto Shot during all other casts.
+ */
 export interface CastStartEvent extends TimedEvent {
   kind: 'castStart';
   type: 'SPELL_CAST_START';
@@ -244,7 +250,12 @@ export interface CastStartEvent extends TimedEvent {
   spell: Spell;
 }
 
-/** The source cast a spell. */
+/**
+ * The source cast a spell. A channel has this at its start, and nothing tells when it ends.
+ *
+ * Arcane Missiles and Penance are different. Each of their bolts has this event, up to a second after the
+ * last one, and the channel itself has none.
+ */
 export interface CastEvent extends TimedEvent {
   kind: 'cast';
   type: 'SPELL_CAST_SUCCESS';
@@ -257,7 +268,9 @@ export interface CastEvent extends TimedEvent {
   state: UnitState;
 }
 
-/** A spell could not be cast. The log only has this for the player who recorded it. */
+/**
+ * A spell could not be cast, or its cast was stopped. The log only has this for the player who recorded it.
+ */
 export interface CastFailedEvent extends TimedEvent {
   kind: 'castFailed';
   type: 'SPELL_CAST_FAILED';

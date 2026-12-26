@@ -25,8 +25,8 @@ const MIN_DRAG = 5;
 const MAIN_BUTTON = 1;
 
 /**
- * Shows how much there was per second during a fight. The visitor can choose a part of the fight, by
- * dragging on the chart or with the slider under it.
+ * Shows how much there was during a fight, such as the damage per second. The visitor can choose a part of
+ * the fight, by dragging on the chart or with the slider under it.
  */
 @Component({
   selector: 'app-time-chart',
@@ -272,7 +272,7 @@ export class TimeChart {
 
   /** What the chart shows, such as the damage per second. */
   readonly label = input.required<string>();
-  /** How much there was per second in each piece of the fight. All pieces have the same length. */
+  /** How much there was in each piece of the fight. All pieces have the same length. */
   readonly values = input.required<readonly number[]>();
   /** The duration of the fight, in milliseconds. */
   readonly duration = input.required<number>();

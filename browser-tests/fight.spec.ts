@@ -110,6 +110,38 @@ test('shows when the enemies had a debuff, right under the same times of the cha
   });
 });
 
+test('has room for what a timeline tells, also on a narrow screen', async ({ page }) => {
+  await openKill(page);
+  await page.getByRole('link', { name: 'Casts' }).click();
+  await expect(page.getByRole('row').nth(1)).toHaveText('Ilvara Dawnwhisper Mage 2 1.8 0', {
+    useInnerText: true,
+  });
+  // The slider leaves the pointer to what is around it.
+  const strip = page.getByRole('slider', { name: 'Ilvara Dawnwhisper: 0:05, 0:05' }).locator('..');
+  const reading = page.getByText('0:05 Arcane Intellect on Morthan Duskweaver and 1 more');
+  const nextLink = page.getByRole('link', { name: 'Morthan Duskweaver' });
+  /** In whole pixels. */
+  const boxOf = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { top, bottom, left } = element.getBoundingClientRect();
+      return { top: Math.round(top), bottom: Math.round(bottom), left: Math.round(left) };
+    });
+  for (const [width, isSingleLine] of [
+    [1280, true],
+    [320, false],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await strip.hover();
+    const { top, bottom, left } = await boxOf(reading);
+    expect(bottom - top === 15).toBe(isSingleLine);
+    expect(left).toBeGreaterThanOrEqual((await boxOf(strip)).left);
+    // The next row moves down if it has to. The text never covers it.
+    expect(bottom).toBeLessThanOrEqual((await boxOf(nextLink)).top);
+    await page.mouse.move(0, 0);
+    await expect(reading).toBeHidden();
+  }
+});
+
 test('shows what led to a death, also after a refresh', async ({ page }) => {
   const recap = page.getByRole('table', { name: 'The last 10 seconds of Morthan Duskweaver' });
   await openKill(page);

@@ -9,6 +9,7 @@ import {
   at,
   aura,
   BOSS,
+  cast,
   hit,
   KILL,
   MAGE,
@@ -36,6 +37,7 @@ describe('FightPage', () => {
   const kill = readFight(
     at(0, zone),
     at(300, START),
+    at(310, cast(unit(MAGE))),
     at(310, aura('APPLIED', unit(MAGE), unit(MAGE))),
     at(330, hit(unit(MAGE), unit(BOSS), { health: 0 }, { amount: 400 })),
     at(365, KILL),
@@ -142,6 +144,9 @@ describe('FightPage', () => {
       'Healing',
       'Buffs',
       'Debuffs',
+      'Casts',
+      'Interrupts',
+      'Dispels',
       'Deaths',
     ]);
     expect(page.current()).toEqual(['Damage done']);
@@ -156,6 +161,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Debuffs']);
     expect(page.heading()).toBe('Debuffs');
     expect(page.title()).toBe('Frost Warden, try 2, debuffs - ForeverLogs');
+    await page.follow('Interrupts');
+    expect(page.query()).toBe('?show=interrupts');
+    expect(page.current()).toEqual(['Interrupts']);
+    expect(page.heading()).toBe('Interrupts');
+    expect(page.title()).toBe('Frost Warden, try 2, interrupts - ForeverLogs');
     await page.follow('Deaths');
     expect(page.query()).toBe('?show=deaths');
     expect(page.current()).toEqual(['Deaths']);
@@ -172,6 +182,9 @@ describe('FightPage', () => {
     await page.follow('Buffs');
     expect(page.query()).toBe(`?${player}&show=buffs`);
     await page.change(`?${player}&show=buffs&on=enemies`);
+    await page.follow('Casts');
+    expect(page.query()).toBe(`?${player}&show=casts`);
+    await page.change(`?${player}&show=casts&on=enemies&source=250001`);
     await page.follow('Deaths');
     expect(page.query()).toBe(`?${player}&show=deaths`);
     await page.change(`?${player}&show=deaths&death=0&death=2`);
@@ -179,7 +192,7 @@ describe('FightPage', () => {
     expect(page.query()).toBe(`?${player}&show=damage-done`);
   });
 
-  it.each(['damage-done', 'buffs'])(
+  it.each(['damage-done', 'buffs', 'casts'])(
     'keeps a part of the fight that the address does not have yet, from %s',
     async (show) => {
       const page = await open(`?show=${show}&from=5&to=40`);
