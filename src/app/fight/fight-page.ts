@@ -63,16 +63,26 @@ const VIEWS = [
             >
           }
         </nav>
-        @if (analysis(); as analysis) {
-          <app-fight-meter #meter [fight]="fight.value()" [analysis]="analysis" />
-        } @else if (auraView(); as auraView) {
-          <app-aura-meter #meter [fight]="fight.value()" [view]="auraView" />
-        } @else if (actionView(); as actionView) {
-          <app-action-meter #meter [fight]="fight.value()" [view]="actionView" />
-        } @else if (replayLog(); as replayLog) {
-          <app-replay-view [fight]="fight.value()" [log]="replayLog" />
-        } @else {
-          <app-death-list [fight]="fight.value()" />
+        <!-- Each view starts anew. After one that crashed, the visitor can still open the others. -->
+        @for (shown of [view()]; track shown.id) {
+          @boundary {
+            @if (analysis(); as analysis) {
+              <app-fight-meter #meter [fight]="fight.value()" [analysis]="analysis" />
+            } @else if (auraView(); as auraView) {
+              <app-aura-meter #meter [fight]="fight.value()" [view]="auraView" />
+            } @else if (actionView(); as actionView) {
+              <app-action-meter #meter [fight]="fight.value()" [view]="actionView" />
+            } @else if (replayLog(); as replayLog) {
+              <app-replay-view [fight]="fight.value()" [log]="replayLog" />
+            } @else {
+              <app-death-list [fight]="fight.value()" />
+            }
+          } @error {
+            <p role="alert">
+              Something went wrong, so this view is missing. Reload this page to try again, or
+              choose another view.
+            </p>
+          }
         }
       } @else if (fight.error()) {
         <p>

@@ -1,9 +1,9 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
 import { findAuras } from '../combat-log/find-auras';
+import type { FilterOption } from '../shared/filter-select';
 import { type AuraView, SIDES } from './aura-view';
 import { findHighest } from './chart-scale';
-import type { FilterOption } from './filter-select';
 import { formatDecimal, formatPercentage, formatWhole } from './format-number';
 import { addUpAuras, type AuraSums, countAuras, groupAuras, nameAura } from './group-auras';
 import { type Grouping, nameOption } from './group-hits';

@@ -16,6 +16,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - `make check` also tests the built site in Google Chrome. Put a test in `browser-tests/` only if jsdom cannot run it, such as one that needs a worker, a dialog or logs that stay after a reload. Write a unit test for everything else.
 - After a change to `src/app/combat-log/`, also run `make check-logs`. It reads the local logs, which CI does not have. In a git worktree, add `LOGS=` and the path of the folder that has them.
 - `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
+- The README shows an invented raid, which `browser-tests/invented-raid.ts` writes. After a change to a view that it shows, run `make screenshots`, look at the pictures in `docs/` and commit them.
 - Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
 - TypeScript stays below 6.1 while the project is on Angular 22, which does not support newer versions.
 
@@ -64,6 +65,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - GitHub Pages serves the site as static files under `/ForeverLogs/`. Keep the address of a page after the `#`, and the address of a file relative.
 - The router opens every link that starts with `#` as a page. To jump to a part of a page, focus it from a button, as "Skip to content" does.
+- The home page has the import and the list of logs, and nothing else. Explanations belong in the guide.
+- The page grows with the window, up to `96rem`. Let a list use that width with more columns. Only running text stops at `44rem`, because longer lines are hard to read.
 - Take colors from the variables in `src/styles.css`, which have a light and a dark value. Check the contrast of a new color in both themes.
 - All sites on `b4prog.github.io` share the same browser storage. Start every storage key and database name with `foreverlogs`.
 

@@ -54,9 +54,9 @@ export const FILE = {
 };
 
 /** Opens the site and imports the file. */
-export async function importFile(page: Page): Promise<void> {
+export async function importFile(page: Page, file = FILE): Promise<void> {
   await page.goto('');
-  await page.getByLabel('Import combat logs').setInputFiles(FILE);
-  const status = page.getByRole('status').filter({ hasText: FILE.name });
+  await page.getByLabel('Import combat logs').setInputFiles(file);
+  const status = page.getByRole('status').filter({ hasText: file.name });
   await expect(status).toContainText('Imported: 2 tries, 1 kill.');
 }

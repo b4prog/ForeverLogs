@@ -7,6 +7,8 @@ export type ImportProblem =
   /** Every fight was recorded without Advanced Combat Logging, so there is nothing to analyze. */
   | 'basicLogging'
   | 'noFights'
+  /** The visitor dropped a folder, which a browser gives as a file that nothing can read. */
+  | 'folder'
   /** The file changed or is gone, or the browser may not read it. */
   | 'unreadableFile'
   | 'storageFull'

@@ -67,7 +67,9 @@ const NAMES = -1;
             </th>
             @for (column of columns(); track column.label) {
               <th scope="col" [attr.aria-sort]="orderOf($index)">
-                <button type="button" (click)="sortBy($index)">{{ column.label }}</button>
+                <button #title type="button" (focus)="show(title)" (click)="sortBy($index)">
+                  {{ column.label }}
+                </button>
               </th>
             }
           </tr>
@@ -76,20 +78,22 @@ const NAMES = -1;
           @for (row of sortedRows(); track row.id) {
             <tr>
               <th scope="row">
-                @if (row.link; as link) {
-                  <a
-                    [routerLink]="[]"
-                    [queryParams]="link"
-                    queryParamsHandling="merge"
-                    scroll="manual"
-                    >{{ row.name }}</a
-                  >
-                } @else {
-                  {{ row.name }}
-                }
-                @if (row.detail; as detail) {
-                  &ngsp;<span class="detail">{{ detail }}</span>
-                }
+                <span class="name">
+                  @if (row.link; as link) {
+                    <a
+                      [routerLink]="[]"
+                      [queryParams]="link"
+                      queryParamsHandling="merge"
+                      scroll="manual"
+                      >{{ row.name }}</a
+                    >
+                  } @else {
+                    {{ row.name }}
+                  }
+                  @if (row.detail; as detail) {
+                    &ngsp;<span class="detail">{{ detail }}</span>
+                  }
+                </span>
                 @if (!row.timeline) {
                   <span class="bar" [style.width.%]="lengthOf(row)" [style.background]="row.color">
                   </span>
@@ -212,6 +216,10 @@ const NAMES = -1;
     button:hover {
       color: var(--text);
     }
+    /* The names cover this part of the table, so a title that has the focus must not scroll to it. */
+    th + th button {
+      scroll-margin-inline: calc(60cqw + 1rem) 0.5rem;
+    }
     [aria-sort] button {
       color: var(--text);
       font-weight: 600;
@@ -233,6 +241,14 @@ const NAMES = -1;
     [aria-sort='descending'] button::after {
       content: '↓';
       content: '↓' / '';
+    }
+    /* Goes to the next line if it is long, so that the names leave room for the other columns. */
+    .name {
+      display: block;
+      width: max-content;
+      max-width: calc(60cqw - 1.25rem);
+      overflow-wrap: anywhere;
+      white-space: normal;
     }
     .detail {
       margin-left: 0.25rem;
@@ -344,6 +360,16 @@ export class MeterTable<Row extends MeterRow> {
       column,
       isDescending: order.column === column ? !order.isDescending : column !== NAMES,
     }));
+  }
+
+  /**
+   * Scrolls to a title that has the focus. Browsers do that too, but not if a part of it is in sight or if
+   * the names cover it. A pointer does not need it, and a title that moves away from it would miss the click.
+   */
+  protected show(title: HTMLElement): void {
+    if (title.matches(':focus-visible')) {
+      title.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }
 
   protected point(id: string, second?: number): void {

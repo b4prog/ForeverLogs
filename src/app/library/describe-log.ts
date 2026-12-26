@@ -10,6 +10,9 @@ const DATE = new Intl.DateTimeFormat('en-US', {
 export const UNREADABLE_LOGS =
   'Your browser does not let this site read stored logs. This can happen in a private window, or when you block cookies. Check that, then reload this page.';
 
+/** Stands for the name of a raid that the log does not name. */
+export const UNKNOWN_RAID = 'Unknown raid';
+
 /** When a recording or a try started, such as `December 17, 2026 at 20:59`. */
 export function formatStart({ startTime }: { startTime: number }): string {
   return DATE.format(startTime);
@@ -17,7 +20,7 @@ export function formatStart({ startTime }: { startTime: number }): string {
 
 /** The raids of a log, in the order of the night. */
 export function nameRaids({ fights }: StoredLog): string {
-  const names = fights.map(({ instanceName }) => instanceName ?? 'Unknown raid');
+  const names = fights.map(({ instanceName }) => instanceName ?? UNKNOWN_RAID);
   return [...new Set(names)].join(', ');
 }
 
@@ -27,9 +30,12 @@ export function nameLog(log: StoredLog): string {
 }
 
 /** Such as `12 tries, 6 kills`. */
-export function countTries({ fights }: StoredLog): string {
-  const kills = fights.filter(({ result }) => result === 'kill').length;
-  return `${count(fights.length, 'try', 'tries')}, ${count(kills, 'kill', 'kills')}`;
+export function countTries(log: StoredLog): string {
+  return `${count(log.fights.length, 'try', 'tries')}, ${count(countKills(log), 'kill', 'kills')}`;
+}
+
+export function countKills({ fights }: StoredLog): number {
+  return fights.filter(({ result }) => result === 'kill').length;
 }
 
 /** A number with its noun, such as `1 try` or `2 tries`. */

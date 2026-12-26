@@ -17,36 +17,46 @@ Object.assign(HTMLDialogElement.prototype, {
 });
 
 describe('LogList', () => {
-  function storedLog(day: number, storedSize: number, fights: Partial<FightSummary>[]): StoredLog {
+  function storedLog(day: number, fights: Partial<FightSummary>[]): StoredLog {
     return {
       startTime: new Date(2026, 11, day, 20, 59).getTime(),
-      fileName: `WoWCombatLog-12${day.toString()}26_205900.txt`,
       fileSize: 1000,
-      storedSize,
       fights: fights as FightSummary[],
     };
   }
 
-  const barrowDeeps = storedLog(14, 2_060_000, [
-    { instanceName: 'The Barrow Deeps', result: 'kill' },
+  const BARROW_DEEPS = { instanceId: 1, instanceName: 'The Barrow Deeps' };
+  const HYJAL_SUMMIT = { instanceId: 2, instanceName: 'Hyjal Summit' };
+  const ONYXIAS_LAIR = { instanceId: 3, instanceName: 'Onyxia’s Lair' };
+  const barrowDeeps = storedLog(14, [{ ...BARROW_DEEPS, result: 'kill' }]);
+  const twoRaids = storedLog(17, [
+    { ...HYJAL_SUMMIT, result: 'wipe' },
+    { ...HYJAL_SUMMIT, result: 'kill' },
+    { ...BARROW_DEEPS, result: 'unfinished' },
   ]);
-  const twoRaids = storedLog(17, 5_370_000, [
-    { instanceName: 'Hyjal Summit', result: 'wipe' },
-    { instanceName: 'Hyjal Summit', result: 'kill' },
-    { instanceName: 'The Barrow Deeps', result: 'unfinished' },
+  const hyjalSummit = storedLog(20, [{ ...HYJAL_SUMMIT, result: 'wipe' }]);
+  const onyxiasLair = storedLog(22, [
+    { ...ONYXIAS_LAIR, result: 'kill' },
+    { ...ONYXIAS_LAIR, result: 'kill' },
   ]);
-  const hyjalSummit = storedLog(20, 4_000_000, [{ instanceName: 'Hyjal Summit', result: 'wipe' }]);
 
   async function render() {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    const fixture = TestBed.createComponent(LogList);
+    let fixture = TestBed.createComponent(LogList);
     const noneLeft = vi.fn();
     fixture.componentInstance.noneLeft.subscribe(noneLeft);
     await fixture.whenStable();
-    const list = fixture.nativeElement as HTMLElement;
+    let list = fixture.nativeElement as HTMLElement;
     const texts = (selector: string, parent: Element = list) =>
       [...parent.querySelectorAll(selector)].map((element) => element.textContent.trim());
     const dialog = () => list.querySelector<HTMLDialogElement>('dialog[open]');
+    const labels = () => [...list.querySelectorAll('label')];
+    const nameOf = (label: Element) => label.firstChild?.textContent?.trim();
+    const optionsOf = (name: string) => [
+      ...(labels()
+        .find((label) => nameOf(label) === name)
+        ?.querySelectorAll('option') ?? []),
+    ];
     return {
       noneLeft,
       text: () => list.textContent,
@@ -54,6 +64,28 @@ describe('LogList', () => {
       links: () => [...list.querySelectorAll('h3 a')].map((link) => link.getAttribute('href')),
       status: () => texts('[role=status]')[0],
       question: () => dialog()?.textContent.replace(/\s+/g, ' ').trim(),
+      /** What the visitor can choose, such as the raid. */
+      choices: () => labels().map(nameOf),
+      options: (name: string) => optionsOf(name).map(({ text }) => text),
+      chosen: (name: string) => optionsOf(name).find(({ selected }) => selected)?.text,
+      /** The raids of each log. */
+      raids: () => texts('h3'),
+      async choose(name: string, option: string) {
+        const wanted = optionsOf(name).find(({ text }) => text === option);
+        if (!wanted) {
+          throw new Error(`Expected the option ${option}`);
+        }
+        wanted.selected = true;
+        wanted.closest('select')?.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+      },
+      /** Leaves the page with the list, then opens it again. */
+      async reopen() {
+        fixture.destroy();
+        fixture = TestBed.createComponent(LogList);
+        list = fixture.nativeElement as HTMLElement;
+        await fixture.whenStable();
+      },
       async reload() {
         TestBed.inject(LogLibrary).reload();
         await fixture.whenStable();
@@ -90,7 +122,6 @@ describe('LogList', () => {
       ['Hyjal Summit, The Barrow Deeps', 'December 17, 2026 at 20:59', '3 tries, 1 kill'],
       ['The Barrow Deeps', 'December 14, 2026 at 20:59', '1 try, 1 kill'],
     ]);
-    expect(list.text()).toContain('where they take 8 MB');
   });
 
   it('has a link to each log', async () => {
@@ -110,7 +141,7 @@ describe('LogList', () => {
   });
 
   it('names a raid that the log does not name', async () => {
-    await saveLog(storedLog(14, 0, [{ result: 'wipe' }]), []);
+    await saveLog(storedLog(14, [{ instanceId: 4, result: 'wipe' }]), []);
     const list = await render();
     expect(list.rows()).toEqual([['Unknown raid', 'December 14, 2026 at 20:59', '1 try, 0 kills']]);
   });
@@ -121,14 +152,111 @@ describe('LogList', () => {
     expect(list.text()).toContain('Your browser does not let this site read stored logs.');
   });
 
+  describe('with several logs', () => {
+    async function renderAll() {
+      for (const log of [barrowDeeps, twoRaids, hyjalSummit, onyxiasLair]) {
+        await saveLog(log, []);
+      }
+      return render();
+    }
+
+    it.each([
+      ['Newest first', [onyxiasLair, hyjalSummit, twoRaids, barrowDeeps]],
+      ['Oldest first', [barrowDeeps, twoRaids, hyjalSummit, onyxiasLair]],
+      ['Raid name', [hyjalSummit, twoRaids, onyxiasLair, barrowDeeps]],
+      // The newest comes first among those that are equal.
+      ['Most tries', [twoRaids, onyxiasLair, hyjalSummit, barrowDeeps]],
+      ['Most kills', [onyxiasLair, twoRaids, barrowDeeps, hyjalSummit]],
+    ])('sorts them: %s', async (order, logs) => {
+      const list = await renderAll();
+      expect(list.chosen('Sort by')).toBe('Newest first');
+      await list.choose('Sort by', order);
+      expect(list.links()).toEqual(logs.map((log) => `/logs/${log.startTime.toString()}`));
+    });
+
+    it('only shows those of the raid that the visitor chooses', async () => {
+      const list = await renderAll();
+      expect(list.options('Raid')).toEqual([
+        'All raids',
+        'Hyjal Summit',
+        'Onyxia’s Lair',
+        'The Barrow Deeps',
+      ]);
+      await list.choose('Raid', 'Hyjal Summit');
+      expect(list.raids()).toEqual(['Hyjal Summit', 'Hyjal Summit, The Barrow Deeps']);
+      await list.choose('Raid', 'All raids');
+      expect(list.rows()).toHaveLength(4);
+    });
+
+    it('offers a raid once, whatever the language of the game and even if a log does not name it', async () => {
+      await saveLog(storedLog(14, [{ ...HYJAL_SUMMIT, instanceName: 'Sommet d’Hyjal' }]), []);
+      await saveLog(storedLog(17, [HYJAL_SUMMIT]), []);
+      await saveLog(storedLog(20, [{ instanceId: HYJAL_SUMMIT.instanceId }, ONYXIAS_LAIR]), []);
+      const list = await render();
+      expect(list.options('Raid')).toEqual(['All raids', 'Hyjal Summit', 'Onyxia’s Lair']);
+    });
+
+    it('only has a choice if there is something to choose', async () => {
+      await saveLog(twoRaids, []);
+      const list = await render();
+      expect(list.choices()).toEqual([]);
+      await saveLog(hyjalSummit, []);
+      await list.reload();
+      expect(list.choices()).toEqual(['Raid', 'Sort by']);
+      await list.askToDelete(twoRaids);
+      await list.answer('Delete', () => {
+        expect(list.rows()).toHaveLength(1);
+      });
+      await saveLog(storedLog(22, [HYJAL_SUMMIT]), []);
+      await list.reload();
+      expect(list.choices()).toEqual(['Sort by']);
+    });
+
+    it('is still the same after the visitor opened one of them', async () => {
+      const list = await renderAll();
+      await list.choose('Raid', 'Hyjal Summit');
+      await list.choose('Sort by', 'Oldest first');
+      await list.reopen();
+      expect([list.chosen('Raid'), list.chosen('Sort by')]).toEqual([
+        'Hyjal Summit',
+        'Oldest first',
+      ]);
+      expect(list.raids()).toEqual(['Hyjal Summit, The Barrow Deeps', 'Hyjal Summit']);
+    });
+
+    it('moves the focus to the next one that it shows', async () => {
+      const list = await renderAll();
+      await list.choose('Sort by', 'Oldest first');
+      await list.choose('Raid', 'The Barrow Deeps');
+      await list.askToDelete(barrowDeeps);
+      await list.answer('Delete', () => {
+        expect(list.rows()).toHaveLength(1);
+      });
+      expect(document.activeElement?.textContent.trim()).toBe(
+        'Delete Hyjal Summit, The Barrow Deeps, December 17, 2026 at 20:59',
+      );
+    });
+
+    it('shows all raids again once the chosen one has none left', async () => {
+      const list = await renderAll();
+      await list.choose('Raid', 'Onyxia’s Lair');
+      expect(list.rows()).toHaveLength(1);
+      await list.askToDelete(onyxiasLair);
+      await list.answer('Delete', () => {
+        expect(list.rows()).toHaveLength(3);
+      });
+      expect(list.chosen('Raid')).toBe('All raids');
+      expect(list.noneLeft).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('when the visitor deletes a log', () => {
-    it('asks first, and names the file that brings the log back', async () => {
+    it('asks first, and names the log', async () => {
       await saveLog(barrowDeeps, []);
       const list = await render();
       expect(list.question()).toBeUndefined();
       await list.askToDelete(barrowDeeps);
       expect(list.question()).toContain('The Barrow Deeps, December 14, 2026 at 20:59');
-      expect(list.question()).toContain('WoWCombatLog-121426_205900.txt');
     });
 
     it('keeps the log if the visitor cancels', async () => {

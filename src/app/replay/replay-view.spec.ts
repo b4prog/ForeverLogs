@@ -16,7 +16,7 @@ describe('ReplayView', () => {
   async function render(found: FoundFight, { isStored = true } = {}) {
     const { fight } = found;
     const fights = [summarize(fight)];
-    const log = { startTime: 1, fileName: 'WoWCombatLog.txt', fileSize: 1, storedSize: 1, fights };
+    const log = { startTime: 1, fileSize: 1, fights };
     await saveLog(log, isStored ? [await packFight(found)] : []);
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(ReplayView);

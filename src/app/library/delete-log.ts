@@ -16,15 +16,18 @@ import type { StoredLog } from './stored-log';
 @Component({
   selector: 'app-delete-log',
   template: `
-    <button #button type="button" (click)="ask(dialog)">
-      Delete<span class="visually-hidden"> {{ name() }}</span>
+    <button #button type="button" class="ask" (click)="ask(dialog)">
+      <!-- The tooltip only explains the icon. Screen readers have the text below. -->
+      <span class="icon" title="Delete" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5" />
+        </svg>
+      </span>
+      <span class="visually-hidden">Delete {{ name() }}</span>
     </button>
     <dialog #dialog [attr.aria-labelledby]="questionId()">
       <h2 [id]="questionId()">Delete this log?</h2>
       <p>{{ name() }}</p>
-      <p>
-        To get it back, you will need its file: <span class="file">{{ log().fileName }}</span>
-      </p>
       @if (hasFailed()) {
         <p role="alert">
           <b>Your browser could not delete this log. Reload this page, then try again.</b>
@@ -38,6 +41,29 @@ import type { StoredLog } from './stored-log';
     </dialog>
   `,
   styles: `
+    .ask {
+      padding: 0;
+      border-color: transparent;
+      background: none;
+      color: var(--loss);
+    }
+    .ask:hover {
+      background: var(--border);
+    }
+    .icon {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    svg {
+      width: 1.375rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.75;
+    }
     dialog {
       box-sizing: border-box;
       max-width: min(30rem, 100% - 2rem);
@@ -53,17 +79,16 @@ import type { StoredLog } from './stored-log';
     h2 {
       margin-top: 0;
     }
-    /* Goes to the next line as a whole, unless the name is longer than that line. */
-    .file {
-      display: inline-block;
-      overflow-wrap: anywhere;
-    }
     div {
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
       justify-content: flex-end;
       margin-top: 1.5rem;
+    }
+    /* Red instead of the color of the other buttons, because it deletes something. */
+    .button {
+      --accent: var(--loss);
     }
   `,
 })

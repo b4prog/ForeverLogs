@@ -160,13 +160,9 @@ const SAVE_DELAY = 300;
         grid-template-columns: minmax(0, 1fr) 16rem;
         align-items: start;
       }
-      /*
-       * With two columns, the screen still has everybody next to the drawing. Their place comes from the
-       * margin of the page, as far as it has enough.
-       */
+      /* With two columns, the screen still has everybody next to the drawing. */
       :host(.big) {
         grid-template-columns: minmax(0, 1fr) clamp(26rem, 36vw, 30.25rem);
-        margin-inline: calc(-1 * clamp(0rem, 50vw - 36rem, 7.125rem));
       }
     }
   `,

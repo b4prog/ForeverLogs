@@ -95,7 +95,7 @@ describe('MeterTable', () => {
         ),
       sortBy: async (title: string) => {
         const buttons = [...table.querySelectorAll('button')];
-        buttons.find(({ textContent }) => textContent === title)?.click();
+        buttons.find(({ textContent }) => textContent.trim() === title)?.click();
         await fixture.whenStable();
       },
     };

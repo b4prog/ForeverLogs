@@ -44,9 +44,10 @@ import { ThemePicker } from './theme/theme-picker';
       left: 0.75rem;
       z-index: 1;
     }
+    /* The page grows with the window, but not so much that a row of a table is hard to follow. */
     header,
     main {
-      padding-inline: max(1rem, (100% - 70rem) / 2);
+      padding-inline: max(clamp(1rem, 2vw, 2rem), (100% - 96rem) / 2);
     }
     header {
       display: flex;

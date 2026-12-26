@@ -15,32 +15,34 @@ import { groupTries } from './stored-log';
       <a routerLink="/">Back to your logs</a>
       <h1>{{ nameRaids(log) }}</h1>
       <p class="lead">{{ formatStart(log) }} · {{ countTries(log) }}</p>
-      @for (encounter of encounters(); track encounter.id) {
-        <h2 [id]="'encounter-' + encounter.id">{{ encounter.name }}</h2>
-        <ol>
-          @for (fight of encounter.tries; track fight.position) {
-            <li>
-              <a
-                [routerLink]="['/logs', log.startTime, fight.position]"
-                [attr.aria-describedby]="'encounter-' + encounter.id"
-                >Try {{ fight.number }}</a
-              >
-              <span class="pull">{{ formatPull(fight) }}</span>
-              <span class="duration">{{ formatDuration(fight) }}</span>
-              <span class="result" [class.kill]="fight.result === 'kill'">
-                {{ nameResult(fight) }}
-              </span>
-              @if (fight.result !== 'kill') {
-                <span class="health">
-                  @for (boss of describeHealth(fight); track $index) {
-                    <span>{{ boss }}</span>
+      <div class="encounters">
+        @for (encounter of encounters(); track encounter.id) {
+          <section>
+            <h2 [id]="'encounter-' + encounter.id">{{ encounter.name }}</h2>
+            <ol>
+              @for (fight of encounter.tries; track fight.position) {
+                <li>
+                  <a
+                    [routerLink]="['/logs', log.startTime, fight.position]"
+                    [attr.aria-describedby]="'encounter-' + encounter.id"
+                    >Try {{ fight.number }}</a
+                  >
+                  <span class="pull">{{ formatPull(fight) }}</span>
+                  <span class="duration">{{ formatDuration(fight) }}</span>
+                  <span class="result" [class]="fight.result">{{ nameResult(fight) }}</span>
+                  @if (fight.result !== 'kill') {
+                    <span class="health">
+                      @for (boss of describeHealth(fight); track $index) {
+                        <span>{{ boss }}</span>
+                      }
+                    </span>
                   }
-                </span>
+                </li>
               }
-            </li>
-          }
-        </ol>
-      }
+            </ol>
+          </section>
+        }
+      </div>
     } @else if (library.hasFailed()) {
       <h1>This log could not be opened</h1>
       <p class="lead">{{ unreadable }}</p>
@@ -56,11 +58,25 @@ import { groupTries } from './stored-log';
     h1 {
       margin-top: 1rem;
     }
+    /* Two columns if each has room for its rows. The first one goes on in the second one. */
+    .encounters {
+      margin-top: 2.5rem;
+      columns: 36rem;
+      column-gap: 2rem;
+    }
+    /* The space is below, because a column ignores a margin at its top. */
+    section {
+      padding-bottom: 2.5rem;
+      break-inside: avoid;
+    }
+    /* A single boss has the whole width. */
+    section:only-child {
+      column-span: all;
+    }
     h2 {
-      margin-block: 2.5rem 0.75rem;
+      margin-block: 0 0.75rem;
     }
     ol {
-      max-width: 44rem;
       margin: 0;
       padding: 0;
       border: 1px solid var(--border);
@@ -74,6 +90,7 @@ import { groupTries } from './stored-log';
       position: relative;
       flex-wrap: wrap;
       gap: 0 1.25rem;
+      align-items: center;
       padding: 0.625rem 1.25rem;
       font-variant-numeric: tabular-nums;
     }
@@ -98,15 +115,25 @@ import { groupTries } from './stored-log';
       width: 5.25rem;
     }
     .kill {
-      color: var(--accent);
+      color: var(--gain);
       font-weight: 700;
     }
+    .wipe {
+      color: var(--loss);
+    }
     .health {
-      flex: 1 1 8rem;
       color: var(--text-muted);
     }
+    /* Several bosses are below each other, next to the result if this much room is left. */
+    .health:has(span + span) {
+      flex: 1 1 12rem;
+    }
+    /* The rest of a long line starts further to the right, so that it does not look like another boss. */
     .health span {
       display: block;
+      padding-left: 1rem;
+      text-indent: -1rem;
+      text-wrap: pretty;
     }
   `,
 })
