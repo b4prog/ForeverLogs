@@ -37,9 +37,9 @@ import type { HeatArea } from './draw-heat';
       stroke-width: 1px;
       vector-effect: non-scaling-stroke;
     }
-    /* The color of the largest area alone hardly stands out from the floor. */
+    /* The green of the largest area alone hardly stands out from the floor. */
     g path:first-child {
-      stroke: var(--heat-60);
+      stroke: var(--heat-edge);
     }
   `,
 })

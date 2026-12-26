@@ -42,22 +42,20 @@ const MAX_NAMES = 3;
       @if (heat(); as heat) {
         <app-room-plan [room]="room()" [name]="fight().name">
           <app-heat-areas marks [room]="room()" [areas]="heat.areas" [label]="label()" />
-          <div class="legend">
-            <span id="heat-legend">Time spent in the area</span>
-            <ul aria-labelledby="heat-legend">
+          <p class="legend">
+            Less time
+            <span class="keys" aria-hidden="true">
               @for (share of shares; track share) {
-                <li>
-                  <span class="key" [style.background]="'var(--heat-' + share + ')'"></span>
-                  {{ share }}%
-                </li>
+                <span [style.background]="'var(--heat-' + share + ')'"></span>
               }
-            </ul>
-          </div>
+            </span>
+            More time
+          </p>
         </app-room-plan>
         <p class="note">
-          Each color, together with those inside it, covers the smallest area where
-          {{ who() }} spent that part of the time. It leaves out the dead, and the moments when the
-          log does not tell for certain where somebody was.
+          Red is where {{ who() }} spent the most time, yellow is in between, and green is where it
+          was less. Places without a color had hardly any. This leaves out the dead, and the moments
+          when the log does not tell for certain where somebody was.
         </p>
       }
     </div>
@@ -88,34 +86,24 @@ const MAX_NAMES = 3;
       margin: 0;
     }
     .legend,
-    ul {
+    .keys {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem 1.5rem;
-      font-size: 0.875rem;
     }
     .legend {
-      margin-block: 0.25rem;
-    }
-    ul {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    li {
-      display: flex;
       gap: 0.5rem;
       align-items: center;
+      margin-block: 0.25rem;
+      font-size: 0.875rem;
     }
-    .key {
-      flex: none;
-      box-sizing: border-box;
+    .keys {
+      border: 1px solid var(--text-muted);
+      /* The high contrast mode of Windows would remove the colors. */
+      forced-color-adjust: none;
+    }
+    .keys span {
       width: 1.75rem;
       height: 0.875rem;
-      border: 1px solid var(--text-muted);
       opacity: 0.85;
-      /* The high contrast mode of Windows would remove the color. */
-      forced-color-adjust: none;
     }
     .note {
       max-width: 44rem;
@@ -133,8 +121,8 @@ export class HeatmapStage {
   readonly room = input.required<Room>();
 
   protected readonly formatTime = formatTime;
-  /** The time in the smallest area comes first, because its color is the strongest one. */
-  protected readonly shares = [...SHARES].reverse();
+  /** The largest area comes first, because it has the places with the least time. */
+  protected readonly shares = SHARES;
 
   protected readonly options = computed(() => sortNamed(this.fight().players));
   /** The players that the visitor chose. The address has them in the place of the one of the other views. */

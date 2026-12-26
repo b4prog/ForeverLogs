@@ -59,7 +59,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - The drawings are our own outlines, with the places and sizes measured on the maps of Warcraft Logs' replays. Never add such a map, or any other picture of the game, to the repository.
 - After a change to a drawing, run `make check-logs`. It tells how much of the positions in the local logs is on the floor.
 - `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player. `cast-track.ts` and `find-channels.ts` do the same for the casts, because the log does not tell which spells are channels.
-- `src/app/heatmap/` shows where players were for most of a fight. Each color is the smallest area with a part of their time, and not an amount of time, because players on top of each other would make all other places look empty.
+- `src/app/heatmap/` shows where players were for most of a fight, from green for less time to red for the most. Each color is the smallest area with a part of their time, and not an amount of time, because players on top of each other would make all other places look empty.
 - Whatever depends on the time of a replay is computed again for each picture that the browser shows. Do only what has to be done there, and everything else once.
 
 ## Angular

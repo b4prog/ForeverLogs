@@ -70,7 +70,7 @@ describe('HeatmapStage', () => {
           ({ style }) => style.fill,
         ),
       legend: () =>
-        [...page.querySelectorAll('.legend li')].map(({ textContent }) => textContent.trim()),
+        [...page.querySelectorAll<HTMLElement>('.keys span')].map(({ style }) => style.background),
       click: async (selector: string, position = 0) => {
         page.querySelectorAll<HTMLElement>(selector)[position]?.click();
         await fixture.whenStable();
@@ -89,7 +89,9 @@ describe('HeatmapStage', () => {
     expect(page.colors()).toEqual(
       [95, 80, 60, 40, 20].map((share) => `var(--heat-${share.toString()})`),
     );
-    expect(page.legend()).toEqual(['20%', '40%', '60%', '80%', '95%']);
+    // From the least time to the most.
+    expect(page.legend()).toEqual(page.colors());
+    expect(page.text('.legend')).toBe('Less time More time');
     expect(page.text('[role=status]')).toBe('');
     expect(page.text('.range')).toBeUndefined();
   });
