@@ -1,0 +1,95 @@
+import { TestBed } from '@angular/core/testing';
+import type { Room } from './room';
+import { RoomPlan } from './room-plan';
+
+describe('RoomPlan', () => {
+  /** A hall of 100 yards from the west to the east, and 60 from the north to the south. */
+  const HALL = [0, 0, 0, 100, 60, 100, 60, 0];
+  const PILLAR = [20, 20, 20, 30, 30, 30, 30, 20];
+  const FRAME = { south: 0, north: 80, east: -10, west: 110 };
+
+  async function render(room: Room) {
+    const fixture = TestBed.createComponent(RoomPlan);
+    fixture.componentRef.setInput('room', room);
+    fixture.componentRef.setInput('name', 'Frost Warden');
+    await fixture.whenStable();
+    const plan = fixture.nativeElement as HTMLElement;
+    const read = (element?: Element | null) => element?.textContent.replace(/\s+/g, ' ').trim();
+    const drawing = plan.querySelector('[role=img]');
+    return {
+      caption: read(plan.querySelector('figcaption span')),
+      label: drawing?.getAttribute('aria-label'),
+      viewBox: drawing?.getAttribute('viewBox'),
+      pathOf: (selector: string) => drawing?.querySelector(selector)?.getAttribute('d'),
+      isWater: drawing?.querySelector('.water') !== null,
+      legend: [...plan.querySelectorAll('li')].map(read),
+      scale: read(plan.querySelector('.scale')),
+      scaleWidth: plan.querySelector<HTMLElement>('.bar')?.style.width,
+    };
+  }
+
+  it('shows how large the room is', async () => {
+    const plan = await render({ floor: [HALL], frame: FRAME });
+    expect(plan.caption).toBe('100 × 60 yards, north is up');
+    expect(plan.label).toBe('The room of Frost Warden, 100 by 60 yards');
+    expect(plan.viewBox).toBe('-100 -60 100 60');
+    expect(plan.scale).toBe('20 yards');
+    expect(plan.scaleWidth).toBe('20%');
+  });
+
+  it('draws the walls, the obstacles and the open sides, and explains them', async () => {
+    const plan = await render({ floor: [HALL, PILLAR], frame: FRAME });
+    expect(plan.pathOf('.floor')).toBe(
+      'M0.0 0.0L-100.0 0.0L-100.0 -60.0L0.0 -60.0ZM-20.0 -20.0L-30.0 -20.0L-30.0 -30.0L-20.0 -30.0Z',
+    );
+    expect(plan.pathOf('.opening')).toBe('M0.0 0.0L-100.0 0.0');
+    expect(plan.pathOf('.wall')).toBe(
+      'M-100.0 0.0L-100.0 -60.0L0.0 -60.0L0.0 0.0M-20.0 -20.0L-30.0 -20.0L-30.0 -30.0L-20.0 -30.0L-20.0 -20.0',
+    );
+    expect(plan.legend).toEqual(['Wall or obstacle', 'The place goes on']);
+  });
+
+  it('draws steps and an area that stands out, and names it', async () => {
+    const plan = await render({
+      floor: [HALL],
+      frame: FRAME,
+      area: { name: 'Hill', outlines: [PILLAR] },
+      steps: [
+        [40, 40, 40, 50],
+        [50, 40, 50, 50],
+      ],
+    });
+    expect(plan.pathOf('.area')).toBe('M-20.0 -20.0L-30.0 -20.0L-30.0 -30.0L-20.0 -30.0Z');
+    expect(plan.pathOf('.area + .step')).toBe(
+      'M-20.0 -20.0L-30.0 -20.0L-30.0 -30.0L-20.0 -30.0L-20.0 -20.0',
+    );
+    expect(plan.pathOf('.step + .step')).toBe('M-40.0 -40.0L-50.0 -40.0M-40.0 -50.0L-50.0 -50.0');
+    expect(plan.isWater).toBe(false);
+    expect(plan.legend).toEqual([
+      'Wall or obstacle',
+      'The place goes on',
+      'Step or low edge',
+      'Hill',
+    ]);
+  });
+
+  it('shows water in another color', async () => {
+    const area = { name: 'Water', isWater: true, outlines: [PILLAR] };
+    const plan = await render({ floor: [HALL], frame: FRAME, area });
+    expect(plan.isWater).toBe(true);
+    expect(plan.legend.at(-1)).toBe('Water');
+  });
+
+  it('leaves some space around a floor from a log, and knows no wall', async () => {
+    const plan = await render({ floor: [HALL] });
+    expect(plan.caption).toBe('100 × 60 yards, north is up');
+    expect(plan.viewBox).toBe('-105 -65 110 70');
+    expect(plan.legend).toEqual(['Nobody went further']);
+  });
+
+  it('has a smaller scale for a small floor', async () => {
+    const plan = await render({ floor: [PILLAR] });
+    expect(plan.scale).toBe('5 yards');
+    expect(plan.scaleWidth).toBe('25%');
+  });
+});

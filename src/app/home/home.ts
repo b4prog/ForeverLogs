@@ -16,7 +16,7 @@ import { LogList } from '../library/log-list';
     <h2>What comes next</h2>
     <p>
       This site is still being built. It already lists every wipe and kill of your raids, and shows
-      the damage, the healing, the buffs, the debuffs, the casts and the deaths in each.
+      the damage, the healing, the buffs, the debuffs, the casts, the deaths and the room of each.
     </p>
     <ul>
       <li>

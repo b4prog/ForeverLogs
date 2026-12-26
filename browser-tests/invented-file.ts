@@ -22,12 +22,13 @@ const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
 /**
  * A wipe, then a kill that takes 65 seconds. The warlock dies in it, the boss has a debuff, and both players
- * cast something.
+ * cast something. The mage is at the other end of the room in the wipe.
  */
 const LINES = [
   at(0, header()),
   at(1, 'ZONE_CHANGE,3052,"The Deeps",243'),
   at(60, START),
+  at(80, cast(mage, { x: 20, y: 60 })),
   at(90, hit(mage, boss, { health: 420 })),
   at(120, WIPE),
   at(300, START),

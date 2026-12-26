@@ -148,6 +148,7 @@ describe('FightPage', () => {
       'Interrupts',
       'Dispels',
       'Deaths',
+      'Room',
     ]);
     expect(page.current()).toEqual(['Damage done']);
     expect(page.heading()).toBe('Damage done');
@@ -171,6 +172,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Deaths']);
     expect(page.heading()).toBe('Deaths');
     expect(page.title()).toBe('Frost Warden, try 2, deaths - ForeverLogs');
+    await page.follow('Room');
+    expect(page.query()).toBe('?show=room');
+    expect(page.current()).toEqual(['Room']);
+    expect(page.heading()).toBe('Room');
+    expect(page.title()).toBe('Frost Warden, try 2, room - ForeverLogs');
   });
 
   it('keeps the player and the part of the fight for another analysis, but nothing else', async () => {
@@ -188,6 +194,8 @@ describe('FightPage', () => {
     await page.follow('Deaths');
     expect(page.query()).toBe(`?${player}&show=deaths`);
     await page.change(`?${player}&show=deaths&death=0&death=2`);
+    await page.follow('Room');
+    expect(page.query()).toBe(`?${player}&show=room`);
     await page.follow('Damage done');
     expect(page.query()).toBe(`?${player}&show=damage-done`);
   });
