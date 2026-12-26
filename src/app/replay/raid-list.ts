@@ -1,11 +1,11 @@
 import { Component, computed, input, model, output } from '@angular/core';
 import type { ReplayUnit } from './replay';
-import { UnitBars } from './unit-bars';
+import { UnitButton } from './unit-button';
 
 /** Lists the raid with the health, the resource and the cast of each player. The visitor can choose one of them. */
 @Component({
   selector: 'app-raid-list',
-  imports: [UnitBars],
+  imports: [UnitButton],
   host: { '[class.big]': 'players().length > 10', '[class.minimized]': 'isMinimized()' },
   template: `
     <header>
@@ -27,13 +27,11 @@ import { UnitBars } from './unit-bars';
         <ul>
           @for (player of players(); track player.id) {
             <li>
-              <button
-                type="button"
-                [attr.aria-pressed]="player.id === chosen()"
-                (click)="clicked.emit(player.id)"
-              >
-                <app-unit-bars [unit]="player" />
-              </button>
+              <app-unit-button
+                [unit]="player"
+                [isChosen]="player.id === chosen()"
+                (clicked)="clicked.emit($event)"
+              />
             </li>
           }
         </ul>
@@ -114,21 +112,6 @@ import { UnitBars } from './unit-bars';
     }
     .filled {
       fill: currentColor;
-    }
-    li button {
-      width: 100%;
-      padding: 0.125rem 0;
-      border-width: 0;
-      background: none;
-      line-height: 1.375;
-      text-align: left;
-    }
-    li button:hover {
-      background: var(--page);
-    }
-    button[aria-pressed='true'] {
-      --frame: var(--link);
-      font-weight: 700;
     }
     @media (min-width: 64rem) {
       /* The same as above. This is the only way to have a large raid next to the drawing. */

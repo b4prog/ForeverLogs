@@ -3,18 +3,18 @@ import type { Environment, LogEvent, Spell, Unit } from './log-event';
 import { historyAtPull, type LogHistory } from './log-history';
 import { isControlledByPlayer, isHostile, isPlayer } from './unit';
 
-/** What a player did or took at once, such as a blow, a tick of a poison or a heal. */
+/** What a player or an enemy did or took at once, such as a blow, a tick of a poison or a heal. */
 export interface Hit {
   /** In milliseconds after the pull. */
   time: number;
   /**
    * The GUID of the player who did it, or who took it if it is damage or healing taken. Missing if the log does not
-   * tell whose pet it was.
+   * tell whose pet it was, and for what an enemy did.
    */
   player?: string;
   /**
    * What did it for the player: a pet, a totem or an enemy that the player controls. For healing taken, it
-   * did it for the source.
+   * did it for the source. For what an enemy did, this is a creature that the enemy controls.
    */
   pet?: Unit;
   /** Who the player did it to. Missing for damage and healing taken. */

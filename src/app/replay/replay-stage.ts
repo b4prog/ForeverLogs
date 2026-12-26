@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import type { CastMoment } from '../combat-log/cast-track';
 import type { Fight } from '../combat-log/fight';
 import type { ResourceKind } from '../combat-log/track';
+import { isPlayer } from '../combat-log/unit';
 import { PageAddress } from '../fight/page-address';
 import { measureFight, readRange } from '../fight/time-range';
 import type { Room } from '../room/room';
@@ -9,12 +10,14 @@ import { findBox, placeIn } from '../room/room-box';
 import { RoomPlan } from '../room/room-plan';
 import { CastBar } from './cast-bar';
 import { MarkerSign } from './marker-sign';
+import { OutputList } from './output-list';
 import { RaidList } from './raid-list';
-import { Replay, ROLE_COLORS } from './replay';
+import { isChoosable, Replay, ROLE_COLORS } from './replay';
 import { ReplayClock } from './replay-clock';
 import { ReplayControls } from './replay-controls';
 import { ReplayLayout } from './replay-layout';
 import { UnitBars } from './unit-bars';
+import { UnitButton } from './unit-button';
 import { UnitMarks } from './unit-marks';
 import { UnitSign } from './unit-sign';
 
@@ -31,7 +34,18 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
 /** Plays a fight again: where everybody was in the room, how healthy they were, and who died. */
 @Component({
   selector: 'app-replay-stage',
-  imports: [CastBar, MarkerSign, RaidList, ReplayControls, RoomPlan, UnitBars, UnitMarks, UnitSign],
+  imports: [
+    CastBar,
+    MarkerSign,
+    OutputList,
+    RaidList,
+    ReplayControls,
+    RoomPlan,
+    UnitBars,
+    UnitButton,
+    UnitMarks,
+    UnitSign,
+  ],
   providers: [PageAddress],
   host: {
     '[class.big]': 'players().length > 10',
@@ -43,7 +57,15 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       <ul class="bosses">
         @for (boss of bosses(); track boss.id) {
           <li>
-            <app-unit-bars [unit]="boss" />
+            @if (isChoosable(boss)) {
+              <app-unit-button
+                [unit]="boss"
+                [isChosen]="boss.id === chosen()"
+                (clicked)="choose($event)"
+              />
+            } @else {
+              <app-unit-bars [unit]="boss" />
+            }
           </li>
         }
       </ul>
@@ -53,7 +75,7 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
           [box]="box()"
           [units]="units()"
           [markers]="markers()"
-          [chosen]="player()"
+          [chosen]="chosen()"
           [hasAllNames]="hasAllNames()"
           (clicked)="choose($event)"
         />
@@ -110,10 +132,13 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
     </div>
     <app-raid-list
       [players]="players()"
-      [chosen]="player()"
+      [chosen]="chosen()"
       [(isMinimized)]="isRaidMinimized"
       (clicked)="choose($event)"
     />
+    @if (chosenUnit(); as unit) {
+      <app-output-list [fight]="fight()" [unit]="unit" [time]="clock.time()" />
+    }
   `,
   styles: `
     /* Without the 0, a boss with a long spell would make the page wider than a small screen. */
@@ -132,6 +157,10 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    .bosses app-unit-bars {
+      padding-block: 0.125rem;
+      line-height: 1.375;
     }
     .bosses {
       display: grid;
@@ -196,7 +225,12 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       :host {
         --stage: max(47rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
         grid-template-columns: minmax(0, 1fr) clamp(20rem, 100% - var(--stage) - 1rem, 28rem);
+        /* The last row gets the height that the drawing needs on top of the raid. */
+        grid-template-rows: auto 1fr;
         align-items: start;
+      }
+      .stage {
+        grid-row: span 2;
       }
       /*
        * With two columns, the screen still has everybody next to the drawing. Their names need the width
@@ -209,6 +243,10 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       :host(.minimized) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
+      /* The narrow strip that is left of the raid has no room below it, but the drawing has. */
+      :host(.minimized) .stage {
+        grid-row: auto;
+      }
     }
   `,
 })
@@ -220,6 +258,7 @@ export class ReplayStage {
   readonly room = input.required<Room>();
 
   protected readonly colors = ROLE_COLORS;
+  protected readonly isChoosable = isChoosable;
   /** Has no name, because it is only for the legend. */
   protected readonly castExample: CastMoment = {
     state: 'casting',
@@ -265,8 +304,17 @@ export class ReplayStage {
     return this.roomMarkers().filter(({ from, to }) => from <= time && time < to);
   });
 
-  /** The ID of the player that the visitor chose. */
-  protected readonly player = computed(() => this.address.choices().get('player') ?? undefined);
+  /**
+   * The ID of the player or the boss that the visitor chose. Only the replay knows the boss of the address,
+   * so if there is a player too, another analysis has added it later.
+   */
+  protected readonly chosen = computed(() => {
+    const choices = this.address.choices();
+    return choices.get('player') ?? choices.get('boss') ?? undefined;
+  });
+  protected readonly chosenUnit = computed(() =>
+    this.units().find((unit) => unit.id === this.chosen() && isChoosable(unit)),
+  );
   protected readonly hasAllNames = signal(false);
 
   constructor() {
@@ -286,13 +334,14 @@ export class ReplayStage {
   }
 
   /**
-   * Chooses a player, or nobody if it was already this one. The back button does not undo that, but leaves
-   * the replay. Forgets how the other analyses were grouped, because a table by player would only have a
-   * single row now.
+   * Chooses a player or a boss, or nobody if it was already this one. The back button does not undo that, but
+   * leaves the replay. Forgets how the other analyses were grouped, because a table by player would only have
+   * a single row now.
    */
   protected choose(id: string): void {
-    const player = id === this.player() ? null : id;
-    this.address.change({ player, by: null }, { replaceUrl: true });
+    const chosen = id === this.chosen() ? null : id;
+    const choices = isPlayer(id) ? { player: chosen, boss: null } : { player: null, boss: chosen };
+    this.address.change({ ...choices, by: null }, { replaceUrl: true });
   }
 
   private save(time: number): void {

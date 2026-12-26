@@ -1,9 +1,10 @@
-import { findDamageDone, findDamageTaken } from './find-damage';
+import { findDamageByEnemy, findDamageDone, findDamageTaken } from './find-damage';
 import type { Hit } from './hit';
 import {
   at,
   aura,
   BOSS,
+  cast,
   hit,
   IMP,
   KILL,
@@ -252,5 +253,47 @@ describe('findDamageTaken', () => {
     expect(findDamageTaken(readFight(...lines).fight)).toMatchObject([
       { time: 60_000, player: MAGE },
     ]);
+  });
+});
+
+describe('findDamageByEnemy', () => {
+  const [mage, boss, imp, wolf] = [unit(MAGE), unit(BOSS), unit(IMP), unit(WOLF, '0x1112')];
+
+  /** Finds the damage of the boss in a fight that has one of these events every second. */
+  function find(...events: string[]): Hit[] {
+    const lines = events.map((fields, index) => at(101 + index, fields));
+    return findDamageByEnemy(readFight(at(100, START), ...lines, at(160, KILL)).fight, BOSS);
+  }
+
+  it('has each hit on the raid with its full strength, and melee hits once', () => {
+    const hits = find(
+      hit(boss, mage, {}, { amount: 300, overkill: 120, absorbed: 45 }),
+      melee(boss, mage, { amount: 40 }),
+      meleeLanded(boss, mage, { amount: 40 }),
+      hit(boss, wolf, {}, { amount: 70 }),
+    );
+    expect(hits).toMatchObject([
+      { time: 1000, amount: 345, source: { guid: BOSS }, target: { guid: MAGE } },
+      { time: 3000, amount: 40 },
+      { time: 4000, amount: 70, target: { guid: WOLF } },
+    ]);
+    expect(hits.map(({ pet }) => pet)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('has what the creatures of the boss did', () => {
+    const hits = find(cast(imp, { owner: BOSS }), hit(imp, mage, {}, { amount: 25 }));
+    expect(hits).toMatchObject([{ amount: 25, pet: { guid: IMP } }]);
+  });
+
+  it('leaves out what others did, what hurt no one of the raid, and what came after the end', () => {
+    const { fight } = readFight(
+      at(100, START),
+      at(101, hit(imp, mage)),
+      at(102, hit(mage, boss)),
+      at(103, hit(boss, imp)),
+      at(160, KILL),
+      at(160.05, hit(boss, mage)),
+    );
+    expect(findDamageByEnemy(fight, BOSS)).toEqual([]);
   });
 });
