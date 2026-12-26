@@ -92,7 +92,7 @@ const MAIN_BUTTON = 1;
             [style.--min]="toPercent(end.min) + '%'"
             [style.--max]="toPercent(end.max) + '%'"
             (input)="moveEnd(end.key, input.valueAsNumber)"
-            (focus)="focused.set(end.key)"
+            (focus)="focus(end.key)"
             (blur)="focused.set(undefined)"
           />
         }
@@ -340,8 +340,14 @@ export class TimeChart {
     return toPercent(second, this.duration());
   }
 
+  protected focus(end: keyof TimeRange): void {
+    this.focused.set(end);
+    this.forgetPointer();
+  }
+
   protected moveEnd(end: keyof TimeRange, second: number): void {
     this.range.update((range) => ({ ...range, [end]: second }));
+    this.forgetPointer();
   }
 
   protected showWholeFight(): void {
@@ -388,6 +394,11 @@ export class TimeChart {
     if (pointerType !== 'touch') {
       this.pointed.set(undefined);
     }
+  }
+
+  /** What a finger or a mouse pointed at no longer matters once the visitor uses the slider. */
+  private forgetPointer(): void {
+    this.pointed.set(undefined);
   }
 
   private timeAt(event: PointerEvent): number {

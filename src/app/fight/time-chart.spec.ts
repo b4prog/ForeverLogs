@@ -186,6 +186,24 @@ describe('TimeChart', () => {
     expect(reading()).toBeUndefined();
   });
 
+  it('forgets what a finger pointed at once the visitor uses the slider', async () => {
+    const { act, find, point, slide, reading } = await render({ from: 20, to: 60 });
+    const touch = async () => {
+      await point('pointerdown', 90, finger);
+      await point('pointerleave', 90, { ...finger, buttons: 0 });
+      expect(reading()).toBe('200 at 1:27');
+    };
+    await touch();
+    // Not every browser gives the slider the focus when a finger moves it.
+    await slide('Start', 30);
+    expect(reading()).toBeUndefined();
+    await touch();
+    await act(() => {
+      find('[aria-label=Start]').focus();
+    });
+    expect(reading()).toBe('400 at 0:37');
+  });
+
   it('goes back to the whole fight and keeps the focus in the chart', async () => {
     const { act, find, range, caption } = await render({ from: 10, to: 90 });
     const button = find('button');
