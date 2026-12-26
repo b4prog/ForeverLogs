@@ -8,12 +8,14 @@ import { UnitSign } from './unit-sign';
 /** In pixels. A pointer reaches a unit from this far away, because it is small and does not stand still. */
 const REACH = 20;
 
-/** The signs of the lower layers are behind the others. */
-const LAYERS: Readonly<Record<ReplayUnit['role'], number>> = {
+/** The signs of the lower layers are behind the others. The dead are behind everybody. */
+const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> = {
+  dead: 0,
   boss: 1,
   friend: 1,
   add: 2,
   player: 3,
+  chosen: 4,
 };
 
 /** Shows where everybody is, on top of the drawing of a room. */
@@ -108,6 +110,7 @@ const LAYERS: Readonly<Record<ReplayUnit['role'], number>> = {
     .guess {
       opacity: 0.5;
     }
+    /* Also above the names. */
     .chosen {
       z-index: 1;
       outline: 3px solid var(--link);
@@ -161,15 +164,17 @@ export class UnitMarks {
       return place ? { marker, ...place } : [];
     }),
   );
-  /** An add disappears as soon as it is dead. The others stay where they died. */
+  /**
+   * From the bottom to the top. An add disappears as soon as it is dead. The others stay where they died.
+   */
   protected readonly unitMarks = computed(() =>
     this.units()
       .flatMap(({ now, ...unit }) => {
         const place = now && placeIn(this.box(), now);
-        const isGone = now?.isDead && unit.role === 'add';
+        const isGone = unit.isDead && unit.role === 'add';
         return place && !isGone ? { ...unit, name: shortenName(unit), ...now, ...place } : [];
       })
-      .sort((mark, other) => layerOf(mark) - layerOf(other)),
+      .sort((mark, other) => this.layerOf(mark) - this.layerOf(other)),
   );
   /** Without the names of dead bosses, because the raid often goes on to fight on top of them. */
   protected readonly namedMarks = computed(() => {
@@ -181,7 +186,10 @@ export class UnitMarks {
 
   /** Where the pointer is on the drawing, whose size is in pixels. */
   private readonly pointer = signal<{ x: number; y: number; size: DOMRect } | undefined>(undefined);
-  /** The unit that is the nearest to the pointer. It changes when the units move. */
+  /**
+   * The unit that is the nearest to the pointer. It changes when the units move. If several are at the same
+   * place, it is the one on top, because the visitor does not see the others.
+   */
   protected readonly pointed = computed(() => {
     const pointer = this.pointer();
     if (!pointer) {
@@ -197,6 +205,7 @@ export class UnitMarks {
         ),
       }))
       .filter(({ distance }) => distance <= REACH)
+      .reverse()
       .sort((mark, other) => mark.distance - other.distance)[0];
   });
 
@@ -218,6 +227,13 @@ export class UnitMarks {
       this.clicked.emit(unit.id);
     }
   }
+
+  private layerOf({ id, role, isDead }: Pick<ReplayUnit, 'id' | 'role' | 'isDead'>): number {
+    if (id === this.chosen()) {
+      return LAYERS.chosen;
+    }
+    return LAYERS[isDead ? 'dead' : role];
+  }
 }
 
 /** Whether a unit is one of the few that a fight is about. */
@@ -228,8 +244,4 @@ function isMain({ role }: Pick<ReplayUnit, 'role'>): boolean {
 /** There is no room for the surname of a player. The list of the raid has it. */
 function shortenName({ role, name }: ReplayUnit): string {
   return role === 'player' ? (name.split(' ')[0] ?? '') : name;
-}
-
-function layerOf({ role, isDead }: { role: ReplayUnit['role']; isDead: boolean }): number {
-  return isDead ? 0 : LAYERS[role];
 }

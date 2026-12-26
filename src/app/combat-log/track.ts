@@ -12,7 +12,12 @@ export interface Life {
   /** When the unit died or disappeared, or the end of the fight if it was still there. */
   end: number;
   hasDied: boolean;
-  /** In the order of time. If several events come at once, only the last one counts. */
+  /**
+   * In the order of time. If several events come at once, only the last one counts. The first sample is at
+   * the start: until its first event, a unit has the place of that event, and the health from before it.
+   *
+   * There are none if the log never tells where a player was.
+   */
   samples: Sample[];
 }
 
@@ -31,7 +36,6 @@ export interface Track {
 export interface Moment extends Pick<Sample, 'x' | 'y' | 'facing'> {
   /** The part of its health that was left, from 0 to 1. */
   health: number;
-  isDead: boolean;
   /** Whether the log has nothing about the unit for a while around this time, so that the place can be wrong. */
   isGuess: boolean;
 }
@@ -39,16 +43,19 @@ export interface Moment extends Pick<Sample, 'x' | 'y' | 'facing'> {
 /**
  * In milliseconds. The log rarely has nothing new about a living player for longer. In the middle of such a
  * gap, one player in ten is more than 5 yards away from the straight line between both places.
+ *
+ * A longer gap is a guess from its start on, and not only after this time: nearly as many players are that
+ * far away from the line after a single second.
  */
 const MAX_GAP = 5000;
 
-/** The time between two samples, or until the first one, or after the last one. */
+/** The time between two samples, or after the last one. */
 interface Gap {
-  from: number;
-  to: number;
-  /** The same as `after` if the unit only has a sample on one side of the gap. */
   before: Sample;
+  /** The same as `before` after the last sample. */
   after: Sample;
+  /** When the next sample comes, or when the life ends. */
+  end: number;
 }
 
 /**
@@ -63,17 +70,27 @@ export function findMoment({ lives }: Track, time: number): Moment | undefined {
   if (!gap) {
     return undefined;
   }
-  const { from, to, before, after } = gap;
-  const part = (time - from) / Math.max(1, to - from);
-  const isDead = life.hasDied && time >= life.end;
+  const { before, after, end } = gap;
+  const length = end - before.time;
+  const part = (time - before.time) / Math.max(1, length);
+  const isDead = isOver(life, time);
   return {
     x: before.x + part * (after.x - before.x),
     y: before.y + part * (after.y - before.y),
     facing: before.facing + part * findTurn(before.facing, after.facing),
     health: isDead ? 0 : measureHealth(before),
-    isDead,
-    isGuess: !isDead && to - from > MAX_GAP,
+    isGuess: !isDead && length > MAX_GAP,
   };
+}
+
+/** Tells whether a unit is dead at a time, as in `findMoment`. The log can tell this without a place. */
+export function isDeadAt({ lives }: Track, time: number): boolean {
+  const life = findLife(lives, time);
+  return life !== undefined && isOver(life, time);
+}
+
+function isOver({ end, hasDied }: Life, time: number): boolean {
+  return hasDied && time >= end;
 }
 
 /** Gives the last life for a unit that is dead. Gives nothing if it disappeared, or did not come yet. */
@@ -84,14 +101,10 @@ function findLife(lives: readonly Life[], time: number): Life | undefined {
 }
 
 /** Gives nothing if the log does not tell where the unit was. */
-function findGap({ start, end, samples }: Life, time: number): Gap | undefined {
+function findGap({ end, samples }: Life, time: number): Gap | undefined {
   const next = countUntil(samples, time);
-  const [last, following] = [samples[next - 1], samples[next]];
-  const before = last ?? following;
-  const after = following ?? last;
-  return before && after
-    ? { from: last?.time ?? start, to: following?.time ?? end, before, after }
-    : undefined;
+  const [before, after] = [samples[next - 1], samples[next]];
+  return before && { before, after: after ?? before, end: after?.time ?? end };
 }
 
 /** Counts the samples up to a time. */

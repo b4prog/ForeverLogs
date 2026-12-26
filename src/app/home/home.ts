@@ -26,7 +26,7 @@ import { LogList } from '../library/log-list';
       </li>
       <li>
         <h3>Casts</h3>
-        <p>Who cast what and when, with every interrupt and dispel.</p>
+        <p>Who cast what and when, with the interrupts and dispels.</p>
       </li>
       <li>
         <h3>Deaths</h3>

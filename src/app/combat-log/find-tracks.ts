@@ -1,8 +1,9 @@
 import type { Fight } from './fight';
+import { findHealthBefore } from './find-deaths';
 import { timeInFight } from './hit';
 import type { LogEvent, UnitState } from './log-event';
 import type { Life, Track } from './track';
-import { creatureId, isControlledByPlayer, isCreature, isFriendly } from './unit';
+import { creatureId, isControlledByPlayer, isCreature, isFriendly, namedUnits } from './unit';
 
 /** Creatures with this level only run around, such as spiders and frogs. */
 const CRITTER_LEVEL = 1;
@@ -12,6 +13,8 @@ const MAX_LATE = 10_000;
 
 /** In milliseconds. The raid can ignore an add for a while, but it hardly does so until the end. */
 const MIN_GONE = 20_000;
+
+type StateEvent = Extract<LogEvent, { state: UnitState }>;
 
 /** All the creatures with the same `creatureId`. */
 interface Kind {
@@ -38,6 +41,8 @@ class TrackFinder {
   private readonly kinds: ReadonlyMap<string, Kind>;
   /** By GUID. */
   private readonly tracks: Map<string, Track>;
+  /** When an event last showed that a unit was there, by GUID. The log does not always have its state then. */
+  private readonly lastSigns = new Map<string, number>();
 
   constructor(fight: Fight) {
     this.fight = fight;
@@ -53,8 +58,13 @@ class TrackFinder {
 
   add(event: LogEvent): void {
     const time = timeInFight(event, this.fight);
+    if (isSignOfLife(event)) {
+      namedUnits(event).forEach(({ guid }) => {
+        this.lastSigns.set(guid, time);
+      });
+    }
     if ('state' in event) {
-      this.addState(event.state, time);
+      this.addState(event, time);
     } else if (event.kind === 'death' && !event.feigned) {
       this.endLife(event.target.guid, time);
     }
@@ -63,27 +73,36 @@ class TrackFinder {
   /** Ends the lives of the adds that disappeared. */
   finish(): Track[] {
     const tracks = [...this.tracks.values()];
-    const adds = tracks.filter(({ role }) => role === 'add');
-    for (const life of adds.flatMap(({ lives }) => lives)) {
-      const lastTime = life.samples.at(-1)?.time ?? life.start;
-      if (!life.hasDied && this.duration - lastTime >= MIN_GONE) {
+    for (const { guid, lives } of tracks.filter(({ role }) => role === 'add')) {
+      const life = lives.at(-1);
+      const lastTime = Math.max(life?.samples.at(-1)?.time ?? 0, this.lastSigns.get(guid) ?? 0);
+      if (life && !life.hasDied && this.duration - lastTime >= MIN_GONE) {
         life.end = lastTime;
       }
     }
     return tracks;
   }
 
-  private addState(state: UnitState, time: number): void {
+  private addState(event: StateEvent, time: number): void {
+    const { state } = event;
     const track = this.tracks.get(state.guid) ?? this.addCreature(state);
     const life = track && this.findLife(track, state, time);
     if (!life) {
       return;
     }
     const { x, y, facing, health, maxHealth } = state;
+    const sample = { time, x, y, facing, health, maxHealth };
+    if (life.samples.length === 0) {
+      life.samples.push({ ...sample, time: life.start, health: findHealthBefore(event, state) });
+    }
     if (life.samples.at(-1)?.time === time) {
       life.samples.pop();
     }
-    life.samples.push({ time, x, y, facing, health, maxHealth });
+    life.samples.push(sample);
+    // The log does not tell the death of every add.
+    if (track.role === 'add' && health === 0) {
+      this.endLife(state.guid, time);
+    }
   }
 
   private addCreature({ guid, level }: UnitState): Track | undefined {
@@ -127,6 +146,15 @@ class TrackFinder {
       Object.assign(life, { end: time, hasDied: true });
     }
   }
+}
+
+/**
+ * Whether an event shows that its units were there. The auras of a creature and its damage over time can go
+ * on without it, and an `AbsorbEvent` does not tell whether it is about such damage. The auras on a creature
+ * can also outlast it.
+ */
+function isSignOfLife({ kind, type }: LogEvent): boolean {
+  return kind !== 'aura' && kind !== 'absorb' && !type.includes('PERIODIC');
 }
 
 /** Finds the creatures that the raid hurt or healed. */

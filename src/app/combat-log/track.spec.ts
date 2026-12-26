@@ -1,4 +1,4 @@
-import { findMoment, type Life, type Sample, type Track } from './track';
+import { findMoment, isDeadAt, type Life, type Sample, type Track } from './track';
 
 describe('findMoment', () => {
   const sample = (time: number, changes: Partial<Sample> = {}): Sample => ({
@@ -33,10 +33,14 @@ describe('findMoment', () => {
 
   it('has the health of the last event until the next one', () => {
     const player = track(
-      life([sample(1000, { health: 800 }), sample(2000, { health: 250, maxHealth: 500 })]),
+      life([
+        ...[sample(0), sample(1000, { health: 800 })],
+        sample(2000, { health: 250, maxHealth: 500 }),
+      ]),
     );
-    expect([0, 1000, 1999, 2000, 60_000].map((time) => findMoment(player, time)?.health)).toEqual([
-      0.8, 0.8, 0.8, 0.5, 0.5,
+    const times = [0, 999, 1000, 1999, 2000, 60_000];
+    expect(times.map((time) => findMoment(player, time)?.health)).toEqual([
+      1, 1, 0.8, 0.8, 0.5, 0.5,
     ]);
   });
 
@@ -58,10 +62,9 @@ describe('findMoment', () => {
     expect(turn(0.5, 6)).toBeCloseTo((0.5 + 6 - 2 * Math.PI) / 2);
   });
 
-  it('stays at the first place before it, and at the last one after it', () => {
-    const player = track(life([sample(2000, { x: 5 }), sample(3000, { x: 7 })]));
-    expect(findMoment(player, 0)).toMatchObject({ x: 5, isGuess: false });
-    expect(findMoment(player, 7000)).toMatchObject({ x: 7, isDead: false });
+  it('stays at the last place after it', () => {
+    const player = track(life([sample(0, { x: 5 }), sample(3000, { x: 7 })]));
+    expect(findMoment(player, 7000)).toMatchObject({ x: 7 });
   });
 
   it('has the place of an event at the very end', () => {
@@ -71,7 +74,10 @@ describe('findMoment', () => {
 
   it('tells when the log has nothing for a while, so that the place can be wrong', () => {
     const player = track(
-      life([sample(5000), sample(10_000), sample(15_001), sample(55_000), sample(55_100)]),
+      life([
+        ...[sample(0), sample(5000), sample(10_000)],
+        ...[sample(15_001), sample(55_000), sample(55_100)],
+      ]),
     );
     const guesses = [4999, 5000, 9999, 10_000, 15_000, 15_001, 54_999, 55_000, 55_100, 60_000];
     expect(guesses.map((time) => findMoment(player, time)?.isGuess)).toEqual([
@@ -81,33 +87,31 @@ describe('findMoment', () => {
     ]);
   });
 
-  it('counts from the start of a life to its first event, and from the last one to its end', () => {
-    const player = track(life([sample(12_000), sample(14_000)], { start: 8000, end: 20_000 }));
-    expect([8000, 13_000, 14_000].map((time) => findMoment(player, time)?.isGuess)).toEqual([
-      ...[false, false, true],
-    ]);
+  it('counts from the last event to the end of a life', () => {
+    const guesses = [6000, 6001].map((end) => {
+      const player = track(life([sample(1000)], { start: 1000, end }));
+      return findMoment(player, 1000)?.isGuess;
+    });
+    expect(guesses).toEqual([false, true]);
   });
 
   it('stays where it died', () => {
-    const dead = life([sample(1000, { x: 5 }), sample(2000, { x: 8, health: 0 })], {
-      end: 2100,
-      hasDied: true,
-    });
-    expect(findMoment(track(dead), 2099)).toMatchObject({ x: 8, isDead: false });
-    expect(findMoment(track(dead), 2100)).toEqual({
-      ...{ x: 8, y: 0, facing: 0, health: 0 },
-      ...{ isDead: true, isGuess: false },
-    });
-    expect(findMoment(track(dead), 60_000)).toMatchObject({ x: 8, isDead: true, isGuess: false });
+    const samples = [sample(1000, { x: 5 }), sample(2000, { x: 8, health: 10 })];
+    const player = track(life(samples, { end: 2100, hasDied: true }));
+    expect(findMoment(player, 2099)).toMatchObject({ x: 8, health: 0.01 });
+    const dead = { x: 8, y: 0, facing: 0, health: 0, isGuess: false };
+    expect(findMoment(player, 2100)).toEqual(dead);
+    expect(findMoment(player, 60_000)).toEqual(dead);
+    expect([2099, 2100, 60_000].map((time) => isDeadAt(player, time))).toEqual([false, true, true]);
   });
 
   it('can die long after the last event, or at the same time', () => {
     const lost = track(life([sample(1000, { x: 8 })], { end: 9000, hasDied: true }));
-    expect(findMoment(lost, 8999)).toMatchObject({ x: 8, isDead: false, isGuess: true });
-    expect(findMoment(lost, 9000)).toMatchObject({ x: 8, isDead: true, isGuess: false });
+    expect(findMoment(lost, 8999)).toMatchObject({ x: 8, health: 1, isGuess: true });
+    expect(findMoment(lost, 9000)).toMatchObject({ x: 8, health: 0, isGuess: false });
     const killed = track(life([sample(1000, { x: 8 })], { end: 1000, hasDied: true }));
-    expect(findMoment(killed, 1000)).toMatchObject({ x: 8, isDead: true });
-    expect(findMoment(killed, 5000)).toMatchObject({ x: 8, isDead: true });
+    expect(findMoment(killed, 1000)).toMatchObject({ x: 8, health: 0 });
+    expect(findMoment(killed, 5000)).toMatchObject({ x: 8, health: 0 });
   });
 
   it('is alive again with the next life', () => {
@@ -115,8 +119,9 @@ describe('findMoment', () => {
       life([sample(1000, { x: 5 })], { end: 2000, hasDied: true }),
       life([sample(9000, { x: 40, health: 300 })], { start: 9000 }),
     );
-    expect(findMoment(player, 8999)).toMatchObject({ x: 5, health: 0, isDead: true });
-    expect(findMoment(player, 9000)).toMatchObject({ x: 40, health: 0.3, isDead: false });
+    expect(findMoment(player, 8999)).toMatchObject({ x: 5, health: 0 });
+    expect(findMoment(player, 9000)).toMatchObject({ x: 40, health: 0.3 });
+    expect([8999, 9000].map((time) => isDeadAt(player, time))).toEqual([true, false]);
   });
 
   it('gives nothing before a creature comes and after it disappears', () => {
@@ -125,10 +130,12 @@ describe('findMoment', () => {
     expect(findMoment(add, 5000)).toBeDefined();
     expect(findMoment(add, 8000)).toBeDefined();
     expect(findMoment(add, 8001)).toBeUndefined();
+    expect([4999, 8001].map((time) => isDeadAt(add, time))).toEqual([false, false]);
   });
 
-  it('gives nothing if the log never tells where a player was', () => {
-    expect(findMoment(track(life([])), 1000)).toBeUndefined();
-    expect(findMoment(track(), 1000)).toBeUndefined();
+  it('gives nothing if the log never tells where a player was, but knows when that player died', () => {
+    const player = track(life([], { end: 2000, hasDied: true }));
+    expect([1000, 3000].map((time) => findMoment(player, time))).toEqual([undefined, undefined]);
+    expect([1999, 2000].map((time) => isDeadAt(player, time))).toEqual([false, true]);
   });
 });

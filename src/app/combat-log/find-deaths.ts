@@ -147,6 +147,11 @@ class Life {
   }
 }
 
+/** Tells how much health a unit had before an event that has its state. */
+export function findHealthBefore(event: LogEvent, state: KnownHealth): number {
+  return findHealth(state, readChange(event, 0)).before;
+}
+
 function isDeath(event: LogEvent): event is DeathEvent {
   return event.kind === 'death' && !event.feigned;
 }

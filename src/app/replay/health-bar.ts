@@ -47,13 +47,13 @@ import type { ReplayUnit } from './replay';
 export class HealthBar {
   readonly unit = input.required<ReplayUnit>();
 
-  /** Never 0 for somebody who is still alive. */
+  /** Rounded up, so that 0 means that nothing is left. */
   protected readonly percentage = computed(() => Math.ceil(100 * (this.unit().now?.health ?? 0)));
   protected readonly state = computed(() => {
-    const { now } = this.unit();
-    if (!now) {
-      return 'Not seen';
+    const { isDead, now } = this.unit();
+    if (isDead) {
+      return 'Dead';
     }
-    return now.isDead ? 'Dead' : `${this.percentage().toString()}%`;
+    return now ? `${this.percentage().toString()}%` : 'Not seen';
   });
 }

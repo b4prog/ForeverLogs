@@ -17,8 +17,8 @@ const SPEEDS = [0.5, 1, 2, 4];
   imports: [UnitSign],
   // The pointer that holds the time can be anywhere when it goes up.
   host: {
-    '(document:pointerup)': 'clock().isHeld.set(false)',
-    '(document:pointercancel)': 'clock().isHeld.set(false)',
+    '(document:pointerup)': 'release($event)',
+    '(document:pointercancel)': 'release($event)',
   },
   template: `
     <button type="button" class="play" (click)="clock().toggle()">
@@ -42,7 +42,7 @@ const SPEEDS = [0.5, 1, 2, 4];
         [max]="clock().duration()"
         [value]="clock().time()"
         (input)="clock().goTo(input.valueAsNumber)"
-        (pointerdown)="clock().isHeld.set($event.button === 0)"
+        (pointerdown)="hold($event)"
         (keydown.arrowLeft)="skip(-1, $event)"
         (keydown.arrowDown)="skip(-1, $event)"
         (keydown.arrowRight)="skip(1, $event)"
@@ -233,9 +233,26 @@ export class ReplayControls {
   protected readonly time = computed(() => formatTime(this.clock().time() / 1000));
   protected readonly end = computed(() => formatTime(this.clock().duration() / 1000));
 
+  /** The ID of the pointer that holds the time. Another finger can touch the page meanwhile. */
+  private holder?: number;
+
   /** Where a time is on the line of the slider. */
   protected toPercent(time: number): number {
     return (100 * time) / Math.max(1, this.clock().duration());
+  }
+
+  protected hold({ button, pointerId }: PointerEvent): void {
+    if (button === 0 && this.holder === undefined) {
+      this.holder = pointerId;
+      this.clock().isHeld.set(true);
+    }
+  }
+
+  protected release({ pointerId }: PointerEvent): void {
+    if (pointerId === this.holder) {
+      this.holder = undefined;
+      this.clock().isHeld.set(false);
+    }
   }
 
   protected skip(seconds: number, event: Event): void {

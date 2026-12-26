@@ -64,6 +64,18 @@ describe('Replay', () => {
     expect(fight.unitsAt(20_000)[0]?.now).toMatchObject({ x: 30, y: 40, health: 0.5 });
   });
 
+  it('knows who is dead, also without a place', () => {
+    const fight = replay(at(101, cast(mage)), at(102, hit(warlock, boss)), at(110, death(warlock)));
+    const read = (time: number) =>
+      fight.unitsAt(time).map(({ id, isDead, now }) => [id, isDead, now !== undefined]);
+    expect(read(9999)).toContainEqual([WARLOCK, false, false]);
+    expect(read(10_000)).toEqual([
+      [BOSS, false, true],
+      [MAGE, false, true],
+      [WARLOCK, true, false],
+    ]);
+  });
+
   it('knows how long the fight takes, when players died, and the raid markers', () => {
     const { duration, deaths, markers } = replay(
       at(101, hit(mage, boss)),

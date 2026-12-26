@@ -61,6 +61,11 @@ describe('ReplayControls', () => {
           slider.valueAsNumber = time;
           slider.dispatchEvent(new Event('input'));
         }),
+      hold: (pointerId: number, button = 0) =>
+        slider.dispatchEvent(new PointerEvent('pointerdown', { pointerId, button })),
+      /** A pointer goes up somewhere else on the page. */
+      release: (pointerId: number, type = 'pointerup') =>
+        document.body.dispatchEvent(new PointerEvent(type, { pointerId, bubbles: true })),
       /** Presses a key on the slider. Tells whether the browser still does what it does with that key. */
       press: async (key: string) => {
         const event = new KeyboardEvent('keydown', { key, cancelable: true });
@@ -120,15 +125,29 @@ describe('ReplayControls', () => {
   it.each(['pointerup', 'pointercancel'])(
     'waits while the visitor holds the slider, until a %s anywhere',
     async (type) => {
-      const { clock, slider } = await render();
-      slider.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+      const { clock, hold, release } = await render();
+      hold(1, 2);
       expect(clock.isHeld()).toBe(false);
-      slider.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
+      hold(1);
       expect(clock.isHeld()).toBe(true);
-      document.body.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+      release(1, type);
       expect(clock.isHeld()).toBe(false);
     },
   );
+
+  it('waits for the finger that holds the slider, and not for others', async () => {
+    const { clock, hold, release } = await render();
+    hold(3);
+    release(4);
+    expect(clock.isHeld()).toBe(true);
+    hold(5);
+    release(5);
+    expect(clock.isHeld()).toBe(true);
+    release(3);
+    expect(clock.isHeld()).toBe(false);
+    hold(6);
+    expect(clock.isHeld()).toBe(true);
+  });
 
   it('changes the speed', async () => {
     const { clock, speeds, chooseSpeed } = await render();

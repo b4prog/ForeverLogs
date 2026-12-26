@@ -10,9 +10,13 @@ describe('UnitMarks', () => {
   /** A part of the ground from 0 to 50 yards in the north, and from 0 to 100 in the west. */
   const BOX = { x: -100, y: -50, width: 100, height: 50 };
 
-  function create(role: ReplayUnit['role'], name: string, now: Partial<Moment> = {}): ReplayUnit {
-    const moment = { x: 25, y: 50, facing: 0, health: 1, isDead: false, isGuess: false, ...now };
-    return { id: name, name, role, color: 'var(--mage)', now: moment };
+  function create(
+    role: ReplayUnit['role'],
+    name: string,
+    { isDead = false, ...now }: Partial<Moment> & { isDead?: boolean } = {},
+  ): ReplayUnit {
+    const moment = { x: 25, y: 50, facing: 0, health: 1, isGuess: false, ...now };
+    return { id: name, name, role, color: 'var(--mage)', isDead, now: moment };
   }
 
   async function render(units: ReplayUnit[], inputs: Record<string, unknown> = {}) {
@@ -167,6 +171,24 @@ describe('UnitMarks', () => {
     expect(firstNames()).toEqual(['Arvendel']);
     await move(units(51.9));
     expect(firstNames()).toEqual(['Imp']);
+  });
+
+  it('finds the one on top of several at the same place, which is first of all the chosen one', async () => {
+    const units = [
+      create('player', 'Arvendel Thornwell'),
+      create('player', 'Brenna Thornwell'),
+      create('player', 'Corwin Thornwell', { isDead: true }),
+      create('add', 'Imp'),
+    ];
+    const { point, firstNames } = await render(units);
+    await point('pointermove', 25, 51);
+    expect(firstNames()).toEqual(['Brenna']);
+    for (const chosen of ['Arvendel', 'Corwin']) {
+      const other = await render(units, { chosen: `${chosen} Thornwell` });
+      await other.point('pointermove', 25, 51);
+      expect(other.firstNames()).toEqual([chosen]);
+      expect(other.signs().at(-1)?.[2]).toContain('chosen');
+    }
   });
 
   it('keeps the name that a finger asked for', async () => {

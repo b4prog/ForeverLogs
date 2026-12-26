@@ -8,7 +8,7 @@ import type { ReplayUnit } from './replay';
   imports: [HealthBar],
   template: `
     <h3>
-      Raid <span>{{ alive() }} of {{ players().length }} alive</span>
+      Raid <span>{{ summary() }}</span>
     </h3>
     <ul>
       @for (player of players(); track player.id) {
@@ -42,6 +42,7 @@ import type { ReplayUnit } from './replay';
     h3 span {
       color: var(--text-muted);
       font-weight: 400;
+      text-align: right;
     }
     ul {
       display: grid;
@@ -78,7 +79,13 @@ export class RaidList {
   /** The visitor clicked on the player with this ID. */
   readonly clicked = output<string>();
 
-  protected readonly alive = computed(
-    () => this.players().filter(({ now }) => !now?.isDead).length,
-  );
+  /** Players whom the log never shows can be alive, or dead since before the pull. */
+  protected readonly summary = computed(() => {
+    const players = this.players();
+    const others = players.filter(({ isDead }) => !isDead);
+    const alive = others.filter(({ now }) => now).length;
+    const unseen = others.length - alive;
+    const summary = `${alive.toString()} of ${players.length.toString()} alive`;
+    return unseen > 0 ? `${summary}, ${unseen.toString()} not seen` : summary;
+  });
 }

@@ -44,7 +44,7 @@ const { timeInFight } = await import('../src/app/combat-log/hit');
 const { LogReader } = await import('../src/app/combat-log/log-reader');
 const { packFight, unpackFight } = await import('../src/app/combat-log/pack-fight');
 const { readLines } = await import('../src/app/combat-log/read-lines');
-const { findMoment } = await import('../src/app/combat-log/track');
+const { findMoment, isDeadAt } = await import('../src/app/combat-log/track');
 const { isControlledByPlayer, isCreature, isPet, isPlayer } =
   await import('../src/app/combat-log/unit');
 const { KNOWN_ROOMS } = await import('../src/app/room/known-rooms');
@@ -248,13 +248,16 @@ function findLostCasts(fight) {
 /** Compares what the replay shows with every place, health and death in the log. */
 function findReplayProblems(fight) {
   const tracks = new Map(findTracks(fight).map((track) => [track.guid, track]));
-  const wrongStates = listStates(fight).filter(
-    (state) =>
-      tracks.has(state.guid) && !matches(state, findMoment(tracks.get(state.guid), state.time)),
-  );
-  const lostDeaths = findDeaths(fight).filter(
-    ({ player, time }) => !findMoment(tracks.get(player), time)?.isDead,
-  );
+  const wrongStates = listStates(fight).filter((state) => {
+    const track = tracks.get(state.guid);
+    return track && !matches(state, findMoment(track, state.time));
+  });
+  // The replay leaves out players who are not in the raid.
+  const raid = new Set(fight.players.map(({ guid }) => guid));
+  const lostDeaths = findDeaths(fight).filter(({ player, time }) => {
+    const track = tracks.get(player);
+    return raid.has(player) && !(track && isDeadAt(track, time));
+  });
   return [
     ...wrongStates.map(() => 'Places or health that the replay shows wrong'),
     ...lostDeaths.map(() => 'Deaths that the replay does not show'),
@@ -276,10 +279,16 @@ function listStates(fight) {
   return [...states.values()];
 }
 
-/** The health can be above the maximum for a moment, but the replay never shows that. */
-function matches({ x, y, health, maxHealth }, moment) {
+/**
+ * Whether the replay shows a unit the way the log has it. It leaves out a creature that was dead from the
+ * start. The health can be above the maximum for a moment, but the replay never shows that.
+ */
+function matches({ guid, x, y, health, maxHealth }, moment) {
+  if (!moment) {
+    return isCreature(guid) && health === 0;
+  }
   const part = Math.min(1, health / Math.max(1, maxHealth));
-  return moment?.x === x && moment.y === y && moment.health === part;
+  return moment.x === x && moment.y === y && moment.health === part;
 }
 
 /** Finds the events that tell something else about an aura than what the site shows. */

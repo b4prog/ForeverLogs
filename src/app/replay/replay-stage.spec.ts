@@ -133,7 +133,8 @@ describe('ReplayStage', () => {
     const page = await render();
     expect(page.label).toBe('The room of Frost Warden, 100 by 50 yards');
     expect(page.time()).toBe('0:00 / 1:00');
-    expect(page.texts('.bosses li')).toEqual(['Frost Warden 80%']);
+    // As before its first hit.
+    expect(page.texts('.bosses li')).toEqual(['Frost Warden 90%']);
     expect(page.texts('app-raid-list h3')).toEqual(['Raid 2 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
       'Ilvara Dawnwhisper 100%',
