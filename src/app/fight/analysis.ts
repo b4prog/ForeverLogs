@@ -1,4 +1,5 @@
 import type { Fight } from '../combat-log/fight';
+import { findAvoidable, hasAvoidable } from '../combat-log/find-avoidable';
 import { findDamageDone, findDamageTaken } from '../combat-log/find-damage';
 import { findHealing, findHealingTaken } from '../combat-log/find-healing';
 import type { Hit } from '../combat-log/hit';
@@ -16,6 +17,8 @@ export interface Analysis {
   /** What the hits add up to. */
   amount: 'Damage' | 'Healing';
   find: (fight: Fight) => Hit[];
+  /** Several abilities that the visitor can choose together. */
+  abilitySet?: AbilitySet;
   /** What the visitor can group the hits by, and choose one of. */
   groupings: readonly ['player', 'ability', 'target' | 'source'];
   /** What a second table groups the hits of a single player by. Missing if there is none. */
@@ -28,6 +31,27 @@ export interface Analysis {
   verb: 'did' | 'took' | 'received';
   preposition: 'to' | 'from' | 'on';
 }
+
+/** Some of the abilities, such as those that players can avoid. */
+export interface AbilitySet {
+  /** What the address of the page has. */
+  id: string;
+  name: string;
+  /** Whether the site knows any of these abilities in a fight, whether they hit somebody or not. */
+  isKnown: (fight: Fight) => boolean;
+  /** Finds those hits of the fight that belong to it. */
+  find: (fight: Fight, hits: readonly Hit[]) => ReadonlySet<Hit>;
+  /** Explains what belongs to it. */
+  note: string;
+}
+
+const AVOIDABLE: AbilitySet = {
+  id: 'avoidable',
+  name: 'Avoidable damage',
+  isKnown: ({ encounterId }) => hasAvoidable(encounterId),
+  find: ({ encounterId }, hits) => findAvoidable(encounterId, hits),
+  note: 'Avoidable damage is what players do not take if they stand and move well. A frontal attack does not count for the player whom the enemy was attacking. Damage that depends on others, such as on their distance, a dispel or an interrupt, does not count either.',
+};
 
 const ABSORBED: Column = {
   label: 'Absorbed',
@@ -71,6 +95,7 @@ export const DAMAGE_TAKEN: Analysis = {
   name: 'Damage taken',
   amount: 'Damage',
   find: findDamageTaken,
+  abilitySet: AVOIDABLE,
   groupings: ['player', 'ability', 'source'],
   columns: [
     ...countHits('Hits', 'Average hit'),

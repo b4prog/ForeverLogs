@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { type ChartLine, TimeChart } from './time-chart';
+import { type ChartDeath, type ChartLine, TimeChart } from './time-chart';
 import type { TimeRange } from './time-range';
 
 describe('TimeChart', () => {
@@ -7,12 +7,14 @@ describe('TimeChart', () => {
   async function render(
     range: TimeRange = { from: 0, to: 100 },
     lines: ChartLine[] = [{ id: '', values: [100, 400, 300, 200] }],
+    deaths: ChartDeath[] = [],
   ) {
     const fixture = TestBed.createComponent(TimeChart);
     fixture.componentRef.setInput('label', 'Damage per second');
     fixture.componentRef.setInput('lines', lines);
     fixture.componentRef.setInput('duration', 100_000);
     fixture.componentRef.setInput('range', range);
+    fixture.componentRef.setInput('deaths', deaths);
     await fixture.whenStable();
     const chart = fixture.nativeElement as HTMLElement;
     const find = (selector: string) => {
@@ -91,6 +93,39 @@ describe('TimeChart', () => {
     expect(reading()).toBe('300 at 1:02');
     await point('pointerleave', 60, { buttons: 0 });
     expect(reading()).toBeUndefined();
+  });
+
+  it('marks each death, and names who died at the pointer', async () => {
+    const deaths = [
+      { time: 55_000, name: 'Ilvara' },
+      { time: 60_000, name: 'Morthan' },
+      { time: 100_000, name: 'Ilvara' },
+    ];
+    const { find, point, reading, styles, summary } = await render(undefined, undefined, deaths);
+    expect(find('small').textContent.trim()).toBe('3 deaths');
+    expect(styles('.death').map(({ left }) => left)).toEqual(['55%', '60%', '100%']);
+    expect(summary()).toBe(
+      'Damage per second: highest at 0:37, with 400. Deaths: Ilvara at 0:55, Morthan at 1:00, Ilvara at 1:40',
+    );
+    await point('pointermove', 60, { buttons: 0 });
+    expect(reading()).toBe('300 at 1:02 · Ilvara and 1 more died');
+    await point('pointermove', 99, { buttons: 0 });
+    expect(reading()).toBe('200 at 1:27 · Ilvara died');
+    await point('pointermove', 10, { buttons: 0 });
+    expect(reading()).toBe('100 at 0:12');
+  });
+
+  it('does not list more deaths than anybody would listen to', async () => {
+    const deaths = Array.from({ length: 12 }, () => ({ time: 1000, name: 'Ilvara' }));
+    const { summary } = await render(undefined, undefined, deaths);
+    expect(summary()?.match(/Ilvara/g)).toHaveLength(10);
+    expect(summary()).toMatch(/ and 2 more$/);
+  });
+
+  it('does not mention deaths if nobody died', async () => {
+    const { styles, summary } = await render();
+    expect(styles('small, .death')).toEqual([]);
+    expect(summary()).not.toContain('Deaths');
   });
 
   describe('with several players', () => {

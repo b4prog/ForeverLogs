@@ -7,6 +7,7 @@ import {
   at,
   BOSS,
   combatantInfo,
+  death,
   heal,
   hit,
   IMP,
@@ -50,8 +51,8 @@ describe('FightMeter', () => {
     at(150, melee(mage, boss, { amount: 50 })),
   ];
 
-  async function render(address = '', events = EVENTS, analysis = DAMAGE_DONE) {
-    const { fight } = readFight(at(100, START), ...events, at(160, KILL));
+  async function render(address = '', events = EVENTS, analysis = DAMAGE_DONE, start = START) {
+    const { fight } = readFight(at(100, start), ...events, at(160, KILL));
     const chosen = signal(analysis);
 
     @Component({
@@ -636,6 +637,73 @@ describe('FightMeter', () => {
     expect(page.status()).toEqual([message]);
     expect(page.rows()).toEqual([]);
     expect(page.chart()).toEqual([]);
+  });
+
+  it('marks every death on the chart, whichever player the visitor chose', async () => {
+    const page = await render(`?player=${MAGE}`, [...EVENTS, at(155, death(warlock))]);
+    expect(page.summary()).toContain('. Deaths: Morthan Duskweaver at 0:55');
+  });
+
+  describe('with avoidable damage', () => {
+    const ONYXIA = START.replace('3999', '1084');
+    const TAIL_SWEEP = '15847,"Tail Sweep",1';
+    const FLAME_BREATH = '18435,"Flame Breath",4';
+    const AVOIDABLE_EVENTS = [
+      ...EVENTS,
+      at(152, hit(boss, warlock, {}, { amount: 70, spell: TAIL_SWEEP })),
+      at(153, hit(boss, mage, {}, { amount: 900, spell: FLAME_BREATH })),
+      at(153, hit(boss, warlock, {}, { amount: 800, spell: FLAME_BREATH })),
+    ];
+    const open = (address = '', events = AVOIDABLE_EVENTS) =>
+      render(address, events, DAMAGE_TAKEN, ONYXIA);
+
+    it('offers it before the abilities, and shows who took it', async () => {
+      const page = await open();
+      expect(page.options()[1]?.slice(0, 2)).toEqual(['All abilities', 'Avoidable damage']);
+      await page.choose(1, 'avoidable');
+      expect(page.address()).toBe('/?ability=avoidable&by=player');
+      // The dragon was attacking the mage.
+      expect(page.rows()).toEqual([['Morthan Duskweaver Warlock', '870']]);
+      expect(page.region()).toBe('Damage taken by player, Avoidable damage');
+      expect(page.note()[0]).toMatch(/^Avoidable damage is .+ blocked or resisted\.$/);
+    });
+
+    it('still tells the abilities apart', async () => {
+      const page = await open('?ability=avoidable');
+      await page.follow('Morthan Duskweaver');
+      expect(page.address()).toBe(`/?ability=avoidable&player=${WARLOCK}&by=ability`);
+      expect(page.rows()).toEqual([
+        ['Flame Breath', '800'],
+        ['Tail Sweep', '70'],
+      ]);
+      await page.follow('Tail Sweep');
+      expect(page.address()).toBe(`/?ability=Tail Sweep&player=${WARLOCK}&by=source`);
+    });
+
+    it('stays with the abilities if they are the rows already', async () => {
+      const page = await open('?by=ability');
+      await page.choose(1, 'avoidable');
+      expect(page.grouping()).toEqual(['Ability']);
+      expect(page.rows()).toHaveLength(2);
+    });
+
+    it('compares players on the chart', async () => {
+      const page = await open(`?ability=avoidable&compare=${MAGE},${WARLOCK}`);
+      expect(page.summary()).toMatch(
+        /Ilvara Dawnwhisper .+ with 0; Morthan Duskweaver .+ with 870$/,
+      );
+    });
+
+    it('says so if nobody took any', async () => {
+      const page = await open('?ability=avoidable', EVENTS);
+      expect(page.status()).toEqual(['The raid took no avoidable damage in this try.']);
+    });
+
+    it('does not offer it for the damage that the raid did', async () => {
+      const page = await open();
+      await page.show(DAMAGE_DONE);
+      expect(page.options()[1]).not.toContain('Avoidable damage');
+    });
   });
 
   it('keeps the chart if there is only nothing in a part of the fight', async () => {
