@@ -19,6 +19,17 @@ import {
   wholeFight,
 } from './time-range';
 
+/** A line of the chart. */
+export interface ChartLine {
+  id: string;
+  /** Missing if the chart only has a single line, which its label explains. */
+  name?: string;
+  /** As CSS has it. Missing for the usual one. */
+  color?: string;
+  /** How much there was in each piece of the fight. All pieces have the same length, in every line. */
+  values: readonly number[];
+}
+
 /** In pixels. A pointer that moves less while it is pressed only clicks. */
 const MIN_DRAG = 5;
 
@@ -26,8 +37,9 @@ const MIN_DRAG = 5;
 const MAIN_BUTTON = 1;
 
 /**
- * Shows how much there was during a fight, such as the damage per second. The visitor can choose a part of
- * the fight, by dragging on the chart or with the slider under it.
+ * Shows how much there was during a fight, such as the damage per second. It can compare several players,
+ * with a line for each. Their colors are not easy to tell apart for everybody, so a name also highlights its
+ * line. The visitor can choose a part of the fight, by dragging on the chart or with the slider under it.
  */
 @Component({
   selector: 'app-time-chart',
@@ -44,6 +56,25 @@ const MAIN_BUTTON = 1;
           </span>
         }
       </figcaption>
+      @if (isComparison()) {
+        <ul>
+          @for (line of drawnLines(); track line.id) {
+            <li>
+              <button
+                type="button"
+                [attr.aria-pressed]="line.id === pressedLine()"
+                (click)="pressLine(line.id)"
+                (pointerenter)="pointAtLine(line.id, $event)"
+                (pointerleave)="pointedLine.set(undefined)"
+              >
+                <span class="key" [style.background]="line.color"></span>
+                {{ line.name }}
+              </button>
+              <b>{{ reading()?.values?.[$index] }}</b>
+            </li>
+          }
+        </ul>
+      }
       <!-- In Safari, a drag that starts on the chart would select the text around it. -->
       <div
         #plot
@@ -60,18 +91,37 @@ const MAIN_BUTTON = 1;
             <span>{{ formatWhole(tick) }}</span>
           </div>
         }
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path class="area" [attr.d]="line() + 'V100H0Z'" />
-          <path class="line" [attr.d]="line()" />
+        <svg class="drawing" viewBox="0 0 100 100" preserveAspectRatio="none">
+          @for (line of drawnLines(); track line.id) {
+            @if (!isComparison()) {
+              <path class="area" [attr.d]="line.path + 'V100H0Z'" />
+            }
+            <path
+              class="line"
+              [class.faded]="isFaded(line.id)"
+              [attr.d]="line.path"
+              [style.stroke]="line.color"
+            />
+          }
         </svg>
         <div class="outside" [style.right.%]="100 - toPercent(range().from)"></div>
         <div class="outside" [style.left.%]="toPercent(range().to)"></div>
         @if (reading(); as reading) {
           <div class="pointer" [style.left.%]="reading.x">
-            <span class="dot" [style.top.%]="reading.y"></span>
+            @for (line of drawnLines(); track line.id) {
+              <span
+                class="dot"
+                [class.faded]="isFaded(line.id)"
+                [style.top.%]="line.points[reading.piece]?.y"
+                [style.background]="line.color"
+              ></span>
+            }
           </div>
           <p [style.left.%]="reading.x" [style.translate]="-reading.x + '%'">
-            <b>{{ formatWhole(reading.value) }}</b> at {{ formatTime(reading.time) }}
+            @if (!isComparison()) {
+              <b>{{ reading.values[0] }}</b>
+            }
+            at {{ formatTime(reading.time) }}
           </p>
         }
       </div>
@@ -156,7 +206,50 @@ const MAIN_BUTTON = 1;
       right: calc(100% + 0.5rem);
       translate: 0 -50%;
     }
-    svg {
+    ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1.5rem;
+      margin: 0.5rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    li {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    /* Has room for a number, so that the names do not move when the pointer reads the chart. */
+    li b {
+      min-width: 3.5rem;
+      font-variant-numeric: tabular-nums;
+    }
+    li button {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      padding: 0.125rem 0.5rem;
+      border-color: transparent;
+      background: none;
+    }
+    li button:hover {
+      background: var(--border);
+    }
+    li button[aria-pressed='true'] {
+      border-color: var(--text-muted);
+    }
+    .key {
+      flex: none;
+      width: 1.25rem;
+      height: 0.25rem;
+      border-radius: 0.125rem;
+      /* The high contrast mode of Windows would remove the color. */
+      forced-color-adjust: none;
+    }
+    .faded {
+      opacity: 0.2;
+    }
+    .drawing {
       position: absolute;
       width: 100%;
       height: 100%;
@@ -273,8 +366,8 @@ export class TimeChart {
 
   /** What the chart shows, such as the damage per second. */
   readonly label = input.required<string>();
-  /** How much there was in each piece of the fight. All pieces have the same length. */
-  readonly values = input.required<readonly number[]>();
+  /** One line, or one with a name for each player that the chart compares. */
+  readonly lines = input.required<readonly ChartLine[]>();
   /** The duration of the fight, in milliseconds. */
   readonly duration = input.required<number>();
   readonly range = model.required<TimeRange>();
@@ -282,31 +375,42 @@ export class TimeChart {
   protected readonly formatTime = formatTime;
   protected readonly formatWhole = formatWhole;
   protected readonly isWhole = computed(() => isWholeFight(this.range(), this.duration()));
-  protected readonly ticks = computed(() => findTicks(this.values()));
+  protected readonly ticks = computed(() =>
+    findTicks(this.lines().flatMap(({ values }) => values)),
+  );
   protected readonly top = computed(() => Math.max(...this.ticks()));
   protected readonly times = computed(() => findTimes(this.lastSecond()));
   private readonly lastSecond = computed(() => lastSecond(this.duration()));
 
-  /** Each value with the time of the middle of its piece, and where both are in the chart, in percent. */
-  private readonly points = computed(() =>
-    this.values().map((value, index, { length }) => {
-      const part = (index + 0.5) / length;
-      const time = (part * this.duration()) / 1000;
-      return { value, time, x: 100 * part, y: 100 - (100 * value) / this.top() };
+  protected readonly isComparison = computed(() =>
+    this.lines().some(({ name }) => name !== undefined),
+  );
+  /** The line that the visitor highlights: the name under the pointer, or else the one that was pressed. */
+  protected readonly pointedLine = signal<string | undefined>(undefined);
+  protected readonly pressedLine = signal<string | undefined>(undefined);
+  /** Missing if the chart shows all lines alike, also after the highlighted one went away. */
+  private readonly highlighted = computed(() => {
+    const id = this.pointedLine() ?? this.pressedLine();
+    return this.lines().find((line) => line.id === id)?.id;
+  });
+  protected readonly drawnLines = computed(() =>
+    this.lines().map((line) => {
+      const points = this.placeValues(line.values);
+      // Goes on to both sides of the chart, because the first and the last piece start and end there.
+      const path = `M0,${points[0]?.y.toFixed(2) ?? '100'}${drawCurve(points)}H100`;
+      return { ...line, points, path };
     }),
   );
 
-  /** Goes on to both sides of the chart, because the first and the last piece start and end there. */
-  protected readonly line = computed(() => {
-    const points = this.points();
-    return `M0,${points[0]?.y.toFixed(2) ?? '100'}${drawCurve(points)}H100`;
-  });
-
   /** For those who do not see the chart. The table tells them the rest. */
   protected readonly summary = computed(() => {
-    const highest = Math.max(...this.values());
-    const time = this.points().find(({ value }) => value === highest)?.time ?? 0;
-    return `${this.label()}: highest at ${formatTime(time)}, with ${formatWhole(highest)}`;
+    const highest = this.drawnLines().map(({ name, points }) => {
+      const value = Math.max(...points.map((point) => point.value));
+      const time = points.find((point) => point.value === value)?.time ?? 0;
+      const text = `highest at ${formatTime(time)}, with ${formatWhole(value)}`;
+      return name === undefined ? text : `${name} ${text}`;
+    });
+    return `${this.label()}: ${highest.join('; ')}`;
   });
 
   /** Where the pointer is, in seconds after the pull. */
@@ -318,10 +422,17 @@ export class TimeChart {
   protected readonly reading = computed(() => {
     const end = this.focused();
     const time = this.pointed() ?? (end && this.range()[end]);
-    const points = this.points();
-    return time === undefined
-      ? undefined
-      : points[findPiece(time * 1000, this.duration(), points.length)];
+    const lines = this.drawnLines();
+    const pieces = lines[0]?.points.length ?? 0;
+    if (time === undefined || pieces === 0) {
+      return undefined;
+    }
+    const piece = findPiece(time * 1000, this.duration(), pieces);
+    return {
+      piece,
+      ...this.placePiece(piece, pieces),
+      values: lines.map(({ values }) => formatWhole(values[piece] ?? 0)),
+    };
   });
 
   /** The slider has two inputs, which meet in the middle of the range. So its ends never cross. */
@@ -339,6 +450,38 @@ export class TimeChart {
 
   protected toPercent(second: number): number {
     return toPercent(second, this.duration());
+  }
+
+  /** Each value with the time of the middle of its piece, and where both are in the chart, in percent. */
+  private placeValues(values: readonly number[]) {
+    return values.map((value, index, { length }) => ({
+      ...this.placePiece(index, length),
+      value,
+      y: 100 - (100 * value) / this.top(),
+    }));
+  }
+
+  /** The middle of a piece: its time in seconds after the pull, and where it is, in percent. */
+  private placePiece(index: number, pieces: number) {
+    const part = (index + 0.5) / pieces;
+    return { time: (part * this.duration()) / 1000, x: 100 * part };
+  }
+
+  protected isFaded(id: string): boolean {
+    const highlighted = this.highlighted();
+    return highlighted !== undefined && highlighted !== id;
+  }
+
+  /** Highlights a line until the visitor presses its name again. */
+  protected pressLine(id: string): void {
+    this.pressedLine.update((pressed) => (pressed === id ? undefined : id));
+  }
+
+  /** A finger only presses. It would highlight the line even after the second press. */
+  protected pointAtLine(id: string, { pointerType }: PointerEvent): void {
+    if (pointerType !== 'touch') {
+      this.pointedLine.set(id);
+    }
   }
 
   protected focus(end: keyof TimeRange): void {

@@ -52,13 +52,21 @@ export function nameAura(span: AuraSpan, grouping: Grouping, players: Players): 
   return nameGroup(span, grouping, players);
 }
 
-/** Tells how many there were at each time. The stacks of different auras do not add up to anything. */
-export function countAuras(spans: readonly AuraSpan[], duration: number): Counts {
+/** Tells how many there were at each time. */
+export function countAuras(
+  spans: readonly AuraSpan[],
+  duration: number,
+  unit = findUnit(spans),
+): Counts {
+  const periods = unit === 'stacks' ? spans.flatMap(listStacks) : spans.map(countOnce);
+  return { unit, periods: overlay(periods, duration) };
+}
+
+/** Tells what to count of these auras. The stacks of different ones do not add up to anything. */
+export function findUnit(spans: readonly AuraSpan[]): Counts['unit'] {
   const names = new Set(spans.map(({ spell }) => spell.name));
   const hasStacks = spans.some(({ stacks }) => stacks.some(({ count }) => count > 1));
-  return names.size === 1 && hasStacks
-    ? { unit: 'stacks', periods: overlay(spans.flatMap(listStacks), duration) }
-    : { unit: 'active', periods: overlay(spans.map(countOnce), duration) };
+  return names.size === 1 && hasStacks ? 'stacks' : 'active';
 }
 
 /** Adds up what a part of the fight has of a group. The duration of the fight is in milliseconds. */

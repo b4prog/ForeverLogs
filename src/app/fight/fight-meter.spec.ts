@@ -23,7 +23,7 @@ import {
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { creatureId } from '../combat-log/unit';
-import { type Analysis, DAMAGE_DONE, DAMAGE_TAKEN, HEALING } from './analysis';
+import { type Analysis, DAMAGE_DONE, DAMAGE_TAKEN, HEALING, HEALING_TAKEN } from './analysis';
 import { FightMeter } from './fight-meter';
 import { goBack } from './testing/go-back';
 
@@ -80,11 +80,30 @@ describe('FightMeter', () => {
         [...page.querySelectorAll('tbody tr')].map((row) => texts(row, 'th, td').slice(0, columns)),
       total: () => texts(page, 'tfoot th, tfoot td'),
       note: () => texts(page, '.note'),
+      /** The name of each table. */
+      regions: () =>
+        [...page.querySelectorAll('[role=region]')].map((region) =>
+          region.getAttribute('aria-label'),
+        ),
       region: () => page.querySelector('[role=region]')?.getAttribute('aria-label'),
       grouping: () => texts(page, '[aria-current]'),
       links: () => texts(page, 'a'),
       status: () => texts(page, '[role=status]'),
       chart: () => texts(page, 'figcaption b'),
+      summary: () => page.querySelector('.plot')?.getAttribute('aria-label'),
+      legend: () => texts(page, 'figure li'),
+      colors: () =>
+        [...page.querySelectorAll<HTMLElement>('figure .key')].map(({ style }) => style.background),
+      comparison: () => texts(page, 'summary .field'),
+      /** Ticks a player to compare, or removes the tick. */
+      compare: async (name: string) => {
+        const labels = [...page.querySelectorAll('app-player-picker label')];
+        labels
+          .find((label) => read(label).startsWith(name))
+          ?.querySelector('input')
+          ?.click();
+        await fixture.whenStable();
+      },
       options: () => selects().map((select) => texts(select, 'option')),
       chosen: () => selects().flatMap(({ selectedOptions }) => [...selectedOptions].map(read)),
       show: async (other: Analysis) => {
@@ -215,6 +234,117 @@ describe('FightMeter', () => {
     expect(page.note()).toEqual([
       'The healing includes what shields absorbed, but not the overhealing.',
     ]);
+  });
+
+  it('shows the healing that each player got, and from whom', async () => {
+    const page = await render('', EVENTS, HEALING_TAKEN);
+    expect(page.heading()).toEqual(['Healing taken']);
+    expect(page.chart()).toEqual(['Healing per second']);
+    expect(page.rows(5)).toEqual([
+      ['Ilvara Dawnwhisper Mage', '200', '50.0%', '3.3', '60.0%'],
+      ['Morthan Duskweaver Warlock', '200', '50.0%', '3.3', '50.0%'],
+    ]);
+  });
+
+  it('shows how much of the healing of a player came from each healer, under the abilities', async () => {
+    const page = await render(`?player=${MAGE}`, EVENTS, HEALING_TAKEN);
+    expect(page.regions()).toEqual([
+      'Healing taken by ability, Ilvara Dawnwhisper',
+      'Healing taken by source, Ilvara Dawnwhisper',
+    ]);
+    expect(page.rows(3)).toEqual([
+      ['Power Word: Shield', '100', '50.0%'],
+      ['Heal', '100', '50.0%'],
+      ['Ilvara Dawnwhisper Mage', '100', '50.0%'],
+      ['Morthan Duskweaver Warlock', '100', '50.0%'],
+    ]);
+  });
+
+  it('shows how much of the healing of a player went to each target, under the abilities', async () => {
+    const page = await render(`?player=${WARLOCK}`, EVENTS, HEALING);
+    expect(page.regions()).toEqual([
+      'Healing by ability, Morthan Duskweaver',
+      'Healing by target, Morthan Duskweaver',
+    ]);
+    expect(page.rows(3)).toEqual([
+      ['Heal', '300', '100.0%'],
+      ['Morthan Duskweaver Warlock', '200', '66.7%'],
+      ['Ilvara Dawnwhisper Mage', '100', '33.3%'],
+    ]);
+    await page.slide('Start', 25);
+    expect(page.rows(3)).toEqual([
+      ['Heal', '100', '100.0%'],
+      ['Ilvara Dawnwhisper Mage', '100', '100.0%'],
+    ]);
+    await page.follow('Ilvara Dawnwhisper');
+    expect(page.address()).toContain(`target=${MAGE}`);
+    expect(page.regions()).toEqual(['Healing by ability, Morthan Duskweaver, Ilvara Dawnwhisper']);
+  });
+
+  it.each([
+    ['of the whole raid', '', HEALING],
+    ['if the first table has them', `?player=${WARLOCK}&by=target`, HEALING],
+    ['if there is no healing', `?player=${WARLOCK}&from=40&to=50`, HEALING_TAKEN],
+    ['of damage', `?player=${WARLOCK}`, DAMAGE_DONE],
+  ])('does not have a second table with the targets %s', async (_, address, analysis) => {
+    const page = await render(address, EVENTS, analysis);
+    expect(page.regions().length).toBeLessThanOrEqual(1);
+  });
+
+  it('compares players on the chart, and leaves the table as it is', async () => {
+    const page = await render('?by=player');
+    const rows = page.rows();
+    expect(page.comparison()).toEqual(['No players']);
+    expect(page.legend()).toEqual([]);
+    await page.compare('Morthan');
+    await page.compare('Ilvara');
+    expect(page.address()).toBe(`/?by=player&compare=${WARLOCK},${MAGE}`);
+    expect(page.comparison()).toEqual(['2 players']);
+    expect(page.legend()).toEqual(['Morthan Duskweaver', 'Ilvara Dawnwhisper']);
+    expect(page.summary()).toBe(
+      'Damage per second: Morthan Duskweaver highest at 0:30, with 200; Ilvara Dawnwhisper highest at 0:10, with 600',
+    );
+    expect(page.rows()).toEqual(rows);
+    expect(page.colors()).toEqual(['var(--line-1)', 'var(--line-2)']);
+    await page.compare('Morthan');
+    expect(page.legend()).toEqual(['Ilvara Dawnwhisper']);
+    // The others keep their color.
+    expect(page.colors()).toEqual(['var(--line-2)']);
+    await page.compare('Ilvara');
+    expect(page.address()).toBe('/?by=player');
+    expect(page.legend()).toEqual([]);
+  });
+
+  it('compares players with the chosen ability, whichever player the table is about', async () => {
+    const page = await render(`?player=${MAGE}&ability=Frostbolt&compare=${WARLOCK},${MAGE}`);
+    expect(page.summary()).toBe(
+      'Damage per second: Morthan Duskweaver highest at 0:00, with 0; Ilvara Dawnwhisper highest at 0:10, with 600',
+    );
+    expect(page.rows()).toEqual([['Frost Warden', '600']]);
+  });
+
+  it('names a healer whom the log does not name', async () => {
+    const events = [
+      combatantInfo(WARLOCK, 1490),
+      hit(boss, imp, { owner: WARLOCK }),
+      heal(imp, mage, { amount: 100 }),
+    ].map((fields) => at(120, fields));
+    const page = await render('?by=source', events, HEALING_TAKEN);
+    expect(page.rows()).toEqual([['Unknown player Warlock', '100']]);
+  });
+
+  it('only offers to compare a single player if the address already does', async () => {
+    const events = [at(110, hit(mage, boss))];
+    const page = await render(`?compare=${MAGE}`, events);
+    expect(page.comparison()).toEqual(['1 player']);
+    await page.compare('Ilvara');
+    expect(page.address()).toBe('/');
+    expect(page.comparison()).toEqual([]);
+  });
+
+  it('ignores players in the address that the fight does not have', async () => {
+    const page = await render(`?compare=Player-1,${MAGE},${MAGE}`);
+    expect(page.legend()).toEqual(['Ilvara Dawnwhisper']);
   });
 
   it('shows a shield that ended before it absorbed anything', async () => {
@@ -482,6 +612,7 @@ describe('FightMeter', () => {
     [DAMAGE_DONE, '', [], 'The raid did no damage in this try.'],
     [DAMAGE_TAKEN, '', [], 'The raid took no damage in this try.'],
     [HEALING, '', [], 'The raid did no healing in this try.'],
+    [HEALING_TAKEN, '', [], 'The raid received no healing in this try.'],
     [
       DAMAGE_DONE,
       `?player=${MAGE}&target=${iceQueen}`,

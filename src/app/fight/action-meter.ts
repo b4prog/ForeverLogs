@@ -99,6 +99,7 @@ export class ActionMeter {
         options: grouping === 'player' ? this.listPlayers() : this.listGroups(grouping),
       }));
     }),
+    players: computed(() => this.fight().players),
     duration: computed(() => measureFight(this.fight())),
     rows: () => this.side().rows,
   });
@@ -115,19 +116,18 @@ export class ActionMeter {
     return undone && !this.known().has(undone.unknown) ? undone : undefined;
   });
 
-  /** What the visitor chose of the whole fight. The chart and the timelines show it. */
+  /** What the visitor chose of the whole fight. The timelines show it. */
   private readonly actions = computed(() => {
     const hasUndone = this.undone() !== undefined;
-    return this.allActions().filter(
-      (action) =>
-        (action.isDone || hasUndone) &&
-        this.choices.include((grouping) => this.nameOf(action, grouping).id),
-    );
+    return this.findActions().filter(({ isDone }) => isDone || hasUndone);
   });
   protected readonly chart = computed(() => {
-    const times = this.actions().flatMap(({ isDone, time }) => (isDone ? time : []));
-    return this.actions().length > 0
-      ? { label: this.view().name, values: countTimes(times, this.choices.duration()) }
+    const lines = this.choices.drawLines((compared) => {
+      const times = this.findActions(compared).flatMap(({ isDone, time }) => (isDone ? time : []));
+      return countTimes(times, this.choices.duration());
+    });
+    return this.actions().length + this.choices.compared().length > 0
+      ? { label: this.view().name, lines }
       : undefined;
   });
   private readonly groups = computed(() => {
@@ -195,6 +195,13 @@ export class ActionMeter {
     const where = describeTarget(choiceOf(whom), this.view());
     return `${author?.name ?? everyone} ${what}${where} in this ${this.choices.rangeName()}.`;
   });
+
+  /** Finds what the visitor chose, or the same of a player that the chart compares. */
+  private findActions(compared?: string): Action[] {
+    return this.allActions().filter((action) =>
+      this.choices.include((grouping) => this.nameOf(action, grouping).id, compared),
+    );
+  }
 
   private nameOf(action: Named, grouping: Grouping) {
     return nameAction(action, grouping, this.side(), this.players());

@@ -1,6 +1,6 @@
 import type { Fight } from '../combat-log/fight';
 import { findDamageDone, findDamageTaken } from '../combat-log/find-damage';
-import { findHealing } from '../combat-log/find-healing';
+import { findHealing, findHealingTaken } from '../combat-log/find-healing';
 import type { Hit } from '../combat-log/hit';
 import { formatPercentage, formatWhole } from './format-number';
 import type { HitGroup } from './group-hits';
@@ -18,12 +18,14 @@ export interface Analysis {
   find: (fight: Fight) => Hit[];
   /** What the visitor can group the hits by, and choose one of. */
   groupings: readonly ['player', 'ability', 'target' | 'source'];
+  /** What a second table groups the hits of a single player by. Missing if there is none. */
+  details?: 'target' | 'source';
   /** What the table has after the amount, its share and how much it is per second. */
   columns: readonly Column[];
   /** Explains the amount if the columns alone could mislead. */
   note?: string;
   /** Together with the preposition, for `The raid did no damage to Frost Warden`. */
-  verb: 'did' | 'took';
+  verb: 'did' | 'took' | 'received';
   preposition: 'to' | 'from' | 'on';
 }
 
@@ -38,6 +40,20 @@ const CRITICAL: Column = {
   value: ({ criticalHits, hits }) => divide(criticalHits, hits),
   format: formatPercentage,
 };
+
+/** What the tables of healing have. */
+const HEALING_COLUMNS: readonly Column[] = [
+  {
+    label: 'Overhealing',
+    value: ({ amount, overhealing }) => divide(overhealing, amount + overhealing),
+    format: formatPercentage,
+  },
+  ABSORBED,
+  ...countHits('Heals', 'Average heal'),
+  CRITICAL,
+];
+
+const HEALING_NOTE = 'The healing includes what shields absorbed, but not the overhealing.';
 
 export const DAMAGE_DONE: Analysis = {
   id: 'damage-done',
@@ -73,23 +89,28 @@ export const HEALING: Analysis = {
   amount: 'Healing',
   find: findHealing,
   groupings: ['player', 'ability', 'target'],
-  columns: [
-    {
-      label: 'Overhealing',
-      value: ({ amount, overhealing }) => divide(overhealing, amount + overhealing),
-      format: formatPercentage,
-    },
-    ABSORBED,
-    ...countHits('Heals', 'Average heal'),
-    CRITICAL,
-  ],
-  note: 'The healing includes what shields absorbed, but not the overhealing.',
+  details: 'target',
+  columns: HEALING_COLUMNS,
+  note: HEALING_NOTE,
   verb: 'did',
   preposition: 'on',
 };
 
+export const HEALING_TAKEN: Analysis = {
+  id: 'healing-taken',
+  name: 'Healing taken',
+  amount: 'Healing',
+  find: findHealingTaken,
+  groupings: ['player', 'ability', 'source'],
+  details: 'source',
+  columns: HEALING_COLUMNS,
+  note: HEALING_NOTE,
+  verb: 'received',
+  preposition: 'from',
+};
+
 /** In the order in which the page of a try links to them. */
-export const ANALYSES: readonly Analysis[] = [DAMAGE_DONE, DAMAGE_TAKEN, HEALING];
+export const ANALYSES: readonly Analysis[] = [DAMAGE_DONE, DAMAGE_TAKEN, HEALING, HEALING_TAKEN];
 
 function countHits(hitsLabel: string, averageLabel: string): Column[] {
   return [

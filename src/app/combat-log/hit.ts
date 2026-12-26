@@ -8,13 +8,16 @@ export interface Hit {
   /** In milliseconds after the pull. */
   time: number;
   /**
-   * The GUID of the player who did it, or who took it if it is damage taken. Missing if the log does not
+   * The GUID of the player who did it, or who took it if it is damage or healing taken. Missing if the log does not
    * tell whose pet it was.
    */
   player?: string;
-  /** What did it for the player: a pet, a totem or an enemy that the player controls. */
+  /**
+   * What did it for the player: a pet, a totem or an enemy that the player controls. For healing taken, it
+   * did it for the source.
+   */
   pet?: Unit;
-  /** Who the player did it to. Missing for damage taken. */
+  /** Who the player did it to. Missing for damage and healing taken. */
   target?: Unit;
   /** Who did it to the player. Only for what a player took, and missing if the log does not tell. */
   source?: Unit;
