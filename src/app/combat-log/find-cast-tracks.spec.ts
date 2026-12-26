@@ -38,7 +38,7 @@ describe('findCastTracks', () => {
       .get(guid)
       ?.map(({ from, to, state: name, spells }) => [
         ...[from / 1000, to / 1000],
-        `${name} ${spells.join(', ')}`,
+        `${name} ${spells.map((spell) => spell.name).join(', ')}`,
       ]);
   }
 
@@ -54,11 +54,15 @@ describe('findCastTracks', () => {
         MAGE,
         [
           {
-            ...{ state: 'casting', spells: ['Frostbolt'], castTime: 2500 },
+            ...{
+              state: 'casting',
+              spells: [{ id: 116, name: 'Frostbolt', school: 16 }],
+              castTime: 2500,
+            },
             ...{ from: 10_000, to: 12_500, since: 10_000 },
           },
           {
-            ...{ state: 'finished', spells: ['Frostbolt'] },
+            ...{ state: 'finished', spells: [{ id: 116, name: 'Frostbolt', school: 16 }] },
             ...{ from: 12_500, to: 15_500, since: 12_500 },
           },
         ],

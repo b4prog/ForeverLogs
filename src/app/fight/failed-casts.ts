@@ -95,5 +95,5 @@ export class FailedCasts {
 }
 
 function toMark({ time, spell }: FailedCast) {
-  return { time, from: time, isDone: true, text: spell.name };
+  return { time, from: time, isDone: true, text: spell.name, spellId: spell.id };
 }

@@ -2,8 +2,9 @@ import { Component, computed, type ElementRef, inject, input, viewChild } from '
 import type { Fight } from '../combat-log/fight';
 import { type Death, findDeaths } from '../combat-log/find-deaths';
 import { FilterSelect } from '../shared/filter-select';
+import { SpellIcon } from '../spell-icon/spell-icon';
 import { DeathRecap } from './death-recap';
-import { describeBlow, nameCause } from './describe-change';
+import { describeBlow, nameCause, spellOf } from './describe-change';
 import { nameGroup } from './group-hits';
 import { classColor, listPlayers } from './name-player';
 import { PageAddress } from './page-address';
@@ -12,7 +13,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
 /** Lists who died in a fight, when and of what. Each death opens to show what led to it. */
 @Component({
   selector: 'app-death-list',
-  imports: [DeathRecap, FilterSelect],
+  imports: [DeathRecap, FilterSelect, SpellIcon],
   providers: [PageAddress],
   template: `
     <h2 class="visually-hidden">Deaths</h2>
@@ -56,7 +57,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
                   </span>
                 </span>
                 <span class="cause" [id]="'cause-' + death.id">
-                  <span>{{ death.cause }}</span>
+                  <span><app-spell-icon [spellId]="death.spellId" /> {{ death.cause }}</span>
                   &ngsp;<span class="detail">{{ death.blow }}</span>
                 </span>
               </div>
@@ -165,6 +166,9 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
       align-items: baseline;
       justify-content: space-between;
     }
+    app-spell-icon {
+      margin-right: 0.25rem;
+    }
     .detail {
       color: var(--text-muted);
       font-size: 0.875rem;
@@ -266,6 +270,7 @@ export class DeathList {
       name,
       playerClass,
       color: classColor(playerClass),
+      spellId: spellOf(killingBlow),
       cause: nameCause(killingBlow, this.players()),
       blow: describeBlow(killingBlow),
       isOpen: this.opened().has(id),

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { CastMoment } from '../combat-log/cast-track';
+import { inventSpell } from '../combat-log/testing/invented-spell';
 import type { Moment } from '../combat-log/track';
 import { MarkerSign } from './marker-sign';
 import type { ReplayUnit } from './replay';
@@ -173,7 +174,9 @@ describe('UnitMarks', () => {
   });
 
   it('has the spells of bosses and friends, and of the units that the visitor asks for', async () => {
-    const cast = (spell: string): CastMoment => ({ state: 'finished', spells: [spell], age: 0 });
+    const cast = (name: string): CastMoment => {
+      return { state: 'finished', spells: [inventSpell(name)], age: 0 };
+    };
     const units = UNITS.map((unit) => ({ ...unit, cast: cast(`Spell of ${unit.name}`) }));
     const { point, casts } = await render(units.slice(0, 4), { chosen: 'Brenna Thornwell' });
     const boss = ['60', '80', 'has cast Spell of Frost Warden', 'boss finished'];
@@ -188,7 +191,12 @@ describe('UnitMarks', () => {
   });
 
   it('does not have the spells of everybody, although it has their names', async () => {
-    const cast: CastMoment = { state: 'casting', spells: ['Frostbolt'], age: 0, progress: 0 };
+    const cast: CastMoment = {
+      state: 'casting',
+      spells: [inventSpell('Frostbolt')],
+      age: 0,
+      progress: 0,
+    };
     const units = [
       { ...create('player', 'Arvendel Thornwell'), cast },
       { ...create('friend', 'Snow Owl'), cast },

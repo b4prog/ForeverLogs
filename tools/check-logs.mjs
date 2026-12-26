@@ -5,10 +5,10 @@
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { glob } from 'node:fs/promises';
-import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
+import './run-typescript.mjs';
 
 /** If TypeScript cannot keep below this, the reader needs a faster language. */
 const MAX_SECONDS_PER_100_MB = 3;
@@ -22,15 +22,6 @@ const MAX_DELAY = 10;
  */
 const MIN_PART_ON_FLOOR = 0.98;
 
-// Node runs TypeScript, but does not guess the extension that the imports of the site leave out.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (/^\.{1,2}\/[^.]+$/.test(specifier)) {
-      return { ...nextResolve(`${specifier}.ts`, context), format: 'module-typescript' };
-    }
-    return nextResolve(specifier, context);
-  },
-});
 const { FightFinder } = await import('../src/app/combat-log/fight-finder');
 const { findAuras } = await import('../src/app/combat-log/find-auras');
 const { findCastMoment } = await import('../src/app/combat-log/cast-track');
@@ -277,7 +268,9 @@ function findBrokenBars(fight) {
     const bars = [from, (from + time) / 2, time - 1].map((moment) =>
       findCastMoment(tracks.get(source.guid) ?? [], moment),
     );
-    return !bars.every((bar) => bar?.state === 'casting' && bar.spells.includes(spell.name));
+    return !bars.every(
+      (bar) => bar?.state === 'casting' && bar.spells.some(({ name }) => name === spell.name),
+    );
   });
 }
 

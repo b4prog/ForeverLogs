@@ -66,6 +66,11 @@ describe('MarkTimeline', () => {
     expect(timeline.goOn(9, 1)).toBe(11);
   });
 
+  it('gives the spell of the mark that it reads', () => {
+    const timeline = show(mark(10, { spellId: 10157 }), mark(20));
+    expect([5, 20].map((second) => timeline.read(second)?.spellId)).toEqual([10157, undefined]);
+  });
+
   it('can read a mark that has nothing else to tell', () => {
     expect(show(mark(10, { text: '' })).read(0)?.text).toBe('');
     expect(show(mark(10, { text: '', isDone: false })).read(0)?.text).toBe('not finished');

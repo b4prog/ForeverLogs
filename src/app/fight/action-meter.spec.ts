@@ -126,6 +126,15 @@ describe('ActionMeter', () => {
         rows: rowsOf(failed(), 'tbody'),
         readings: attributes('app-failed-casts input', 'aria-valuetext'),
       }),
+      icons: () => ({
+        rows: table()?.querySelectorAll('.name app-spell-icon').length,
+        readings: table()?.querySelectorAll('app-time-strip app-spell-icon').length,
+      }),
+      /** Reads the first timeline. */
+      point: async () => {
+        table()?.querySelector('input')?.focus();
+        await fixture.whenStable();
+      },
       show: async (other: ActionView) => {
         chosen.set(other);
         await fixture.whenStable();
@@ -137,6 +146,18 @@ describe('ActionMeter', () => {
       },
     };
   }
+
+  it('has the icons of the abilities, which the readings leave out if the rows have them', async () => {
+    const page = await render(CASTS, '?by=ability');
+    expect(page.icons()).toEqual({ rows: page.rows().length, readings: 0 });
+    await page.point();
+    expect(page.icons().readings).toBe(0);
+    TestBed.resetTestingModule();
+    const byPlayer = await render(CASTS);
+    expect(byPlayer.icons()).toEqual({ rows: 0, readings: 0 });
+    await byPlayer.point();
+    expect(byPlayer.icons()).toEqual({ rows: 0, readings: 1 });
+  });
 
   describe('with the casts', () => {
     it('shows how often each player cast something, and when', async () => {

@@ -47,6 +47,8 @@ describe('MeterTable', () => {
       region: table.querySelector('[role=region]'),
       rows: () => [...table.querySelectorAll('tr')].map((row) => texts(row, 'th, td')),
       names: () => texts(table, 'tbody th'),
+      /** The names that have an icon. */
+      icons: () => texts(table, '.name:has(app-spell-icon)'),
       bars: () =>
         [...table.querySelectorAll<HTMLElement>('.bar')].map(({ style }) => [
           style.width,
@@ -120,6 +122,13 @@ describe('MeterTable', () => {
       ['60%', ''],
       ['25%', 'var(--mage)'],
     ]);
+  });
+
+  it('has an icon before the name of an ability, and none before other names', async () => {
+    const { setInputs, icons } = await render();
+    expect(icons()).toEqual([]);
+    await setInputs({ rows: [{ ...druid, spellId: 10157 }, warlock] });
+    expect(icons()).toEqual(['Élune']);
   });
 
   it('has no last row if the rows do not add up to anything', async () => {

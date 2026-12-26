@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/b4prog/ForeverLogs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/b4prog/ForeverLogs/actions/workflows/ci.yml)
 
-ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer.
+ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat logs entirely in your browser. There is no account, no upload and no server: the log you open never leaves your computer. Only the icons of the spells come from another site, [Wowhead](https://www.wowhead.com/).
 
 **Site:** <https://b4prog.github.io/ForeverLogs/>. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
@@ -30,7 +30,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
   <img src="docs/deaths-light.png" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
 </picture>
 
-Nobody in these pictures is real: the raid and its fight are invented.
+Nobody in these pictures is real: the raid and its fight are invented. The site shows the icons of the spells where these pictures have a plain sign.
 
 ## Development
 
@@ -44,23 +44,24 @@ make start
 
 `make start` installs the dependencies the first time, then serves the site on <http://localhost:4200>.
 
-| Command             | What it does                                        |
-| ------------------- | --------------------------------------------------- |
-| `make`              | List the available tasks                            |
-| `make install`      | Install the dependencies                            |
-| `make start`        | Serve the site and reload on changes                |
-| `make build`        | Build the site into `dist/`                         |
-| `make test`         | Run the unit tests once                             |
-| `make test-watch`   | Run the unit tests again on every change            |
-| `make test-browser` | Test the built site in Google Chrome                |
-| `make screenshots`  | Take the pictures of this README again              |
-| `make lint`         | Report code problems                                |
-| `make lint-fix`     | Fix the code problems that ESLint can fix           |
-| `make format`       | Format every file                                   |
-| `make format-check` | Report files that are not formatted                 |
-| `make check`        | Run everything that CI runs                         |
-| `make check-logs`   | List the tries in your own logs and report problems |
-| `make clean`        | Remove every generated file, dependencies included  |
+| Command             | What it does                                         |
+| ------------------- | ---------------------------------------------------- |
+| `make`              | List the available tasks                             |
+| `make install`      | Install the dependencies                             |
+| `make start`        | Serve the site and reload on changes                 |
+| `make build`        | Build the site into `dist/`                          |
+| `make test`         | Run the unit tests once                              |
+| `make test-watch`   | Run the unit tests again on every change             |
+| `make test-browser` | Test the built site in Google Chrome                 |
+| `make screenshots`  | Take the pictures of this README again               |
+| `make lint`         | Report code problems                                 |
+| `make lint-fix`     | Fix the code problems that ESLint can fix            |
+| `make format`       | Format every file                                    |
+| `make format-check` | Report files that are not formatted                  |
+| `make check`        | Run everything that CI runs                          |
+| `make check-logs`   | List the tries in your own logs and report problems  |
+| `make spell-icons`  | Add the spells of your own logs to the list of icons |
+| `make clean`        | Remove every generated file, dependencies included   |
 
 ### Combat logs
 
@@ -71,6 +72,12 @@ Combat logs contain real player names, so they must never be committed. Put your
 ```bash
 make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"
 ```
+
+### Spell icons
+
+The site shows the icon of each spell next to its name. The pictures belong to Blizzard, so this repository does not have them: the browser of the visitor loads them from Wowhead. `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell. For a spell that it does not have, the site asks Wowhead with the ID of the spell, and remembers the answer in the browser. Without Wowhead, each spell has the same plain sign.
+
+`make spell-icons` finds the spells in the fights of your own logs, asks Wowhead for those that the list does not have, and adds them. The list only gets the IDs of spells and the names of icons, so you can commit it. As with `make check-logs`, you can give it another folder.
 
 ### Deployment
 

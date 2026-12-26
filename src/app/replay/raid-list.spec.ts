@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { CastMoment } from '../combat-log/cast-track';
+import { inventSpell } from '../combat-log/testing/invented-spell';
 import { RaidList } from './raid-list';
 import type { ReplayUnit } from './replay';
 
@@ -63,7 +64,12 @@ describe('RaidList', () => {
 
   it('shows what everybody casts', async () => {
     const [first, ...others] = PLAYERS;
-    const cast: CastMoment = { state: 'casting', spells: ['Frostbolt'], age: 500, progress: 0.25 };
+    const cast: CastMoment = {
+      state: 'casting',
+      spells: [inventSpell('Frostbolt')],
+      age: 500,
+      progress: 0.25,
+    };
     const { texts } = await render(undefined, first ? [{ ...first, cast }, ...others] : []);
     expect(texts.slice(0, 2)).toEqual([
       'Arvendel Thornwell 100% casting Frostbolt',

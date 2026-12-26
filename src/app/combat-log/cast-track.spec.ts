@@ -1,4 +1,5 @@
 import { type CastPhase, type CastState, findCastMoment } from './cast-track';
+import { inventSpell } from './testing/invented-spell';
 
 describe('findCastMoment', () => {
   function phase(
@@ -7,7 +8,7 @@ describe('findCastMoment', () => {
     to: number,
     changes: Partial<CastPhase> = {},
   ): CastPhase {
-    return { from, to, state, spells: ['Frostbolt'], since: from, ...changes };
+    return { from, to, state, spells: [inventSpell('Frostbolt')], since: from, ...changes };
   }
 
   it('knows what a unit does at a time, and that it does nothing between two phases', () => {
@@ -27,11 +28,14 @@ describe('findCastMoment', () => {
   it('has the names of the spells, and how long ago that was', () => {
     // As after a channel, whose spell was cast before the phase.
     const phases = [
-      phase('finished', 3000, 6000, { since: 2000, spells: ['Bloodrage', 'Execute'] }),
+      phase('finished', 3000, 6000, {
+        since: 2000,
+        spells: [inventSpell('Bloodrage'), inventSpell('Execute')],
+      }),
     ];
     expect(findCastMoment(phases, 3500)).toEqual({
       state: 'finished',
-      spells: ['Bloodrage', 'Execute'],
+      spells: [inventSpell('Bloodrage'), inventSpell('Execute')],
       age: 1500,
     });
   });

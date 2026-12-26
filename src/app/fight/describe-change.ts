@@ -1,5 +1,6 @@
 import type { Player } from '../combat-log/fight';
 import type { HealthChange } from '../combat-log/find-deaths';
+import { NO_SPELL } from '../spell-icon/no-spell';
 import { formatPercentage, formatWhole } from './format-number';
 import { nameGroup } from './group-hits';
 
@@ -8,6 +9,11 @@ type Players = ReadonlyMap<string, Player>;
 /** What changed the health of a player, such as `Frostbolt`. */
 export function nameChange(change: HealthChange, players: Players): string {
   return change.kind === 'unknown' ? 'Unknown' : nameGroup(change, 'ability', players).name;
+}
+
+/** The spell that gives a change its icon. It is `NO_SPELL` for a melee hit, a fall or an unknown loss. */
+export function spellOf({ spell }: HealthChange): number {
+  return spell?.id ?? NO_SPELL;
 }
 
 /** Who changed the health of a player. Missing if the log does not tell. */

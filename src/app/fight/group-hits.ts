@@ -3,6 +3,7 @@ import type { Hit } from '../combat-log/hit';
 import type { Unit } from '../combat-log/log-event';
 import { creatureId, isPet, isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
+import { NO_SPELL } from '../spell-icon/no-spell';
 import { namePlayer } from './name-player';
 
 /** What the hits of a group have in common. */
@@ -21,6 +22,8 @@ export interface GroupName {
   /** What else tells the group apart, such as the class of a player or the pet that uses an ability. */
   detail?: string;
   playerClass?: PlayerClass;
+  /** Only for an ability: the spell that gives the icon, or `NO_SPELL`. */
+  spellId?: number;
 }
 
 /** What hits add up to. `Hit` explains the amounts. */
@@ -108,7 +111,10 @@ function nameMember(id = '', players: Players, nameInHit?: string): GroupName {
  */
 function nameAbility({ pet, spell, environment }: Named): GroupName {
   const name = environment ?? spell?.name ?? 'Melee';
-  return pet ? { id: `${name}/${pet.name}`, name, detail: pet.name } : { id: name, name };
+  const ability = { name, spellId: spell?.id ?? NO_SPELL };
+  return pet
+    ? { ...ability, id: `${name}/${pet.name}`, detail: pet.name }
+    : { ...ability, id: name };
 }
 
 /** All creatures of a kind are the same here, but each player and each pet has a name of its own. */

@@ -27,6 +27,8 @@ export interface Reading {
   /** The most important part, which comes first. */
   title: string;
   text: string;
+  /** The spell that the text begins with. Missing if there is none. */
+  spellId?: number;
   /** Where the visitor reads it, in seconds after the pull. */
   second: number;
 }
@@ -41,6 +43,8 @@ export interface Mark {
   isDone: boolean;
   /** Tells what it was, such as `Frostbolt on Frost Warden`. */
   text: string;
+  /** The spell that the text begins with. Missing if there is none. */
+  spellId?: number;
 }
 
 /** In percent of the height. A single one is still easy to see where there can be many. */
@@ -135,6 +139,7 @@ export class MarkTimeline implements Timeline {
     return {
       title: formatTime(mark.time / 1000),
       text: others.length > 0 ? `${text} and ${formatWhole(others.length)} more` : text,
+      spellId: mark.spellId,
       second: mark.time / 1000,
     };
   }
