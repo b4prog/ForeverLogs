@@ -59,13 +59,21 @@ describe('drawFloor', () => {
   });
 
   it('leaves out the few who run far away, but not a part of the raid', () => {
-    const away = { x: 760, y: -40 };
-    expect(measure([...circle(9), away]).x).toEqual([688, 712]);
-    expect(measure([...circle(9), away, away, away, away]).x).toEqual([688, 763]);
+    const away = { x: 700, y: 20 };
+    expect(measure([...circle(9), away]).y).toEqual([-52, -28]);
+    expect(measure([...circle(9), away, away, away, away]).y).toEqual([-52, 23]);
   });
 
   it('keeps the few who are only a bit away from the others', () => {
-    expect(measure([...circle(9), { x: 725, y: -40 }]).x).toEqual([688, 728]);
+    expect(measure([MIDDLE, ...circle(9), { x: 725, y: -40 }]).x).toEqual([688, 728]);
+  });
+
+  it('draws one of two places if the raid was in both', () => {
+    const [here, there] = [
+      { x: 700, y: 1000 },
+      { x: 2000, y: -40 },
+    ];
+    expect(measure([here, here, there, there])).toEqual({ x: [1997, 2003], y: [-43, -37] });
   });
 
   it('does not draw many miles for somebody who is in another place', () => {

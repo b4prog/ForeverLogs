@@ -49,17 +49,30 @@ export function drawFloor(positions: readonly Point[]): Room {
 }
 
 function leaveOutFar(positions: readonly Point[]): Point[] {
-  const middle = { x: findMiddle(positions, 'x'), y: findMiddle(positions, 'y') };
-  const distanceOf = ({ x, y }: Point) => Math.hypot(x - middle.x, y - middle.y);
-  const distances = sort(positions.map(distanceOf));
+  const middle = findMiddle(positions);
+  const distances = sort(positions.map((position) => measureDistance(position, middle)));
   const usual = distances[Math.ceil((1 - FAR_PART) * distances.length) - 1] ?? 0;
   const radius = Math.min(usual + MAX_EXTRA, MAX_RADIUS);
-  return positions.filter((position) => distanceOf(position) <= radius);
+  return positions.filter((position) => measureDistance(position, middle) <= radius);
 }
 
-function findMiddle(positions: readonly Point[], key: keyof Point): number {
-  const values = sort(positions.map((position) => position[key]));
-  return values[Math.floor(values.length / 2)] ?? 0;
+/** Gives a position in the middle of the others. If the raid was in two places, it is in one of them. */
+function findMiddle(positions: readonly Point[]): Point {
+  const findMedian = (values: number[]) => sort(values)[Math.floor(values.length / 2)] ?? 0;
+  const center = {
+    x: findMedian(positions.map(({ x }) => x)),
+    y: findMedian(positions.map(({ y }) => y)),
+  };
+  const [first = center] = positions;
+  return positions.reduce(
+    (nearest, position) =>
+      measureDistance(position, center) < measureDistance(nearest, center) ? position : nearest,
+    first,
+  );
+}
+
+function measureDistance(from: Point, to: Point): number {
+  return Math.hypot(from.x - to.x, from.y - to.y);
 }
 
 function sort(values: number[]): number[] {
