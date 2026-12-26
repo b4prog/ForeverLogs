@@ -1,5 +1,5 @@
 import { countUntil } from '../shared/count-until';
-import type { Spell } from './log-event';
+import type { Spell, Unit } from './log-event';
 
 /**
  * What a unit does with a spell:
@@ -21,6 +21,11 @@ export interface CastPhase {
   state: CastState;
   /** Several if the unit cast them at nearly the same time. Each has another name. */
   spells: readonly Spell[];
+  /**
+   * On whom it casts them. Missing if there is no target, if they have different ones, or if the cast is
+   * never finished.
+   */
+  target?: Unit;
   /** When the unit began or did this, as `from`. That is sooner than `from` once a channel is over. */
   since: number;
   /**
@@ -31,7 +36,7 @@ export interface CastPhase {
 }
 
 /** What a unit casts at a time, or what it cast a short time ago. */
-export interface CastMoment extends Pick<CastPhase, 'state' | 'spells'> {
+export interface CastMoment extends Pick<CastPhase, 'state' | 'spells' | 'target'> {
   /** How long ago the unit began or did this, in milliseconds. */
   age: number;
   /** The part of a cast that is over, or of a channel that is left, from 0 to 1. Missing as `castTime`. */
@@ -47,8 +52,8 @@ export function findCastMoment(phases: readonly CastPhase[], time: number): Cast
   if (!phase || time >= phase.to) {
     return undefined;
   }
-  const { state, spells, since } = phase;
-  return { state, spells, age: time - since, progress: measureProgress(phase, time) };
+  const { state, spells, target, since } = phase;
+  return { state, spells, target, age: time - since, progress: measureProgress(phase, time) };
 }
 
 function measureProgress(

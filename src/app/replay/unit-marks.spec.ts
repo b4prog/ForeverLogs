@@ -32,6 +32,7 @@ describe('UnitMarks', () => {
     const marks = fixture.nativeElement as HTMLElement;
     // jsdom does not have a layout. A yard is 10 pixels here.
     marks.getBoundingClientRect = () => new DOMRect(30, 20, 1000, 500);
+    let place = { clientX: 0, clientY: 0 };
     const list = (selector: string) => [...marks.querySelectorAll<HTMLElement>(selector)];
     const placeOf = ({ style }: HTMLElement) =>
       ['--left', '--top'].map((name) => style.getPropertyValue(name));
@@ -65,13 +66,13 @@ describe('UnitMarks', () => {
         ]),
       /** Sends an event of a pointer that is on this place of the ground. */
       point: async (type: string, x: number, y: number, pointerType = 'mouse') => {
-        const place = { clientX: 30 + 10 * (100 - y), clientY: 20 + 10 * (50 - x) };
+        place = { clientX: 30 + 10 * (100 - y), clientY: 20 + 10 * (50 - x) };
         const button = marks.querySelector('app-unit-sign') ?? marks;
         button.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true, ...place }));
         await fixture.whenStable();
       },
       click: () => {
-        marks.click();
+        marks.dispatchEvent(new MouseEvent('click', place));
       },
       move: async (newUnits: ReplayUnit[]) => {
         fixture.componentRef.setInput('units', newUnits);
@@ -248,6 +249,17 @@ describe('UnitMarks', () => {
     await point('pointermove', 10, 40);
     click();
     await point('pointermove', 10, 90);
+    click();
+    expect(clicked).toEqual(['Arvendel Thornwell']);
+  });
+
+  it('does not choose the player where the visitor starts or ends to drag the drawing', async () => {
+    const { point, click, clicked } = await render([create('player', 'Arvendel Thornwell')]);
+    await point('pointerdown', 25, 50);
+    await point('pointermove', 25, 51);
+    click();
+    expect(clicked).toEqual([]);
+    await point('pointerdown', 25, 51);
     click();
     expect(clicked).toEqual(['Arvendel Thornwell']);
   });

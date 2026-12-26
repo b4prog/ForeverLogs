@@ -2,7 +2,7 @@ import type { CastPhase, CastState } from './cast-track';
 import type { Fight } from './fight';
 import { AUTO_SHOT, type Cast, findCasts } from './find-casts';
 import { findChannelEnds } from './find-channels';
-import type { Spell } from './log-event';
+import type { Spell, Unit } from './log-event';
 
 /** In milliseconds. The replay names a spell for this long, unless the unit casts another one. */
 const RECENT = 3000;
@@ -91,10 +91,13 @@ function describe({ cast, end, castTime }: Entry, others: readonly Entry[]): Cas
     ? { state: 'channeling' as const }
     : { state: 'casting' as const, castTime };
   const state = findOutcome(cast);
-  const spells = state === 'finished' ? listSpells(cast, others) : [cast.spell];
+  const casts = state === 'finished' ? [...findCastsAtOnce(cast, others), cast] : [cast];
   return [
-    { ...work, from, to: end, since: from, spells: [cast.spell] },
-    { state, from: end, to: since + RECENT, since, spells },
+    { ...work, from, to: end, since: from, spells: [cast.spell], target: cast.target },
+    {
+      ...{ state, from: end, to: since + RECENT, since },
+      ...{ spells: listSpells(casts), target: findSharedTarget(casts) },
+    },
   ];
 }
 
@@ -105,10 +108,20 @@ function findOutcome({ isFinished, interrupt }: Cast): CastState {
   return isFinished ? 'finished' : 'unfinished';
 }
 
-/** Gives a spell, after those with other names that the unit finished at nearly the same time. */
-function listSpells(cast: Cast, others: readonly Entry[]): Spell[] {
-  const casts = others
+/** Gives those of the others that the unit finished at nearly the same time as a cast. */
+function findCastsAtOnce(cast: Cast, others: readonly Entry[]): Cast[] {
+  return others
     .map((other) => other.cast)
     .filter((other) => findOutcome(other) === 'finished' && cast.time - other.time <= AT_ONCE);
-  return [...new Map([...casts, cast].map(({ spell }) => [spell.name, spell])).values()];
+}
+
+/** Gives each spell once, because a spell can have several IDs with the same name. */
+function listSpells(casts: readonly Cast[]): Spell[] {
+  return [...new Map(casts.map(({ spell }) => [spell.name, spell])).values()];
+}
+
+/** Gives none for casts on different targets, because the replay shows one target for all their spells. */
+function findSharedTarget(casts: readonly Cast[]): Unit | undefined {
+  const targets = casts.flatMap(({ target }) => target ?? []);
+  return new Set(targets.map(({ guid }) => guid)).size > 1 ? undefined : targets.at(-1);
 }

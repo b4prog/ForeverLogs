@@ -40,6 +40,11 @@ describe('findCastMoment', () => {
     });
   });
 
+  it('has the target of the spell', () => {
+    const target = { guid: 'Player-1', name: 'Ilvara', flags: 0, raidFlags: 0 };
+    expect(findCastMoment([phase('casting', 0, 1000, { target })], 500)?.target).toBe(target);
+  });
+
   it('measures the part of a cast that is over', () => {
     const phases = [phase('casting', 1000, 3000, { castTime: 2000 })];
     const times = [1000, 1500, 2999];

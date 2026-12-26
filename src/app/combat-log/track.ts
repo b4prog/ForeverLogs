@@ -1,10 +1,21 @@
 import { countUntil } from '../shared/count-until';
 import type { UnitState } from './log-event';
 
+/** What a unit pays its spells with. */
+export type ResourceKind = 'mana' | 'rage' | 'focus' | 'energy';
+
+export interface Resource {
+  kind: ResourceKind;
+  /** How much of it was left, from 0 to 1. */
+  part: number;
+}
+
 /** What the log tells about a unit at one time. */
 export interface Sample extends Pick<UnitState, 'x' | 'y' | 'facing' | 'health' | 'maxHealth'> {
   /** In milliseconds after the pull. */
   time: number;
+  /** Missing if the unit has none, and until the log tells it. */
+  resource?: Resource;
 }
 
 /** A time in which a unit was there and alive. Its times are as in `Sample`. */
@@ -37,6 +48,8 @@ export interface Track {
 export interface Moment extends Pick<Sample, 'x' | 'y' | 'facing'> {
   /** The part of its health that was left, from 0 to 1. */
   health: number;
+  /** As the last event had it. Missing for a dead unit, and as in `Sample`. */
+  resource?: Resource;
   /** Whether the log has nothing about the unit for a while around this time, so that the place can be wrong. */
   isGuess: boolean;
 }
@@ -80,6 +93,7 @@ export function findMoment({ lives }: Track, time: number): Moment | undefined {
     y: before.y + part * (after.y - before.y),
     facing: before.facing + part * findTurn(before.facing, after.facing),
     health: isDead ? 0 : measureHealth(before),
+    resource: isDead ? undefined : before.resource,
     isGuess: !isDead && length > MAX_GAP,
   };
 }

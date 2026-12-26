@@ -1,46 +1,49 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import type { CastMoment } from '../combat-log/cast-track';
 import type { Fight } from '../combat-log/fight';
+import type { ResourceKind } from '../combat-log/track';
 import { PageAddress } from '../fight/page-address';
 import { measureFight, readRange } from '../fight/time-range';
 import type { Room } from '../room/room';
 import { findBox, placeIn } from '../room/room-box';
 import { RoomPlan } from '../room/room-plan';
 import { CastBar } from './cast-bar';
-import { HealthBar } from './health-bar';
 import { MarkerSign } from './marker-sign';
 import { RaidList } from './raid-list';
 import { Replay, ROLE_COLORS } from './replay';
 import { ReplayClock } from './replay-clock';
 import { ReplayControls } from './replay-controls';
+import { ReplayLayout } from './replay-layout';
+import { UnitBars } from './unit-bars';
 import { UnitMarks } from './unit-marks';
 import { UnitSign } from './unit-sign';
 
 /** In milliseconds. Browsers refuse to change the address of a page too often. */
 const SAVE_DELAY = 300;
 
+const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] = [
+  { kind: 'mana', name: 'Mana', color: 'var(--mana)' },
+  { kind: 'rage', name: 'Rage', color: 'var(--rage)' },
+  { kind: 'focus', name: 'Focus', color: 'var(--focus)' },
+  { kind: 'energy', name: 'Energy', color: 'var(--energy)' },
+];
+
 /** Plays a fight again: where everybody was in the room, how healthy they were, and who died. */
 @Component({
   selector: 'app-replay-stage',
-  imports: [
-    CastBar,
-    HealthBar,
-    MarkerSign,
-    RaidList,
-    ReplayControls,
-    RoomPlan,
-    UnitMarks,
-    UnitSign,
-  ],
+  imports: [CastBar, MarkerSign, RaidList, ReplayControls, RoomPlan, UnitBars, UnitMarks, UnitSign],
   providers: [PageAddress],
-  host: { '[class.big]': 'players().length > 10' },
+  host: {
+    '[class.big]': 'players().length > 10',
+    '[class.minimized]': 'isRaidMinimized()',
+    '[style.--ratio]': 'box().width / box().height',
+  },
   template: `
     <div class="stage">
       <ul class="bosses">
         @for (boss of bosses(); track boss.id) {
           <li>
-            <app-health-bar [unit]="boss" />
-            <app-cast-bar [cast]="boss.cast" />
+            <app-unit-bars [unit]="boss" />
           </li>
         }
       </ul>
@@ -92,10 +95,25 @@ const SAVE_DELAY = 300;
             <app-cast-bar aria-hidden="true" [cast]="castExample" />
             Cast, full when it is done
           </li>
+          <li>
+            <span aria-hidden="true" class="arrow">→</span>
+            Target of the cast
+          </li>
+          @for (resource of resources(); track resource.kind) {
+            <li>
+              <span class="resource" [style.background]="resource.color"></span>
+              {{ resource.name }}
+            </li>
+          }
         </ul>
       </app-room-plan>
     </div>
-    <app-raid-list [players]="players()" [chosen]="player()" (clicked)="choose($event)" />
+    <app-raid-list
+      [players]="players()"
+      [chosen]="player()"
+      [(isMinimized)]="isRaidMinimized"
+      (clicked)="choose($event)"
+    />
   `,
   styles: `
     /* Without the 0, a boss with a long spell would make the page wider than a small screen. */
@@ -152,23 +170,51 @@ const SAVE_DELAY = 300;
       box-sizing: border-box;
       width: 2rem;
     }
+    .arrow {
+      font-weight: 700;
+    }
+    .resource {
+      flex: none;
+      width: 2rem;
+      height: 0.1875rem;
+      border-radius: 0.125rem;
+      /* The high contrast mode of Windows would remove the color. */
+      forced-color-adjust: none;
+    }
     .guess {
       opacity: 0.5;
     }
+    /* The drawing gets the place of the raid. */
+    :host(.minimized) {
+      --room-height: 80vh;
+    }
+    /*
+     * The raid gets the width that the drawing cannot use, because the drawing is never higher than the
+     * screen: see RoomPlan. The controls and the bosses need some width too, whatever the room is.
+     */
     @media (min-width: 64rem) {
       :host {
-        grid-template-columns: minmax(0, 1fr) 16rem;
+        --stage: max(47rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
+        grid-template-columns: minmax(0, 1fr) clamp(20rem, 100% - var(--stage) - 1rem, 28rem);
         align-items: start;
       }
-      /* With two columns, the screen still has everybody next to the drawing. */
+      /*
+       * With two columns, the screen still has everybody next to the drawing. Their names need the width
+       * more than the controls do.
+       */
       :host(.big) {
-        grid-template-columns: minmax(0, 1fr) clamp(26rem, 36vw, 30.25rem);
+        --stage: max(42rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
+        grid-template-columns: minmax(0, 1fr) clamp(28rem, 100% - var(--stage) - 1rem, 44rem);
+      }
+      :host(.minimized) {
+        grid-template-columns: minmax(0, 1fr) auto;
       }
     }
   `,
 })
 export class ReplayStage {
   private readonly address = inject(PageAddress);
+  protected readonly isRaidMinimized = inject(ReplayLayout).isRaidMinimized;
 
   readonly fight = input.required<Fight>();
   readonly room = input.required<Room>();
@@ -201,6 +247,9 @@ export class ReplayStage {
   /** With the creatures that the raid has to heal. */
   protected readonly bosses = computed(() =>
     this.units().filter(({ role }) => role === 'boss' || role === 'friend'),
+  );
+  protected readonly resources = computed(() =>
+    RESOURCES.filter(({ kind }) => this.replay().resources.has(kind)),
   );
   protected readonly hasFriend = computed(() =>
     this.bosses().some(({ role }) => role === 'friend'),

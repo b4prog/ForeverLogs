@@ -31,6 +31,11 @@
   --shaman: light-dark(#0070dd, #3b93f5);
   --warlock: light-dark(#6d6ee0, #8788ee);
   --warrior: light-dark(#9a7145, #c69b6d);
+  /* The resources of the game. As the classes, they are for bars and not for text. */
+  --mana: light-dark(#2f6fd6, #5b9bff);
+  --rage: light-dark(#c2331f, #ff6a5c);
+  --focus: light-dark(#b8590f, #ff9c55);
+  --energy: light-dark(#8f7500, #ffe04a);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }

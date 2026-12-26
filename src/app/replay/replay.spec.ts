@@ -16,6 +16,7 @@ import {
   START,
   unit,
   WARLOCK,
+  WOLF,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { Replay } from './replay';
@@ -99,6 +100,34 @@ describe('Replay', () => {
       [WARLOCK, 'finished', undefined],
     ]);
     expect(read(13_000)[2]).toEqual([WARLOCK, undefined, undefined]);
+  });
+
+  it('names the target of a cast, with the color that it has in the replay', () => {
+    const fight = replay(
+      at(100, combatantInfo(MAGE, 1482)),
+      at(101, hit(mage, boss)),
+      at(110, cast(mage, {}, { spell: FROSTBOLT, target: boss })),
+      at(120, cast(mage, {}, { target: mage })),
+      at(130, cast(mage, {}, { target: unit(WOLF, '0x1112') })),
+      at(140, cast(mage)),
+    );
+    const read = (time: number) => fight.unitsAt(time).find(({ id }) => id === MAGE)?.target;
+    expect(read(10_000)).toMatchObject({ name: 'Frost Warden', color: 'var(--loss)' });
+    expect(read(10_000)?.now?.health).toBe(0.9);
+    // The replay already has the health of somebody who casts on themselves, and none for a pet.
+    expect(read(20_000)).toEqual({ name: 'Ilvara Dawnwhisper', color: 'var(--mage)' });
+    expect(read(30_000)).toEqual({ name: 'Greyfang', color: 'var(--gain)' });
+    expect(read(40_000)).toBeUndefined();
+    expect(read(25_000)).toBeUndefined();
+  });
+
+  it('knows which resources there are', () => {
+    const { resources } = replay(
+      at(101, cast(mage, { power: '0,10,100,0' })),
+      at(102, cast(warlock, { power: '1,10,1000,0' })),
+      at(103, hit(mage, boss)),
+    );
+    expect([...resources]).toEqual(['mana', 'rage']);
   });
 
   it('knows how long the fight takes, when players died, and the raid markers', () => {

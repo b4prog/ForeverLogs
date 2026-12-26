@@ -245,12 +245,30 @@ class InventedFight {
     return this.now >= FLIGHT.from && this.now < FLIGHT.to;
   }
 
+  /** The rage and the energy go up and down, and the mana only gets less. As in the log. */
+  private powerOf({ unit }: Fighter): string {
+    const wave = 0.5 + 0.4 * Math.sin(this.now * 0.9);
+    switch (unit) {
+      case ONYXIA.unit:
+        return '1,0,0,0';
+      case TANK.unit:
+        return `1,${Math.round(1000 * wave).toString()},1000,0`;
+      case ROGUE.unit:
+        return `3,${Math.round(100 * wave).toString()},100,0`;
+      default: {
+        const left = 1 - (this.now / 400) * (0.6 + (unit.length % 5) / 10);
+        return `0,${Math.round(5200 * left).toString()},5200,0`;
+      }
+    }
+  }
+
   /** Nobody stands still for long. */
   private stateOf(fighter: Fighter) {
     const { health, maxHealth, x, y } = fighter;
     const sway = Math.sin(this.now / 5 + x + y);
     const facing = Math.atan2(ONYXIA.y - y, ONYXIA.x - x);
-    return { health, maxHealth, x: x + sway, y: y - sway, facing: (facing + 2 * Math.PI) % 6.2831 };
+    const place = { x: x + sway, y: y - sway, facing: (facing + 2 * Math.PI) % 6.2831 };
+    return { health, maxHealth, ...place, power: this.powerOf(fighter) };
   }
 
   private castNext(caster: Player, count: number): void {
