@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { CastMoment } from '../combat-log/cast-track';
 import { RaidList } from './raid-list';
 import type { ReplayUnit } from './replay';
 
@@ -34,7 +35,7 @@ describe('RaidList', () => {
       clicked,
       title: [...list.querySelectorAll('h3')].map(read),
       texts: buttons.map(read),
-      bars: [...list.querySelectorAll<HTMLElement>('.bar span')].map(({ style }) => [
+      bars: [...list.querySelectorAll<HTMLElement>('app-health-bar .bar span')].map(({ style }) => [
         style.width,
         style.background,
       ]),
@@ -58,6 +59,16 @@ describe('RaidList', () => {
     ]);
     const widths = ['100%', '63%', '1%', '0%', '0%', '0%', '0%'];
     expect(bars).toEqual(widths.map((width) => [width, 'var(--mage)']));
+  });
+
+  it('shows what everybody casts', async () => {
+    const [first, ...others] = PLAYERS;
+    const cast: CastMoment = { state: 'casting', spells: ['Frostbolt'], age: 500, progress: 0.25 };
+    const { texts } = await render(undefined, first ? [{ ...first, cast }, ...others] : []);
+    expect(texts.slice(0, 2)).toEqual([
+      'Arvendel Thornwell 100% casting Frostbolt',
+      'Brenna Thornwell 63%',
+    ]);
   });
 
   it('does not tell how many it has not seen if the log shows everybody', async () => {

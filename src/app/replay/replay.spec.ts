@@ -2,8 +2,10 @@ import {
   at,
   BOSS,
   cast,
+  castStart,
   combatantInfo,
   death,
+  FROSTBOLT,
   heal,
   hit,
   IMP,
@@ -74,6 +76,29 @@ describe('Replay', () => {
       [MAGE, false, true],
       [WARLOCK, true, false],
     ]);
+  });
+
+  it('tells what everybody casts, and nothing for the dead', () => {
+    const fight = replay(
+      at(110, castStart(mage)),
+      at(112, cast(mage, {}, { spell: FROSTBOLT })),
+      at(112, cast(warlock)),
+      at(112, hit(mage, boss)),
+      at(113, death(warlock)),
+    );
+    const read = (time: number) =>
+      fight.unitsAt(time).map(({ id, cast: spell }) => [id, spell?.state, spell?.progress]);
+    expect(read(11_000)).toEqual([
+      [BOSS, undefined, undefined],
+      [MAGE, 'casting', 0.5],
+      [WARLOCK, undefined, undefined],
+    ]);
+    expect(read(12_999)).toEqual([
+      [BOSS, undefined, undefined],
+      [MAGE, 'finished', undefined],
+      [WARLOCK, 'finished', undefined],
+    ]);
+    expect(read(13_000)[2]).toEqual([WARLOCK, undefined, undefined]);
   });
 
   it('knows how long the fight takes, when players died, and the raid markers', () => {

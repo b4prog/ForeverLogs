@@ -1,11 +1,12 @@
 import { Component, computed, input, output } from '@angular/core';
+import { CastBar } from './cast-bar';
 import { HealthBar } from './health-bar';
 import type { ReplayUnit } from './replay';
 
 /** Lists the raid with the health of each player. The visitor can choose one of them. */
 @Component({
   selector: 'app-raid-list',
-  imports: [HealthBar],
+  imports: [CastBar, HealthBar],
   template: `
     <h3>
       Raid <span>{{ summary() }}</span>
@@ -19,6 +20,7 @@ import type { ReplayUnit } from './replay';
             (click)="clicked.emit(player.id)"
           >
             <app-health-bar [unit]="player" />
+            <app-cast-bar [cast]="player.cast" />
           </button>
         </li>
       }

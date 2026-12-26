@@ -16,6 +16,8 @@
   --gain: light-dark(#017c5d, #4bbf9d);
   /* What is around the floor, in the drawing of a room. */
   --solid: light-dark(#e6eaf0, #0f131a);
+  /* Behind the name of a spell that somebody casts. So close to a surface that it cannot flash. */
+  --cast: light-dark(#ffe7b5, #4d3f1f);
   /* The classes of the game, for marks such as bars and not for text: these reach a contrast of 3. */
   --druid: light-dark(#cf5f00, #ff7c0a);
   --hunter: light-dark(#5f8f1f, #aad372);

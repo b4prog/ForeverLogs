@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import type { CastMoment } from '../combat-log/cast-track';
 import type { Moment } from '../combat-log/track';
 import { MarkerSign } from './marker-sign';
 import type { ReplayUnit } from './replay';
@@ -53,7 +54,14 @@ describe('UnitMarks', () => {
             ...placeOf(nativeElement as HTMLElement),
           ]),
       names: () => list('span').map(({ textContent }) => textContent),
-      firstNames: () => list('.first').map(({ textContent }) => textContent),
+      firstNames: () => list('span.first').map(({ textContent }) => textContent),
+      /** The spells that the drawing names, and where. */
+      casts: () =>
+        list('app-cast-bar').map((bar) => [
+          ...placeOf(bar),
+          bar.textContent.replace(/\s+/g, ' ').trim(),
+          bar.className,
+        ]),
       /** Sends an event of a pointer that is on this place of the ground. */
       point: async (type: string, x: number, y: number, pointerType = 'mouse') => {
         const place = { clientX: 30 + 10 * (100 - y), clientY: 20 + 10 * (50 - x) };
@@ -162,6 +170,32 @@ describe('UnitMarks', () => {
     expect(isLink()).toBe(true);
     await point('pointerleave', 11, 81);
     expect(firstNames()).toEqual([]);
+  });
+
+  it('has the spells of bosses and friends, and of the units that the visitor asks for', async () => {
+    const cast = (spell: string): CastMoment => ({ state: 'finished', spells: [spell], age: 0 });
+    const units = UNITS.map((unit) => ({ ...unit, cast: cast(`Spell of ${unit.name}`) }));
+    const { point, casts } = await render(units.slice(0, 4), { chosen: 'Brenna Thornwell' });
+    const boss = ['60', '80', 'has cast Spell of Frost Warden', 'boss finished'];
+    const chosen = ['20', '80', 'has cast Spell of Brenna Thornwell', 'player first finished'];
+    expect(casts()).toEqual([boss, chosen]);
+    await point('pointermove', 10, 60);
+    expect(casts()).toEqual([
+      boss,
+      ['40', '80', 'has cast Spell of Imp', 'add first finished'],
+      chosen,
+    ]);
+  });
+
+  it('does not have the spells of everybody, although it has their names', async () => {
+    const cast: CastMoment = { state: 'casting', spells: ['Frostbolt'], age: 0, progress: 0 };
+    const units = [
+      { ...create('player', 'Arvendel Thornwell'), cast },
+      { ...create('friend', 'Snow Owl'), cast },
+      create('boss', 'Frost Warden'),
+    ];
+    const { casts } = await render(units, { hasAllNames: true });
+    expect(casts()).toEqual([['50', '50', 'casting Frostbolt', 'friend casting']]);
   });
 
   it('finds the nearest one of several, also when they move', async () => {

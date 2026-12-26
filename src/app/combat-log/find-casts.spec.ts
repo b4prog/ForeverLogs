@@ -60,6 +60,7 @@ describe('findCasts', () => {
       {
         time: 12_500,
         from: 10_000,
+        to: 12_500,
         isFinished: true,
         isByEnemy: false,
         source: expect.objectContaining({ guid: MAGE }) as unknown,
@@ -69,6 +70,7 @@ describe('findCasts', () => {
       {
         time: 20_000,
         from: 20_000,
+        to: 20_000,
         isFinished: true,
         isByEnemy: true,
         source: expect.objectContaining({ guid: BOSS }) as unknown,
@@ -165,6 +167,18 @@ describe('findCasts', () => {
     ]);
   });
 
+  it('knows at the end that a unit stopped a cast to go on with a channel', () => {
+    const casts = find(
+      at(155, finish(mage, ARCANE_MISSILES)),
+      at(155.5, castStart(mage)),
+      at(156, finish(mage, ARCANE_MISSILES)),
+    );
+    expect(summarize(casts)).toEqual([
+      ['Arcane Missiles', 55, 55, 'finished'],
+      ['Frostbolt', 55.5, 55.5, 'unfinished'],
+    ]);
+  });
+
   it('leaves out what comes after the end of the fight', () => {
     const { fight } = readFight(at(100, START), at(160, KILL), at(160.05, finish(mage)));
     expect(findCasts(fight)).toEqual([]);
@@ -181,6 +195,8 @@ describe('findCasts', () => {
       ['Arcane Missiles', 13.5, 13.5, 'finished'],
       ['Arcane Missiles', 14, 14, 'finished'],
     ]);
+    // When the last bolt of each cast came.
+    expect(casts.map(({ to }) => to / 1000)).toEqual([9.5, 11.5, 14.5, 14]);
   });
 
   it('still counts each cast of a spell that a player casts every second', () => {

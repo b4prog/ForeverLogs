@@ -1,6 +1,7 @@
 import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import type { GroundMarker } from '../combat-log/find-markers';
 import { type Box, placeIn } from '../room/room-box';
+import { CastBar } from './cast-bar';
 import { MarkerSign } from './marker-sign';
 import type { ReplayUnit } from './replay';
 import { UnitSign } from './unit-sign';
@@ -21,7 +22,7 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
 /** Shows where everybody is, on top of the drawing of a room. */
 @Component({
   selector: 'app-unit-marks',
-  imports: [MarkerSign, UnitSign],
+  imports: [CastBar, MarkerSign, UnitSign],
   // The health bars tell the rest of it as text, and also let the keyboard choose a player.
   host: {
     'aria-hidden': 'true',
@@ -66,6 +67,15 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
         >{{ mark.name }}</span
       >
     }
+    @for (mark of castMarks(); track mark.id) {
+      <app-cast-bar
+        [class]="mark.role"
+        [class.first]="mark.isFirst"
+        [cast]="mark.cast"
+        [style.--left]="mark.left"
+        [style.--top]="mark.top"
+      />
+    }
   `,
   styles: `
     /* The places are in percent of the drawing. */
@@ -80,7 +90,8 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
       cursor: pointer;
     }
     .sign,
-    span {
+    span,
+    app-cast-bar {
       position: absolute;
       top: 0;
       left: 0;
@@ -117,27 +128,35 @@ const LAYERS: Readonly<Record<ReplayUnit['role'] | 'dead' | 'chosen', number>> =
       outline-offset: 2px;
     }
     /*
-     * The name is under the sign. Next to the edge of the drawing, it moves to the inside. It only has an
-     * outline, because a background would hide the units that stand there.
+     * The name is under the sign, and the spell under the name. Next to the edge of the drawing, they move
+     * to the inside. They only have an outline, because a background would hide the units that stand there.
      */
-    span {
-      padding-inline: 0.25rem;
-      border-radius: 0.25rem;
-      font-size: 0.75rem;
-      line-height: 1.25;
+    span,
+    app-cast-bar {
       text-shadow:
         1px 1px var(--surface),
         1px -1px var(--surface),
         -1px 1px var(--surface),
         -1px -1px var(--surface),
         0 0 0.25rem var(--surface);
-      white-space: nowrap;
       translate: calc(var(--left) * (1cqw - 1%))
         calc(var(--top) * 1cqh + 0.5 * var(--size) + 0.25rem);
+    }
+    span {
+      padding-inline: 0.25rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    app-cast-bar {
+      margin-top: 1rem;
     }
     .first {
       z-index: 1;
       background: var(--surface);
+    }
+    span.first {
       font-weight: 700;
     }
   `,
@@ -183,6 +202,10 @@ export class UnitMarks {
       .map((mark) => ({ ...mark, isFirst: first.includes(mark.id) }))
       .filter((mark) => mark.isFirst || this.hasAllNames() || (isMain(mark) && !mark.isDead));
   });
+  /** Not the spells of everybody, because these would hide most of the names. */
+  protected readonly castMarks = computed(() =>
+    this.namedMarks().filter((mark) => mark.cast && (mark.isFirst || isMain(mark))),
+  );
 
   /** Where the pointer is on the drawing, whose size is in pixels. */
   private readonly pointer = signal<{ x: number; y: number; size: DOMRect } | undefined>(undefined);

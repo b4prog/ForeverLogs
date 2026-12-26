@@ -7,8 +7,10 @@ import {
   at,
   BOSS,
   cast,
+  castStart,
   combatantInfo,
   death,
+  FROSTBOLT,
   heal,
   hit,
   IMP,
@@ -72,10 +74,15 @@ describe('ReplayStage', () => {
     const { fixture } = harness;
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
+    /** What a screen reader finds. */
     const texts = (selector: string) =>
-      [...page.querySelectorAll(selector)].map(({ textContent }) =>
-        textContent.replace(/\s+/g, ' ').trim(),
-      );
+      [...page.querySelectorAll(selector)].map((element) => {
+        const copy = element.cloneNode(true) as Element;
+        copy.querySelectorAll('[aria-hidden=true]').forEach((hidden) => {
+          hidden.remove();
+        });
+        return copy.textContent.replace(/\s+/g, ' ').trim();
+      });
     const click = async (selector: string, position = 0) => {
       page.querySelectorAll<HTMLElement>(selector)[position]?.click();
       await fixture.whenStable();
@@ -89,6 +96,7 @@ describe('ReplayStage', () => {
         await fixture.whenStable();
       },
       label: page.querySelector('[role=img]')?.getAttribute('aria-label'),
+      isBig: page.querySelector('app-replay-stage')?.classList.contains('big'),
       time: () => texts('.time')[0],
       /** Where each sign on the drawing is. */
       signs: () =>
@@ -137,7 +145,7 @@ describe('ReplayStage', () => {
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 90%']);
     expect(page.texts('app-raid-list h3')).toEqual(['Raid 2 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
-      'Ilvara Dawnwhisper 100%',
+      'Ilvara Dawnwhisper 100% has cast Arcane Intellect',
       'Morthan Duskweaver 100%',
     ]);
     expect(page.signs()).toEqual(['sign boss 50 50', 'sign player 10 80', 'sign player 20 80']);
@@ -166,6 +174,40 @@ describe('ReplayStage', () => {
       'sign boss guess 50 50',
       'sign player guess 10 40',
     ]);
+  });
+
+  it('shows what everybody casts, also on the drawing for the boss and the chosen player', async () => {
+    const page = await render('?at=31', [
+      ...EVENTS.slice(0, -4),
+      at(130, castStart(boss)),
+      at(130.5, castStart(mage)),
+      at(131, cast(warlock, {}, { spell: '17877,"Shadowburn",32' })),
+      at(132, cast(mage, {}, { spell: FROSTBOLT })),
+      at(133, cast(boss, {}, { spell: FROSTBOLT })),
+    ]);
+    expect(page.texts('.bosses li')).toEqual(['Frost Warden 80% casting Frostbolt']);
+    expect(page.texts('app-raid-list li')).toEqual([
+      'Ilvara Dawnwhisper 50% casting Frostbolt',
+      'Morthan Duskweaver 90% has cast Shadowburn',
+    ]);
+    expect(page.texts('app-unit-marks app-cast-bar')).toEqual(['casting Frostbolt']);
+    await page.click('app-raid-list button', 1);
+    expect(page.texts('app-unit-marks app-cast-bar')).toEqual([
+      'casting Frostbolt',
+      'has cast Shadowburn',
+    ]);
+  });
+
+  it.each([
+    [10, false],
+    [11, true],
+  ])('knows that a raid of %i players needs more room: %s', async (count, isBig) => {
+    const raid = Array.from({ length: count }, (_, index) =>
+      at(100, combatantInfo(`Player-5001-0A0A0A${(index + 10).toString()}`, 1482)),
+    );
+    const page = await render('', [...raid, at(110, hit(boss, unit(IMP)))]);
+    expect(page.texts('app-raid-list li')).toHaveLength(count);
+    expect(page.isBig).toBe(isBig);
   });
 
   it('has the health of the friends of the raid next to the one of the bosses', async () => {
@@ -219,7 +261,7 @@ describe('ReplayStage', () => {
     await page.click('app-raid-list button', 1);
     expect(page.address()).toBe(`/?from=10&player=${WARLOCK}`);
     expect(page.pressed()).toEqual(['Morthan']);
-    expect(page.texts('app-unit-marks .first')).toEqual(['Morthan']);
+    expect(page.texts('app-unit-marks span.first')).toEqual(['Morthan']);
     await page.click('app-raid-list button', 0);
     expect(page.address()).toBe(`/?from=10&player=${MAGE}`);
     expect(page.pressed()).toEqual(['Ilvara']);
@@ -253,6 +295,7 @@ describe('ReplayStage', () => {
       'Enemy, with its tip at the front',
       'Dead',
       'Place not certain',
+      'Cast, full when it is done',
     ]);
   });
 
