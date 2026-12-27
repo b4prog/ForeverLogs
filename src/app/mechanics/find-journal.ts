@@ -197,20 +197,35 @@ function splitByTime<Item extends { time: number }>(
   return groups;
 }
 
-/** Finds where a death belongs: to the mechanic that killed the player, or else to the last one that they carried. */
+/** Finds where a death belongs: to the mechanic that killed the player, or else to the last one that they got. */
 function findPlace({ player, killingBlow }: Death, drafts: readonly Draft[]): Death[] | undefined {
-  const { time, spell } = killingBlow;
+  const { time, spell, source } = killingBlow;
   const killer = drafts.find(({ hits }) =>
-    hits.some((hit) => hit.player === player && hit.time === time && hit.spell.id === spell?.id),
+    hits.some(
+      (hit) =>
+        hit.player === player &&
+        hit.time === time &&
+        hit.spell.id === spell?.id &&
+        hit.source?.guid === source?.guid,
+    ),
   );
-  const carried = drafts.filter(({ starts }) =>
-    starts.some(({ unit, from, to }) => unit?.guid === player && from <= time && time <= to),
-  );
-  const draft = killer ?? carried.at(-1);
+  const draft = killer ?? findCarried(player, time, drafts);
   if (!draft || time - draft.time > MAX_LENGTH) {
     return undefined;
   }
   return killer ? draft.killed : draft.diedWithIt;
+}
+
+/**
+ * Finds the last mechanic that a player got and still carries. This is not always the last draft, because the time of
+ * a draft is when the first of its players got it.
+ */
+function findCarried(player: string, time: number, drafts: readonly Draft[]): Draft | undefined {
+  return drafts
+    .flatMap((draft) => draft.starts.map((start) => ({ draft, start })))
+    .filter(({ start: { unit, from, to } }) => unit?.guid === player && from <= time && time <= to)
+    .sort((one, other) => one.start.from - other.start.from)
+    .at(-1)?.draft;
 }
 
 function describeMechanic(draft: Draft): MechanicLine {

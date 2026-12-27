@@ -212,6 +212,12 @@ describe('findJournal', () => {
       '13, Hail, hit mage',
       '13, Pool, hit mage, killed mage',
     ]);
+    // Two enemies hit the same player at the same time, but only the second one kills.
+    const both = [strike(116, STORM_HIT, mage, boss), ...kill(116, STORM_HIT, mage, queen)];
+    expect(list([...storm(112), ...storm(115, queen), ...both])).toEqual([
+      '10, Storm, hit mage',
+      '13, Storm, hit mage, killed mage',
+    ]);
   });
 
   it('prefers the mechanic that killed a player to one that the player carried', () => {
@@ -230,6 +236,12 @@ describe('findJournal', () => {
       '2, Mark, on warlock',
       '5, Curse, on mage',
       '10, Mark, on mage, with mage',
+    ]);
+    // The line of the mark is older than the curse, but this player only got the mark after it.
+    const later = at(111, aura('APPLIED', boss, mage, CURSE));
+    expect(list([mark(110, warlock), later, mark(112), ...kill(114, 990)])).toEqual([
+      '10, Mark, on warlock mage, with mage',
+      '11, Curse, on mage',
     ]);
   });
 
