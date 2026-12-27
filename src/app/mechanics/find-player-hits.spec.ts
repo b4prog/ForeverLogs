@@ -1,3 +1,4 @@
+import { findDamageTaken } from '../combat-log/find-damage';
 import {
   at,
   BOSS,
@@ -7,13 +8,14 @@ import {
   melee,
   meleeLanded,
   NOBODY,
+  OTHER_BOSS,
   START,
   state,
   unit,
   WARLOCK,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
-import { findPlayerHits } from './find-player-hits';
+import { findAvoidableDamage, findPlayerHits } from './find-player-hits';
 import type { KnownBoss } from './mechanic';
 
 const [ICE_RAIN, FROST_BREATH] = [901, 902];
@@ -25,9 +27,17 @@ const FROST_WARDEN: KnownBoss = {
   ],
 };
 
-describe('findPlayerHits', () => {
-  const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
+const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
+function attack(spellId: number, target: string, source = boss): string {
+  return hit(source, target, {}, { spell: `${spellId.toString()},"Attack",16` });
+}
+
+function miss(spellId: number, target: string): string {
+  return `SPELL_MISSED,${boss},${target},${spellId.toString()},"Attack",16,RESIST,nil,120,ST`;
+}
+
+describe('findPlayerHits', () => {
   /** Gives when each hit came, on whom, with which spell, and whether the player could avoid it. */
   function find(...lines: string[]) {
     const { fight } = readFight(at(100, START), ...lines);
@@ -35,11 +45,6 @@ describe('findPlayerHits', () => {
       ...[time / 1000, player, spell?.id, isAvoidable],
     ]);
   }
-
-  const attack = (spellId: number, target: string) =>
-    hit(boss, target, {}, { spell: `${spellId.toString()},"Attack",16` });
-  const miss = (spellId: number, target: string) =>
-    `SPELL_MISSED,${boss},${target},${spellId.toString()},"Attack",16,RESIST,nil,120,ST`;
 
   it('knows which hits a player could avoid, also if they did no damage', () => {
     const found = find(
@@ -101,5 +106,65 @@ describe('findPlayerHits', () => {
       at(160.05, attack(ICE_RAIN, mage)),
     );
     expect(found).toEqual([[60, WARLOCK, ICE_RAIN, true]]);
+  });
+});
+
+describe('findAvoidableDamage', () => {
+  /** Gives when a player took each damage that this player could have avoided, and with which spell. */
+  function find(...lines: string[]) {
+    const { fight } = readFight(at(100, START), ...lines, at(160, KILL));
+    const found = findAvoidableDamage(fight, FROST_WARDEN, findDamageTaken(fight));
+    return [...found].map(({ time, player, spell }) => [time / 1000, player, spell?.id]);
+  }
+
+  it('only has the damage that a player could have avoided', () => {
+    const found = find(
+      at(101, attack(ICE_RAIN, mage)),
+      at(101, attack(903, mage)),
+      at(101, meleeLanded(boss, mage)),
+      at(102, miss(ICE_RAIN, mage)),
+      at(103, attack(ICE_RAIN, warlock)),
+    );
+    expect(found).toEqual([
+      [1, MAGE, ICE_RAIN],
+      [3, WARLOCK, ICE_RAIN],
+    ]);
+  });
+
+  it('knows whom the enemy attacks, even if its last attack missed', () => {
+    const found = find(
+      at(101, meleeLanded(boss, warlock)),
+      at(102, `SWING_MISSED,${boss},${mage},DODGE,nil`),
+      at(103, attack(FROST_BREATH, mage)),
+      at(103, attack(FROST_BREATH, warlock)),
+    );
+    expect(found).toEqual([[3, WARLOCK, FROST_BREATH]]);
+  });
+
+  it('blames the only player whom a frontal attack hurt, if it also came at another one', () => {
+    const found = find(
+      at(101, meleeLanded(boss, mage)),
+      at(102, miss(FROST_BREATH, mage)),
+      at(102, attack(FROST_BREATH, warlock)),
+      at(110, attack(FROST_BREATH, warlock)),
+    );
+    expect(found).toEqual([[2, WARLOCK, FROST_BREATH]]);
+  });
+
+  it('tells the same attack of two enemies apart', () => {
+    const queen = unit(OTHER_BOSS);
+    const found = find(
+      at(101, meleeLanded(boss, mage)),
+      at(101, meleeLanded(queen, warlock)),
+      at(102, attack(FROST_BREATH, mage)),
+      at(102, attack(FROST_BREATH, warlock)),
+      at(102, attack(FROST_BREATH, warlock, queen)),
+    );
+    expect(found).toEqual([[2, WARLOCK, FROST_BREATH]]);
+  });
+
+  it('has nothing if the site does not know the boss', () => {
+    const { fight } = readFight(at(100, START), at(101, attack(ICE_RAIN, mage)), at(160, KILL));
+    expect(findAvoidableDamage(fight, undefined, findDamageTaken(fight)).size).toBe(0);
   });
 });

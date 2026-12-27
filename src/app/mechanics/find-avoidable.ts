@@ -9,11 +9,11 @@ const MAX_SPREAD = 500;
 export type TakenHit = Pick<Hit, 'time' | 'player' | 'source' | 'spell' | 'environment'>;
 
 /** A frontal attack, with everybody whom it hit. */
-interface FrontalAttack<T extends TakenHit> {
+interface FrontalAttack {
   time: number;
   source: string;
   spellId: number;
-  hits: T[];
+  hits: TakenHit[];
 }
 
 /** Whether the site knows an attack of this boss that players can avoid. */
@@ -30,12 +30,13 @@ export function hasAvoidable(boss: KnownBoss | undefined): boolean {
  * if the site does not know the boss.
  *
  * A frontal attack always hits the player whom the enemy attacks, which is not a mistake. The log does not
- * tell who that is. It is the one among those hit whom the enemy hit in melee last.
+ * tell who that is. It is the one among those hit whom the enemy attacked in melee last. So the hits have to
+ * include the attacks that missed.
  */
-export function findAvoidable<T extends TakenHit>(
+export function findAvoidable(
   boss: KnownBoss | undefined,
-  hits: readonly T[],
-): ReadonlySet<T> {
+  hits: readonly TakenHit[],
+): ReadonlySet<TakenHit> {
   if (!boss) {
     return new Set();
   }
@@ -47,7 +48,7 @@ export function findAvoidable<T extends TakenHit>(
 }
 
 /** Finds the hits that nobody has to take. */
-function findForNobody<T extends TakenHit>(boss: KnownBoss, hits: readonly T[]): T[] {
+function findForNobody(boss: KnownBoss, hits: readonly TakenHit[]): TakenHit[] {
   const spells = findSpells(boss, 'all');
   const { avoidableCreatures = [] } = boss;
   return hits.filter((hit) =>
@@ -63,12 +64,9 @@ function findSpells({ mechanics }: KnownBoss, players: 'all' | 'others'): Readon
   return new Set(avoidable.flatMap(({ hits = [] }) => hits));
 }
 
-function findFrontalAttacks<T extends TakenHit>(
-  boss: KnownBoss,
-  hits: readonly T[],
-): FrontalAttack<T>[] {
+function findFrontalAttacks(boss: KnownBoss, hits: readonly TakenHit[]): FrontalAttack[] {
   const spells = findSpells(boss, 'others');
-  const attacks: FrontalAttack<T>[] = [];
+  const attacks: FrontalAttack[] = [];
   for (const hit of hits) {
     const spellId = hit.spell?.id;
     if (spellId === undefined || !spells.has(spellId)) {
@@ -87,11 +85,11 @@ function findFrontalAttacks<T extends TakenHit>(
   return attacks;
 }
 
-/** If the enemy hit none of them in melee before, this is the first one whom the attack hit. */
-function findTanked<T extends TakenHit>(
-  { time, source, hits }: FrontalAttack<T>,
-  all: readonly T[],
-): T | undefined {
+/** If the enemy attacked none of them in melee before, this is the first one whom the attack hit. */
+function findTanked(
+  { time, source, hits }: FrontalAttack,
+  all: readonly TakenHit[],
+): TakenHit | undefined {
   const players = new Set(hits.map(({ player }) => player));
   const melee = all.filter(
     (hit) =>

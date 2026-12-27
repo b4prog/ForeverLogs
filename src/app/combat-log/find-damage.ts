@@ -37,11 +37,11 @@ export function findDamageDone(fight: Fight): Hit[] {
  */
 export function findDamageTaken(fight: Fight): Hit[] {
   return fight.events.filter(isDamageTaken).flatMap((event) => {
-    const { time, source, target } = event;
-    if (!isPlayer(target.guid) || time > fight.endTime) {
+    const { source, target } = event;
+    if (!isPlayer(target.guid) || event.time > fight.endTime) {
       return [];
     }
-    return { ...readDamage(event), time: time - fight.startTime, player: target.guid, source };
+    return { ...readDamage(event), time: timeInFight(event, fight), player: target.guid, source };
   });
 }
 
