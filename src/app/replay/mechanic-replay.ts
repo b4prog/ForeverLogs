@@ -108,14 +108,7 @@ export class MechanicReplay {
     this.areas = findAreas(occurrences, boss);
     this.carried = findCarried(occurrences);
     this.hits = findHits(occurrences, fight, boss);
-    const { areas, carried, hits } = this;
-    const signs: [MechanicSign, boolean][] = [
-      ['area', areas.some(({ activeFrom }) => activeFrom < Infinity)],
-      ['comingArea', areas.some(({ from, activeFrom }) => from < activeFrom)],
-      ['carried', carried.length > 0],
-      ['hit', hits.length > 0],
-    ];
-    this.signs = new Set(signs.flatMap(([sign, isThere]) => (isThere ? [sign] : [])));
+    this.signs = this.findSigns();
   }
 
   marksAt(time: number): ShownMechanics {
@@ -125,6 +118,25 @@ export class MechanicReplay {
       carried: this.markCarried(this.carried.filter(isThere), time),
       hits: this.markHits(this.hits.filter(isThere), time),
     };
+  }
+
+  /**
+   * Looks at the drawing whenever something can appear in it: when that starts, and when the replay starts to know
+   * another unit. It never knows some of them, such as a boss whom the raid did not hurt.
+   */
+  private findSigns(): ReadonlySet<MechanicSign> {
+    const starts = [...this.areas, ...this.carried, ...this.hits].map(({ from }) => from);
+    const activeStarts = this.areas.map(({ activeFrom }) => activeFrom);
+    const times = new Set([...starts, ...activeStarts, ...this.replay.arrivals]);
+    const shown = [...times].map((time) => this.marksAt(time));
+    const areas = shown.flatMap((marks) => marks.areas);
+    const signs: [MechanicSign, boolean][] = [
+      ['area', areas.some(({ isActive }) => isActive)],
+      ['comingArea', areas.some(({ isActive }) => !isActive)],
+      ['carried', shown.some(({ carried }) => carried.length > 0)],
+      ['hit', shown.some(({ hits }) => hits.length > 0)],
+    ];
+    return new Set(signs.flatMap(([sign, isThere]) => (isThere ? [sign] : [])));
   }
 
   private markArea(timed: TimedArea, time: number): AreaMark[] {
@@ -159,7 +171,10 @@ export class MechanicReplay {
   }
 }
 
-/** What is still there when the fight ends does not end then, and does not explode. */
+/**
+ * What is still there when the fight ends does not end then, and does not explode. The end of a fight takes auras
+ * away, sometimes in the same millisecond, but what this sets off comes too late for the replay.
+ */
 function endLate(occurrence: Occurrence, duration: number): Occurrence {
   return occurrence.to < duration ? occurrence : { ...occurrence, to: Infinity };
 }
@@ -173,7 +188,7 @@ function findAreas(occurrences: readonly Occurrence[], { mechanics }: KnownBoss)
     return [...(mechanic.areas ?? []).entries()].flatMap(([position, area]) => {
       const shape = shapes.get(area);
       const middle = (area.kind === 'circle' && area.around === 'caster' ? source : unit)?.guid;
-      if (!shape || !(place ?? middle)) {
+      if (!shape) {
         return [];
       }
       const id = `${index.toString()} ${position.toString()}`;

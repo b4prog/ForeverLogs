@@ -169,8 +169,29 @@ describe('MechanicReplay', () => {
   });
 
   it('does not show an area if the log never tells where it is', () => {
-    const { areas } = read([at(105, aura('APPLIED', puddle, puddle, POOL))]);
+    const { signs, areas } = read([at(105, aura('APPLIED', puddle, puddle, POOL))]);
+    expect(signs).toEqual([]);
     expect(areas(6)).toEqual([]);
+  });
+
+  it('does not show an area around a creature that the raid never hurt', () => {
+    const { signs, areas } = read([
+      at(105, aura('APPLIED', puddle, mage, CHILL)),
+      at(106, cast(puddle, { x: 40, y: -5 })),
+    ]);
+    expect(signs).toEqual(['carried']);
+    expect(areas(6)).toEqual([]);
+  });
+
+  it('shows an area around an enemy as soon as the log tells where that enemy is', () => {
+    const imp = unit(IMP);
+    const { signs, areas } = read([
+      at(105, aura('APPLIED', imp, mage, CHILL)),
+      at(108, hit(mage, imp, { x: 10, y: 5, level: 62 })),
+    ]);
+    expect(signs).toEqual(['area', 'carried']);
+    expect(areas(7.99)).toEqual([]);
+    expect(areas(8)).toEqual([['translate(-5.00 -10.00)', true]]);
   });
 
   it('moves an area with the player who carries it', () => {
@@ -210,8 +231,11 @@ describe('MechanicReplay', () => {
     expect(areas(10.5)).toEqual([]);
   });
 
-  it('does not let a bomb explode because the fight ends', () => {
-    const { signs, areas, carried } = read([at(105, aura('APPLIED', boss, mage, BOMB))]);
+  it.each([
+    ['is still there when the fight ends', []],
+    ['goes away in the last moment of the fight', [at(160, aura('REMOVED', boss, mage, BOMB))]],
+  ])('does not let a bomb explode that %s', (_, end) => {
+    const { signs, areas, carried } = read([at(105, aura('APPLIED', boss, mage, BOMB)), ...end]);
     expect(signs).toEqual(['comingArea', 'carried']);
     expect(areas(60)).toEqual([['translate(0.00 0.00)', false]]);
     expect(carried(60)).toEqual([[MAGE, BOMB, 1, 0]]);
@@ -370,11 +394,13 @@ describe('MechanicReplay', () => {
   it('leaves out a player whose place the log never tells', () => {
     const NOBODY_SEES = 'Player-5001-0C0C0C0C';
     const hidden = unit(NOBODY_SEES);
-    const { show } = read([
+    const { signs, show } = read([
       at(100, combatantInfo(NOBODY_SEES, 1482)),
       at(105, aura('APPLIED', boss, hidden, BOMB)),
       at(105, `SPELL_MISSED,${puddle},${hidden},914,"Attack",16,IMMUNE,nil,ST`),
+      at(110, aura('REMOVED', boss, hidden, BOMB)),
     ]);
+    expect(signs).toEqual([]);
     expect(show(5)).toEqual({ areas: [], carried: [], hits: [] });
   });
 

@@ -64,6 +64,8 @@ export class Replay {
   /** When the players died. */
   readonly deaths: readonly number[];
   readonly markers: readonly GroundMarker[];
+  /** When units come, and when players come back to life. Only then, `momentOf` can start to know one. */
+  readonly arrivals: ReadonlySet<number>;
   /** The resources that anybody has at any time. */
   readonly resources: ReadonlySet<ResourceKind>;
   private readonly units: readonly { unit: Identity; track: Track; casts: CastPhase[] }[];
@@ -77,6 +79,7 @@ export class Replay {
     const classes = new Map(fight.players.map(({ guid, playerClass }) => [guid, playerClass]));
     const casts = findCastTracks(fight);
     const tracks = findTracks(fight);
+    this.arrivals = new Set(tracks.flatMap(({ lives }) => lives.map(({ start }) => start)));
     this.resources = findResources(tracks);
     this.units = tracks
       .map((track) => {
