@@ -1,13 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openReplay } from './open-replay';
 
-/** Opens the journal of the replay, at a number of seconds after the pull. */
-async function openJournal(page: Page, second?: number): Promise<void> {
-  await openReplay(page, second);
-  await page.getByRole('radio', { name: 'Journal' }).check();
-  await expect(page.locator('app-journal-list')).toBeVisible();
-}
-
 /** The time of the marked line, and whether the visitor sees all of it. */
 function readMark(page: Page): Promise<string> {
   return page.locator('app-journal-list .box').evaluate((box) => {
@@ -29,7 +22,7 @@ test('keeps what just happened in sight, unless somebody scrolls the journal whi
   };
   // The journal is longer than its place there.
   await page.setViewportSize({ width: 900, height: 600 });
-  await openJournal(page, 112);
+  await openReplay(page, 112);
   await expectMark('1:50 seen');
   await test.step('read another part, then look for another time', async () => {
     await scroll(-1000);
@@ -62,7 +55,7 @@ test('goes to the time of a line in the journal, also with the keyboard', async 
   const expectTime = (time: string) =>
     expect(slider).toHaveAttribute('aria-valuetext', new RegExp(`^${time} of 2:23`));
   await page.setViewportSize({ width: 900, height: 600 });
-  await openJournal(page);
+  await openReplay(page);
   // The button with the time covers the whole line, which a normal click would report as a mistake.
   await page.getByText('Umbral Mark on Tessa and Morthan').click({ force: true });
   await expectTime('1:19');
@@ -85,32 +78,64 @@ test('goes to the time of a line in the journal, also with the keyboard', async 
   });
 });
 
-test('has a journal that is as high as the drawing next to it', async ({ page }) => {
-  const [stage, panel, list] = ['.stage', 'app-side-panel', 'app-output-list'].map((selector) =>
-    page.locator(selector),
-  ) as [Locator, Locator, Locator];
+test('has a place for the raid and the journal in every window', async ({ page }) => {
+  const [stage, raid, journal, list] = [
+    ...['.stage', 'app-raid-list', 'app-journal-list', 'app-output-list'],
+  ].map((selector) => page.locator(selector)) as [Locator, Locator, Locator, Locator];
   const box = page.locator('app-journal-list .box');
-  /** Where something starts and ends, from the top of the page. */
+  /** The edges of something on the page. */
   const measure = async (locator: Locator) => {
-    const { y, height } = (await locator.boundingBox()) ?? { y: NaN, height: NaN };
-    return [y, y + height].map(Math.round);
+    const { x, y, width, height } = await locator.evaluate((element) => {
+      const { width, height, x, y } = element.getBoundingClientRect();
+      return { x: x + window.scrollX, y: y + window.scrollY, width, height };
+    });
+    const [left, right, top, bottom] = [x, x + width, y, y + height].map(Math.round);
+    return { left, right, top, bottom };
   };
-  await page.setViewportSize({ width: 1100, height: 500 });
-  await openJournal(page);
-  expect(await measure(panel)).toEqual(await measure(stage));
-  expect(await box.evaluate((element) => element.scrollHeight - element.clientHeight)).not.toBe(0);
-  // Below the journal, there is only the padding of the panel.
-  expect((await measure(box))[1]).toBeGreaterThan(((await measure(panel))[1] ?? NaN) - 20);
+  const isScrollable = () =>
+    box.evaluate(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await openReplay(page);
+  await expect(journal).toBeVisible();
+  await test.step('have the journal below the raid, next to the drawing', async () => {
+    const [above, below] = [await measure(raid), await measure(journal)];
+    expect([below.left, below.right]).toEqual([above.left, above.right]);
+    expect(below.top).toBe((above.bottom ?? NaN) + 16);
+    expect(above.top).toBe((await measure(stage)).top);
+    // This raid is about as high as the drawing, but the journal still has 20rem.
+    expect(below.bottom).toBe((below.top ?? NaN) + 320);
+    expect(await isScrollable()).toBe(true);
+  });
+  await test.step('minimize the raid, whose place goes to the journal', async () => {
+    await page.getByRole('button', { name: 'Minimize the raid' }).click();
+    await expect
+      .poll(async () => (await measure(journal)).bottom)
+      .toBe((await measure(stage)).bottom);
+    // Below the lines, there is only the padding of the panel.
+    expect((await measure(box)).bottom).toBe(((await measure(journal)).bottom ?? NaN) - 17);
+    expect(await isScrollable()).toBe(true);
+  });
   await test.step('choose the boss, whose damage is below the journal', async () => {
     await page.getByRole('button', { name: /^Anara Chillwind/ }).click();
     await expect(list).toBeVisible();
-    const [[top, bottom], [start, end]] = [await measure(panel), await measure(list)];
-    expect([top, end]).toEqual(await measure(stage));
-    expect(start).toBe((bottom ?? NaN) + 16);
+    const damage = await measure(list);
+    expect(damage.top).toBe(((await measure(journal)).bottom ?? NaN) + 16);
+    expect(damage.bottom).toBe((await measure(stage)).bottom);
+    await page.getByRole('button', { name: 'Show the raid' }).click();
+    await expect(raid.getByRole('listitem').first()).toBeVisible();
   });
-  await test.step('use a narrow screen', async () => {
+  await test.step('have both next to each other below the drawing', async () => {
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect.poll(async () => (await measure(raid)).top).not.toBe((await measure(stage)).top);
+    const [left, right] = [await measure(raid), await measure(journal)];
+    expect([right.top, right.bottom]).toEqual([left.top, left.bottom]);
+    expect(right.left).toBe((left.right ?? NaN) + 16);
+    expect(right.right).toBe((await measure(stage)).right);
+  });
+  await test.step('have one below the other on a phone', async () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await expect.poll(async () => (await box.boundingBox())?.height).toBe(480);
+    expect((await measure(journal)).top).toBe(((await measure(raid)).bottom ?? NaN) + 16);
     expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });

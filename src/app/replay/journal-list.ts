@@ -5,6 +5,7 @@ import {
   type ElementRef,
   inject,
   input,
+  model,
   viewChild,
 } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
@@ -16,6 +17,7 @@ import type { PhaseSpan } from '../mechanics/find-phases';
 import { countUntil } from '../shared/count-until';
 import { SpellIcon } from '../spell-icon/spell-icon';
 import { describeLine } from './describe-line';
+import { PanelHeading } from './panel-heading';
 import type { ReplayClock } from './replay-clock';
 import { ReplayLayout } from './replay-layout';
 
@@ -28,65 +30,87 @@ const LEAD = 3000;
  */
 @Component({
   selector: 'app-journal-list',
-  imports: [SpellIcon],
+  imports: [PanelHeading, SpellIcon],
+  host: { '[class.minimized]': 'isMinimized()' },
   template: `
-    @if (!occurrences()) {
-      <p>ForeverLogs does not know what this boss does yet, so this only has the deaths.</p>
-    }
-    @if (canFilter()) {
-      <label>
-        <input
-          #deadly
-          type="checkbox"
-          [checked]="layout.hasOnlyDeaths()"
-          (change)="layout.hasOnlyDeaths.set(deadly.checked)"
-        />
-        Only what cost a life
-      </label>
-    } @else if (lines().length === 0) {
-      <p>{{ occurrences() ? 'There is nothing to tell about this try.' : 'Nobody died.' }}</p>
-    }
-    <div #box class="box" (scroll)="isFollowing = isInSight()">
-      @for (chapter of shownChapters(); track chapter.id) {
-        @if (chapter.phase; as phase) {
-          <h4>
-            <button type="button" [attr.aria-describedby]="chapter.id" (click)="goTo(phase.from)">
-              {{ formatTime(phase.from / 1000) }}
-            </button>
-            <span [id]="chapter.id">{{ phase.name }}</span>
-          </h4>
-        }
-        <ol>
-          @for (line of chapter.lines; track line.id) {
-            <li [class.current]="line === current()">
-              <button
-                type="button"
-                [attr.aria-current]="line === current() || null"
-                [attr.aria-describedby]="line.id"
-                (click)="goTo(line.time)"
-              >
-                {{ formatTime(line.time / 1000) }}
-              </button>
-              <app-spell-icon [spellId]="line.spellId" />
-              <span [id]="line.id">
-                <b>{{ line.title }}</b> {{ line.detail }}{{ line.detail && line.cost && ',' }}
-                @if (line.cost) {
-                  <strong>{{ line.cost }}</strong>
-                }
-              </span>
-            </li>
-          }
-        </ol>
+    <app-panel-heading name="Journal" [(isMinimized)]="isMinimized">
+      @if (!isMinimized() && canFilter()) {
+        <label>
+          <input
+            #deadly
+            type="checkbox"
+            [checked]="layout.hasOnlyDeaths()"
+            (change)="layout.hasOnlyDeaths.set(deadly.checked)"
+          />
+          Only what cost a life
+        </label>
       }
-    </div>
+    </app-panel-heading>
+    @if (!isMinimized()) {
+      @if (!occurrences()) {
+        <p>ForeverLogs does not know what this boss does yet, so this only has the deaths.</p>
+      }
+      @if (lines().length === 0) {
+        <p>{{ occurrences() ? 'There is nothing to tell about this try.' : 'Nobody died.' }}</p>
+      }
+      <div #box class="box" (scroll)="isFollowing = isInSight()">
+        @for (chapter of shownChapters(); track chapter.id) {
+          @if (chapter.phase; as phase) {
+            <h4>
+              <button type="button" [attr.aria-describedby]="chapter.id" (click)="goTo(phase.from)">
+                {{ formatTime(phase.from / 1000) }}
+              </button>
+              <span [id]="chapter.id">{{ phase.name }}</span>
+            </h4>
+          }
+          <ol>
+            @for (line of chapter.lines; track line.id) {
+              <li [class.current]="line === current()">
+                <button
+                  type="button"
+                  [attr.aria-current]="line === current() || null"
+                  [attr.aria-describedby]="line.id"
+                  (click)="goTo(line.time)"
+                >
+                  {{ formatTime(line.time / 1000) }}
+                </button>
+                <app-spell-icon [spellId]="line.spellId" />
+                <span [id]="line.id">
+                  <b>{{ line.title }} </b>
+                  @for (part of line.detail; track $index) {
+                    <span [class.name]="part.color" [style.--class]="part.color">{{
+                      part.text
+                    }}</span>
+                  }
+                  @if (line.detail.length > 0 && line.cost.length > 0) {
+                    <span>, </span>
+                  }
+                  @for (part of line.cost; track $index) {
+                    <strong [class.name]="part.color" [style.--class]="part.color">{{
+                      part.text
+                    }}</strong>
+                  }
+                </span>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    }
   `,
   styles: `
     :host {
       display: flex;
-      flex: 1;
       flex-direction: column;
       gap: 0.5rem;
-      min-height: 0;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+    }
+    p,
+    label,
+    .box {
       font-size: 0.875rem;
       line-height: 1.375;
     }
@@ -112,7 +136,7 @@ const LEAD = 3000;
       overflow-y: auto;
       overflow-wrap: anywhere;
     }
-    /* The panel is as high as the drawing next to it, and the journal uses all of that. */
+    /* Next to the drawing, the panel already has a height, and the journal uses all of it. */
     @media (min-width: 64rem) {
       .box {
         max-height: none;
@@ -177,17 +201,25 @@ const LEAD = 3000;
     strong {
       color: var(--loss);
     }
+    /* The colors of the classes are for marks. Only with a part of the text color, all of them can be read. */
+    .name {
+      color: color-mix(in srgb, var(--class), var(--text) 25%);
+    }
   `,
 })
 export class JournalList {
   protected readonly layout = inject(ReplayLayout);
-  private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  /** Missing while the journal is minimized. */
+  private readonly box = viewChild<ElementRef<HTMLElement>>('box');
 
   readonly fight = input.required<Fight>();
   /** Missing if the site does not know the boss. */
   readonly occurrences = input<readonly Occurrence[]>();
   readonly phases = input.required<readonly PhaseSpan[]>();
   readonly clock = input.required<ReplayClock>();
+
+  /** Whether only the heading is left. */
+  readonly isMinimized = model(false);
 
   protected readonly formatTime = formatTime;
 
@@ -211,14 +243,17 @@ export class JournalList {
 
   /** Whether some of the lines cost a life, and others did not. */
   protected readonly canFilter = computed(
-    () => new Set(this.lines().map(({ cost }) => cost === '')).size > 1,
+    () => new Set(this.lines().map(({ cost }) => cost.length === 0)).size > 1,
   );
   protected readonly shownChapters = computed(() => {
     if (!this.canFilter() || !this.layout.hasOnlyDeaths()) {
       return this.chapters();
     }
     return this.chapters()
-      .map((chapter) => ({ ...chapter, lines: chapter.lines.filter(({ cost }) => cost !== '') }))
+      .map((chapter) => ({
+        ...chapter,
+        lines: chapter.lines.filter(({ cost }) => cost.length > 0),
+      }))
       .filter(({ lines }) => lines.length > 0);
   });
   private readonly shownLines = computed(() => this.shownChapters().flatMap(({ lines }) => lines));
@@ -260,26 +295,28 @@ export class JournalList {
 
   /** Does nothing for somebody who goes through the journal with the keyboard, because they would lose their place. */
   private showCurrent(): void {
-    const box = this.box().nativeElement;
-    const distance = this.measureDistance();
-    if (distance !== 0 && !box.querySelector(':focus-visible')) {
-      // A line below goes to the middle, or else the next one would already be out of sight again.
-      box.scrollTop += distance > 0 ? distance + box.clientHeight / 2 : distance;
+    const box = this.box()?.nativeElement;
+    if (box && !box.querySelector(':focus-visible')) {
+      box.scrollTop += this.measureDistance();
     }
   }
 
   /**
-   * How far the current line is below the part of the journal that the visitor sees, in whole pixels, or above it if
-   * this is negative. Before the first line, it is the same for the start of the journal.
+   * How far the journal has to scroll until the current line is in the middle, or 0 if the visitor sees that line
+   * already. At the edge, the next line would soon be out of sight. Before the first line, this is about the start of
+   * the journal.
    */
   private measureDistance(): number {
-    const box = this.box().nativeElement;
-    const line = box.querySelector('.current') ?? box.querySelector('h4, li');
-    if (!line) {
+    const box = this.box()?.nativeElement;
+    const line = box?.querySelector('.current') ?? box?.querySelector('h4, li');
+    if (!box || !line) {
       return 0;
     }
     const [seen, place] = [box.getBoundingClientRect(), line.getBoundingClientRect()];
-    const [above, below] = [place.top - seen.top, place.bottom - seen.bottom];
-    return Math.trunc(Math.min(0, above) || Math.max(0, below));
+    // The end of the journal can be below the window.
+    const end = Math.min(seen.bottom, window.innerHeight);
+    const [above, below] = [Math.trunc(place.top - seen.top), Math.trunc(place.bottom - end)];
+    // The start of a line always stays in sight, even if the line is too long for the journal.
+    return above >= 0 && below <= 0 ? 0 : Math.min(above, below + (end - seen.top) / 2);
   }
 }

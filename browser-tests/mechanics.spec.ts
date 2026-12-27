@@ -78,6 +78,7 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
       names.style.letterSpacing = '0.5em';
     });
     const box = await time.boundingBox();
+    const controls = page.locator('app-replay-controls');
     const names = ['Moon', 'Intermission', 'Shadow'];
     for (const [second, current] of [
       [70, 'Intermission'],
@@ -87,7 +88,7 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
       await time.fill((1000 * second).toString());
       await expect(time).toHaveAttribute('aria-valuetext', new RegExp(` of 2:23, ${current}$`));
       for (const name of names) {
-        await expect(page.getByText(name, { exact: true })).toBeVisible({
+        await expect(controls.getByText(name, { exact: true })).toBeVisible({
           visible: name === current,
         });
       }

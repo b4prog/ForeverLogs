@@ -1,7 +1,6 @@
 import { Component, computed, input, model } from '@angular/core';
 import { formatTime } from '../fight/time-range';
 import type { PhaseSpan } from '../mechanics/find-phases';
-import { RadioGroup, type RadioOption } from '../shared/radio-group';
 import { ROLE_COLORS } from './replay';
 import type { ReplayClock } from './replay-clock';
 import { UnitSign } from './unit-sign';
@@ -11,15 +10,12 @@ const PLAY = 'M8 5V19L19 12Z';
 const PAUSE = 'M7 5H10.5V19H7ZM13.5 5H17V19H13.5Z';
 
 /** How many times as fast as the fight the replay can be. */
-const SPEEDS: readonly RadioOption<number>[] = [0.5, 1, 2, 4].map((speed) => ({
-  value: speed,
-  name: `${speed.toString()}×`,
-}));
+const SPEEDS = [0.5, 1, 2, 4];
 
 /** Lets the visitor play a replay, go to any time of it, and change its speed. */
 @Component({
   selector: 'app-replay-controls',
-  imports: [RadioGroup, UnitSign],
+  imports: [UnitSign],
   // The pointer that holds the time can be anywhere when it goes up.
   host: {
     '(document:pointerup)': 'release($event)',
@@ -70,7 +66,20 @@ const SPEEDS: readonly RadioOption<number>[] = [0.5, 1, 2, 4].map((speed) => ({
         (keydown.arrowUp)="skip(1, $event)"
       />
     </div>
-    <app-radio-group label="Speed" [options]="speeds" [(chosen)]="clock().speed" />
+    <fieldset>
+      <legend class="visually-hidden">Speed</legend>
+      @for (speed of speeds; track speed) {
+        <label>
+          <input
+            type="radio"
+            name="speed"
+            [checked]="speed === clock().speed()"
+            (change)="clock().speed.set(speed)"
+          />
+          <span>{{ speed }}×</span>
+        </label>
+      }
+    </fieldset>
     <label class="option">
       <input
         #names
@@ -210,6 +219,40 @@ const SPEEDS: readonly RadioOption<number>[] = [0.5, 1, 2, 4].map((speed) => ({
     input:focus-visible::-moz-range-thumb {
       outline: 2px solid var(--link);
     }
+    fieldset {
+      display: flex;
+      margin: 0;
+      padding: 0;
+      border: none;
+    }
+    fieldset label {
+      position: relative;
+    }
+    fieldset span {
+      display: block;
+      position: relative;
+      padding: 0.125rem 0.5rem;
+      pointer-events: none;
+    }
+    input[type='radio'] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      border-radius: 0.375rem;
+      appearance: none;
+      cursor: pointer;
+    }
+    input[type='radio']:hover {
+      background: var(--border);
+    }
+    input[type='radio']:checked {
+      background: var(--text);
+    }
+    :checked + span {
+      color: var(--page);
+    }
     .option {
       display: flex;
       gap: 0.375rem;
@@ -220,6 +263,15 @@ const SPEEDS: readonly RadioOption<number>[] = [0.5, 1, 2, 4].map((speed) => ({
       height: 1rem;
       margin: 0;
       accent-color: var(--link);
+    }
+    /* This high contrast mode removes the background that marks the speed. */
+    @media (forced-colors: active) {
+      input[type='radio']:checked {
+        border: 2px solid;
+      }
+      :checked + span {
+        color: inherit;
+      }
     }
   `,
 })

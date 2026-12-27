@@ -1,32 +1,51 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, model, output } from '@angular/core';
+import { PanelHeading } from './panel-heading';
 import type { ReplayUnit } from './replay';
 import { UnitButton } from './unit-button';
 
 /** Lists the raid with the health, the resource and the cast of each player. The visitor can choose one of them. */
 @Component({
   selector: 'app-raid-list',
-  imports: [UnitButton],
-  host: { '[class.big]': 'players().length > 10' },
+  imports: [PanelHeading, UnitButton],
+  host: { '[class.big]': 'players().length > 10', '[class.minimized]': 'isMinimized()' },
   template: `
-    <ul>
-      @for (player of players(); track player.id) {
-        <li>
-          <app-unit-button
-            [unit]="player"
-            [isChosen]="player.id === chosen()"
-            (clicked)="clicked.emit($event)"
-          />
-        </li>
-      }
-    </ul>
+    <app-panel-heading name="Raid" [(isMinimized)]="isMinimized">
+      <p>{{ summary() }}</p>
+    </app-panel-heading>
+    @if (!isMinimized()) {
+      <div class="lines">
+        <ul>
+          @for (player of players(); track player.id) {
+            <li>
+              <app-unit-button
+                [unit]="player"
+                [isChosen]="player.id === chosen()"
+                (clicked)="clicked.emit($event)"
+              />
+            </li>
+          }
+        </ul>
+      </div>
+    }
   `,
   styles: `
-    /* The backgrounds of the lines go a bit further than what is around the list. */
     :host {
       --other-line: color-mix(in srgb, var(--surface), var(--text) 5%);
       display: block;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+    }
+    p {
+      margin: 0;
+      color: var(--text-muted);
+      text-align: right;
+    }
+    /* The backgrounds of the lines go a bit further than the heading. */
+    .lines {
       container-type: inline-size;
-      margin-inline: -0.375rem;
+      margin: 0.5rem -0.375rem 0;
     }
     /* Never more than two columns, because the bars need room for the names of spells and targets. */
     ul {
@@ -43,7 +62,7 @@ import { UnitButton } from './unit-button';
     li:nth-child(even) {
       background: var(--other-line);
     }
-    @container (min-width: 37.5rem) {
+    @container (min-width: 33rem) {
       ul {
         --columns: 2;
       }
@@ -55,8 +74,8 @@ import { UnitButton } from './unit-button';
         background: var(--other-line);
       }
     }
-    /* The same as above. This is the only way to have a large raid next to the drawing. */
     @media (min-width: 64rem) {
+      /* The same as above. This is the only way to have a large raid next to the drawing. */
       :host(.big) ul {
         --columns: 2;
       }
@@ -74,6 +93,19 @@ export class RaidList {
   /** The ID of a player. */
   readonly chosen = input<string>();
 
+  /** Whether only the heading is left. */
+  readonly isMinimized = model(false);
+
   /** The visitor clicked on the player with this ID. */
   readonly clicked = output<string>();
+
+  /** Players whom the log never shows can be alive, or dead since before the pull. */
+  protected readonly summary = computed(() => {
+    const players = this.players();
+    const others = players.filter(({ isDead }) => !isDead);
+    const alive = others.filter(({ now }) => now).length;
+    const unseen = others.length - alive;
+    const summary = `${alive.toString()} of ${players.length.toString()} alive`;
+    return unseen > 0 ? `${summary}, ${unseen.toString()} not seen` : summary;
+  });
 }

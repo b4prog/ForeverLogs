@@ -169,7 +169,7 @@ describe('ReplayStage', () => {
     expect(page.time()).toBe('0:00 / 1:00');
     // As before its first hit.
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 90%']);
-    expect(page.texts('app-side-panel header p')).toEqual(['2 of 2 alive']);
+    expect(page.texts('app-raid-list h3 + p')).toEqual(['2 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
       'Ilvara Dawnwhisper Mage 100% has cast Arcane Intellect',
       'Morthan Duskweaver Warlock 100%',
@@ -190,7 +190,7 @@ describe('ReplayStage', () => {
   it('shows who is dead, and what is left of the others', async () => {
     const page = await render('?at=20');
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 80%']);
-    expect(page.texts('app-side-panel header p')).toEqual(['1 of 2 alive']);
+    expect(page.texts('app-raid-list h3 + p')).toEqual(['1 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
       'Ilvara Dawnwhisper Mage 50%',
       'Morthan Duskweaver Warlock Dead',
@@ -371,23 +371,33 @@ describe('ReplayStage', () => {
     expect(page.texts('.bosses button')).toEqual(['Frost Warden 90%']);
   });
 
-  it('gives the place of the panel to the drawing', async () => {
+  it('gives the place of both panels to the drawing, and still does for the next try', async () => {
     const page = await render();
-    const hasClass = (name: string) => page.stage?.classList.contains(name);
-    expect(['minimized', 'journal'].map(hasClass)).toEqual([false, false]);
-    TestBed.inject(ReplayLayout).panelView.set('journal');
-    await page.click('app-side-panel header button');
-    expect(['minimized', 'journal'].map(hasClass)).toEqual([true, false]);
-    await page.click('app-side-panel header button');
-    expect(['minimized', 'journal'].map(hasClass)).toEqual([false, true]);
+    /** Whether the drawing has the place of the panels, and whether the journal is open. */
+    const layout = () =>
+      ['minimized', 'journal'].map((name) => page.stage?.classList.contains(name));
+    const [raid, journal] = ['raid', 'journal'].map(
+      (name) => () => page.click(`app-${name}-list app-panel-heading button`),
+    ) as [() => Promise<void>, () => Promise<void>];
+    expect(layout()).toEqual([false, true]);
+    await raid();
+    expect(page.texts('app-raid-list li')).toEqual([]);
+    expect(layout()).toEqual([false, true]);
+    expect(page.texts('.strip')).toEqual([]);
+    await journal();
+    expect(page.texts('app-journal-list li')).toEqual([]);
+    expect(layout()).toEqual([true, false]);
+    expect(page.texts('.strip h3')).toEqual(['Raid', 'Journal']);
+    const { isRaidMinimized, isJournalMinimized } = TestBed.inject(ReplayLayout);
+    expect([isRaidMinimized(), isJournalMinimized()]).toEqual([true, true]);
+    await raid();
+    expect(layout()).toEqual([false, false]);
   });
 
   it('has a journal, which goes to a time of the replay', async () => {
     const [encounter, auraId] = findCarried();
     const mark = at(110, aura('APPLIED', boss, mage, auraId));
     const page = await render('', [...EVENTS.slice(0, -3), mark, ...EVENTS.slice(-3)], encounter);
-    await page.click('app-side-panel [type=radio]', 1);
-    expect(page.texts('app-raid-list')).toEqual([]);
     expect(page.texts('app-journal-list li')).toEqual([
       '0:10 Arcane Intellect on Ilvara',
       '0:20 Frostbolt from Frost Warden killed Morthan',

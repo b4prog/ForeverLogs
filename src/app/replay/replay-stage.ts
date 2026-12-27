@@ -12,16 +12,17 @@ import type { Room } from '../room/room';
 import { findBox, placeIn } from '../room/room-box';
 import { RoomPlan } from '../room/room-plan';
 import { CastBar } from './cast-bar';
+import { JournalList } from './journal-list';
 import { MarkerSign } from './marker-sign';
 import { MechanicLegend } from './mechanic-legend';
 import { MechanicMarks } from './mechanic-marks';
 import { MechanicReplay } from './mechanic-replay';
 import { OutputList } from './output-list';
+import { RaidList } from './raid-list';
 import { isChoosable, Replay, ROLE_COLORS } from './replay';
 import { ReplayClock } from './replay-clock';
 import { ReplayControls } from './replay-controls';
 import { ReplayLayout } from './replay-layout';
-import { SidePanel } from './side-panel';
 import { UnitBars } from './unit-bars';
 import { UnitButton } from './unit-button';
 import { UnitMarks } from './unit-marks';
@@ -42,13 +43,14 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
   selector: 'app-replay-stage',
   imports: [
     CastBar,
+    JournalList,
     MarkerSign,
     MechanicLegend,
     MechanicMarks,
     OutputList,
+    RaidList,
     ReplayControls,
     RoomPlan,
-    SidePanel,
     UnitBars,
     UnitButton,
     UnitMarks,
@@ -57,8 +59,8 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
   providers: [PageAddress],
   host: {
     '[class.big]': 'players().length > 10',
-    '[class.minimized]': 'layout.isPanelMinimized()',
-    '[class.journal]': "!layout.isPanelMinimized() && layout.panelView() === 'journal'",
+    '[class.minimized]': 'layout.hasOnlyHeadings()',
+    '[class.journal]': '!layout.isJournalMinimized()',
     '[style.--ratio]': 'box().width / box().height',
   },
   template: `
@@ -148,15 +150,21 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
         }
       </app-room-plan>
     </div>
-    <app-side-panel
-      [players]="players()"
-      [chosen]="chosen()"
-      [fight]="fight()"
-      [occurrences]="occurrences()"
-      [phases]="phases()"
-      [clock]="clock"
-      (clicked)="choose($event)"
-    />
+    <div class="panels">
+      <app-raid-list
+        [players]="players()"
+        [chosen]="chosen()"
+        [(isMinimized)]="layout.isRaidMinimized"
+        (clicked)="choose($event)"
+      />
+      <app-journal-list
+        [fight]="fight()"
+        [occurrences]="occurrences()"
+        [phases]="phases()"
+        [clock]="clock"
+        [(isMinimized)]="layout.isJournalMinimized"
+      />
+    </div>
     @if (chosenUnit(); as unit) {
       <app-output-list [fight]="fight()" [unit]="unit" [time]="clock.time()" />
     }
@@ -234,19 +242,39 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
     .guess {
       opacity: 0.5;
     }
-    /* The drawing gets the place of the panel. */
+    /* The drawing gets the place of the panels. */
     :host(.minimized) {
       --room-height: 80vh;
     }
+    .panels {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    /* Below the drawing, the raid and the journal are next to each other if there is enough width for both. */
+    @media (width < 64rem) {
+      .panels {
+        flex-flow: row wrap;
+      }
+      .panels > * {
+        flex: 1 1 20rem;
+        min-width: 0;
+      }
+      /* A large raid needs all of the width for its two columns. */
+      :host(.big) app-raid-list,
+      .panels > .minimized {
+        flex-basis: 100%;
+      }
+    }
     /*
-     * The panel gets the width that the drawing cannot use, because the drawing is never higher than the
+     * The panels get the width that the drawing cannot use, because the drawing is never higher than the
      * screen: see RoomPlan. The controls and the bosses need some width too, whatever the room is.
      */
     @media (min-width: 64rem) {
       :host {
         --stage: max(47rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
-        grid-template-columns: minmax(0, 1fr) clamp(20rem, 100% - var(--stage) - 1rem, 28rem);
-        /* The last row gets the height that the drawing needs on top of the panel. */
+        grid-template-columns: minmax(0, 1fr) clamp(20rem, 100% - var(--stage) - 1rem, 44rem);
+        /* The last row gets the height that the drawing needs on top of the panels. */
         grid-template-rows: auto 1fr;
         align-items: start;
       }
@@ -261,23 +289,36 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
         --stage: max(42rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
         grid-template-columns: minmax(0, 1fr) clamp(28rem, 100% - var(--stage) - 1rem, 44rem);
       }
+      /* The journal can be long. It has the height that the raid leaves of the one of the drawing, and scrolls. */
+      :host(.journal) {
+        grid-template-rows: 1fr auto;
+      }
+      :host(.journal) .panels {
+        align-self: stretch;
+      }
+      :host(.journal) .panels:last-child {
+        grid-row: span 2;
+      }
+      :host(.journal) app-journal-list {
+        box-sizing: border-box;
+        flex: 1 0 20rem;
+        min-height: 0;
+      }
+      /* Only narrow strips are left of the panels, whose text goes from the top to the bottom. */
       :host(.minimized) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
-      /* The narrow strip that is left of the panel has no room below it, but the drawing has. */
+      /* Not on each strip, because Safari would then make them hundreds of pixels wide. */
+      :host(.minimized) .panels {
+        flex-direction: row;
+        writing-mode: vertical-rl;
+      }
+      :host(.minimized) .panels > * {
+        padding: 1rem 0.5rem;
+      }
+      /* There is no room below them, but below the drawing there is. */
       :host(.minimized) .stage {
         grid-row: auto;
-      }
-      /* The journal can be long. It has the height that the drawing needs anyway, and scrolls. */
-      :host(.journal) {
-        grid-template-rows: minmax(20rem, 1fr) auto;
-      }
-      :host(.journal) app-side-panel {
-        contain: size;
-        align-self: stretch;
-      }
-      :host(.journal) app-side-panel:last-child {
-        grid-row: span 2;
       }
     }
   `,

@@ -79,7 +79,7 @@ describe('JournalList', () => {
       /** The line that is marked, and what tells that to screen readers. */
       current: () => [...read('.current'), ...read('[aria-current=true]')],
       descriptions: () =>
-        [...journal.querySelectorAll('button')].flatMap((button) =>
+        [...journal.querySelectorAll('.box button')].flatMap((button) =>
           read(`#${button.getAttribute('aria-describedby') ?? ''}`),
         ),
       click: async (time: string) => {
@@ -91,10 +91,22 @@ describe('JournalList', () => {
         clock.goTo(time);
         await fixture.whenStable();
       },
+      /** The names of the players, with the color of their class. */
+      names: () =>
+        [...journal.querySelectorAll<HTMLElement>('.name')].map(
+          ({ textContent, style }) => `${textContent} ${style.getPropertyValue('--class')}`,
+        ),
       isFiltered: () => journal.querySelector('input')?.checked,
       filter: async () => {
         journal.querySelector('input')?.click();
         await fixture.whenStable();
+      },
+      /** Clicks on the button that minimizes the journal, and gives the name that it had. */
+      toggle: async () => {
+        const [name] = read('app-panel-heading button');
+        journal.querySelector<HTMLElement>('app-panel-heading button')?.click();
+        await fixture.whenStable();
+        return name;
       },
     };
   }
@@ -103,8 +115,26 @@ describe('JournalList', () => {
     const { list, read } = await render(EVENTS, FROST_WARDEN);
     expect(list()).toEqual([ICE, FIRST, SHIELD, SECOND, THIRD]);
     expect(read('h4')).toEqual([ICE, SHIELD]);
-    expect(read('strong')).toEqual(['killed Ilvara']);
+    expect(read('strong')).toEqual(['killed', 'Ilvara']);
     expect(read('p')).toEqual([]);
+  });
+
+  it('has each player in the color of their class', async () => {
+    const { names } = await render(EVENTS, FROST_WARDEN);
+    const [mageName, warlockName] = ['Ilvara var(--mage)', 'Morthan var(--warlock)'];
+    expect(names()).toEqual([mageName, warlockName, mageName, mageName]);
+  });
+
+  it('only keeps its heading while it is minimized', async () => {
+    const { list, read, isFiltered, toggle, goTo, current } = await render(EVENTS, FROST_WARDEN);
+    expect(await toggle()).toBe('Minimize the journal');
+    expect([list(), read('p'), isFiltered()]).toEqual([[], [], undefined]);
+    expect(read('h3')).toEqual(['Journal']);
+    await goTo(25_000);
+    expect(await toggle()).toBe('Show the journal');
+    expect(list()).toHaveLength(5);
+    expect(isFiltered()).toBe(false);
+    expect(current()).toEqual([SECOND, '0:25']);
   });
 
   it('describes each time to screen readers', async () => {
@@ -170,11 +200,11 @@ describe('JournalList', () => {
 
     afterEach(() => {
       vi.restoreAllMocks();
+      vi.unstubAllGlobals();
     });
 
-    /** The box has place for 3 rows of 10 pixels, because jsdom has no layout. Tells how far it is scrolled. */
-    async function renderLong() {
-      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(30);
+    /** The box has 30 pixels, which is enough for 3 rows. This has to tell where they are: jsdom has no layout. */
+    async function renderLong(rowHeight = 10) {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
@@ -182,20 +212,23 @@ describe('JournalList', () => {
         const row = [...(list?.querySelectorAll('h4, li') ?? [])].indexOf(this);
         return row < 0
           ? new DOMRect(0, 0, 100, 30)
-          : new DOMRect(0, 10 * row - (list?.scrollTop ?? 0), 100, 10);
+          : new DOMRect(0, rowHeight * row - (list?.scrollTop ?? 0), 100, rowHeight);
       });
-      const { fixture, journal, filter } = await render(BLASTS, FROST_WARDEN);
+      const { fixture, journal, filter, toggle } = await render(BLASTS, FROST_WARDEN);
       const clock = { time: signal(0), jumps: signal(0) };
       fixture.componentRef.setInput('clock', clock);
       const [box] = [...journal.querySelectorAll('.box')] as [Element];
       const [button] = [...box.querySelectorAll('button')] as [HTMLButtonElement];
+      /** Tells how far the box is scrolled then. Unlike a browser, jsdom scrolls beyond the start. */
       const goOn = async (second: number) => {
         clock.time.set(1000 * second);
         await fixture.whenStable();
-        return box.scrollTop;
+        return Math.max(0, box.scrollTop);
       };
       return {
-        ...{ goOn, button },
+        ...{ goOn, button, toggle },
+        /** The box is another one after the visitor minimized the journal. */
+        measure: () => journal.querySelector('.box')?.scrollTop,
         goTo: (second: number) => {
           clock.jumps.update((count) => count + 1);
           return goOn(second);
@@ -214,10 +247,41 @@ describe('JournalList', () => {
     it('keeps the current line in sight', async () => {
       const { goOn, goTo } = await renderLong();
       expect([await goOn(0), await goOn(9)]).toEqual([0, 0]);
-      // A line below the others goes to the middle, so that the next one is in sight too.
+      // A line that is out of sight goes to the middle, so that the next one is in sight too.
       expect([await goOn(15), await goOn(21), await goOn(27)]).toEqual([25, 25, 45]);
+      expect([await goTo(15), await goTo(9)]).toEqual([25, 15]);
       // Before the first line, this is the start.
-      expect([await goTo(3), await goTo(1)]).toEqual([10, 0]);
+      expect(await goTo(1)).toBe(0);
+    });
+
+    it('keeps the start of a line in sight that is longer than half of the journal', async () => {
+      const { goOn, scroll } = await renderLong(20);
+      expect(await goOn(15)).toBe(60);
+      scroll(60);
+      expect([await goOn(21), await goOn(27)]).toEqual([80, 100]);
+    });
+
+    it('goes on after a line that is longer than the journal', async () => {
+      const { goOn, scroll } = await renderLong(40);
+      expect(await goOn(15)).toBe(120);
+      scroll(120);
+      expect(await goOn(21)).toBe(160);
+    });
+
+    it('keeps the current line above the end of the window', async () => {
+      vi.stubGlobal('innerHeight', 20);
+      const { goOn } = await renderLong();
+      expect([await goOn(3), await goOn(9), await goOn(15)]).toEqual([0, 20, 20]);
+      expect(await goOn(21)).toBe(40);
+    });
+
+    it('shows the current line to somebody who opens the journal again', async () => {
+      const { goOn, toggle, measure } = await renderLong();
+      await goOn(27);
+      await toggle();
+      expect(measure()).toBeUndefined();
+      await toggle();
+      expect(measure()).toBe(45);
     });
 
     it('stays where the visitor reads until the replay comes there', async () => {
@@ -257,7 +321,7 @@ describe('JournalList', () => {
       const { goOn, filter } = await renderLong();
       await goOn(46);
       // Only the heading is above the line then.
-      expect([await filter(), await filter()]).toEqual([10, 75]);
+      expect([await filter(), await filter()]).toEqual([5, 75]);
     });
   });
 
