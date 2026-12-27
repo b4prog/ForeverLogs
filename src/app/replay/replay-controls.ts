@@ -160,11 +160,11 @@ const SPEEDS = [0.5, 1, 2, 4];
     .done {
       border-color: var(--accent);
     }
-    /* Below the handle. */
+    /* Below the handle. Both colors reach a contrast of 3 on the surface. */
     .phase {
       position: absolute;
       top: calc(50% + 0.5625rem);
-      border-top: 4px solid var(--border);
+      border-top: 4px solid color-mix(in srgb, var(--text-muted) 70%, var(--surface));
     }
     .phase:nth-of-type(even) {
       border-color: var(--text-muted);
