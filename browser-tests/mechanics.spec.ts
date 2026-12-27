@@ -74,7 +74,6 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
   await test.step('hide the mechanics, then show them again', async () => {
     const address = page.url();
     const legend = page.getByText('Hurts whoever stands in it');
-    const all = await signs.innerHTML();
     await page.getByLabel('Show mechanics').uncheck();
     await expect(signs).toHaveCount(0);
     await expect(legend).toHaveCount(0);
@@ -82,7 +81,8 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
     await expect(page).toHaveURL(address);
     await page.getByLabel('Show mechanics').check();
     await expect(legend).toBeVisible();
-    expect(await signs.innerHTML()).toBe(all);
+    await expect(signs.locator('.chosen')).toHaveCount(1);
+    await expectPlaces();
   });
   await test.step('use a narrow screen', async () => {
     await page.setViewportSize({ width: 320, height: 800 });
