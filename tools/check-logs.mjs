@@ -5,10 +5,10 @@
 // it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
-import { glob } from 'node:fs/promises';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
+import { findLogs } from './find-fights.mjs';
 import { MechanicsCheck } from './mechanics-check.mjs';
 import './run-typescript.mjs';
 
@@ -58,7 +58,7 @@ let storedMegabytes = 0;
 let seconds = 0;
 let tries = 0;
 let kills = 0;
-for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
+for await (const log of findLogs(folder)) {
   console.log(log);
   console.log('   pull   time  damage done  damage taken    healing  deaths');
   const file = await openAsBlob(join(folder, log));
@@ -328,16 +328,22 @@ function showsAuras(unit, raid) {
   return raid.has(guid) || isPet(guid) || (isCreature(guid) && !isControlledByPlayer(unit));
 }
 
-/** A shield is there when it absorbs damage. An aura that somebody removes or breaks ends then. */
+/**
+ * A shield is there when it absorbs damage, and so is an aura that a dispel could not remove. An aura that
+ * somebody removes or breaks ends then.
+ */
 function contradicts(event, auras, time) {
   const hasNone = (spell, isRight) =>
     !auras.some(
       (aura) =>
         aura.spell.id === spell.id && aura.target.guid === event.target.guid && isRight(aura),
     );
+  const isThere = ({ from, to }) => from <= time && time <= to;
   switch (event.kind) {
     case 'absorb':
-      return hasNone(event.shield, ({ from, to }) => from <= time && time <= to);
+      return hasNone(event.shield, isThere);
+    case 'dispelFailed':
+      return hasNone(event.aura, isThere);
     case 'dispel':
       return hasNone(event.removedAura, (aura) => shrinksAt(aura, time));
     case 'auraBroken':

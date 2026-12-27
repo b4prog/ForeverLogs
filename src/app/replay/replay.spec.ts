@@ -122,6 +122,30 @@ describe('Replay', () => {
     expect(read(25_000)).toBeUndefined();
   });
 
+  it('tells where a unit was at any time, but not one that is not in the replay', () => {
+    const fight = replay(
+      at(100, combatantInfo(MAGE, 1482)),
+      at(101, cast(mage, { x: 10, y: 20 })),
+      at(103, cast(mage, { x: 20, y: 20 })),
+      at(103, hit(mage, unit(WOLF, '0x1112'), { x: 5, y: 5 })),
+    );
+    expect(fight.momentOf(MAGE, 2000)).toMatchObject({ x: 15, y: 20, isGuess: false });
+    expect(fight.momentOf(MAGE, 20_000)).toMatchObject({ x: 20, y: 20, isGuess: true });
+    expect(fight.momentOf(WOLF, 3000)).toBeUndefined();
+    expect(fight.momentOf(WARLOCK, 3000)).toBeUndefined();
+  });
+
+  it('tells when units come, and when a player comes back to life', () => {
+    const { arrivals } = replay(
+      at(100, combatantInfo(MAGE, 1482)),
+      at(101, cast(mage)),
+      at(110, hit(mage, unit(IMP), { level: 62 })),
+      at(120, death(mage)),
+      at(130, cast(mage)),
+    );
+    expect(arrivals).toEqual(new Set([0, 10_000, 30_000]));
+  });
+
   it('knows which resources there are', () => {
     const { resources } = replay(
       at(101, cast(mage, { power: '0,10,100,0' })),

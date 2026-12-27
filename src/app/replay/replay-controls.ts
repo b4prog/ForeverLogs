@@ -63,7 +63,7 @@ const SPEEDS = [0.5, 1, 2, 4];
         </label>
       }
     </fieldset>
-    <label class="names">
+    <label class="option">
       <input
         #names
         type="checkbox"
@@ -72,6 +72,17 @@ const SPEEDS = [0.5, 1, 2, 4];
       />
       All names
     </label>
+    @if (canHaveMechanics()) {
+      <label class="option">
+        <input
+          #mechanics
+          type="checkbox"
+          [checked]="hasMechanics()"
+          (change)="hasMechanics.set(mechanics.checked)"
+        />
+        Show mechanics
+      </label>
+    }
   `,
   styles: `
     :host {
@@ -198,12 +209,12 @@ const SPEEDS = [0.5, 1, 2, 4];
     :checked + span {
       color: var(--page);
     }
-    .names {
+    .option {
       display: flex;
       gap: 0.375rem;
       align-items: center;
     }
-    .names input {
+    .option input {
       width: 1rem;
       height: 1rem;
       margin: 0;
@@ -225,6 +236,9 @@ export class ReplayControls {
   /** When the players died, in milliseconds after the pull. */
   readonly deaths = input.required<readonly number[]>();
   readonly hasAllNames = model.required<boolean>();
+  /** Whether the drawing has something to show of the mechanics of the boss at any time. */
+  readonly canHaveMechanics = input.required<boolean>();
+  readonly hasMechanics = model.required<boolean>();
 
   protected readonly play = PLAY;
   protected readonly pause = PAUSE;

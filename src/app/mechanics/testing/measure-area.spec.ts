@@ -25,7 +25,7 @@ describe('findTargets', () => {
   }
 
   function hit(time: number, player: string, id = FROST_NOVA): MechanicHit {
-    return { time, player, spell: { id, name: 'Frost Nova', school: 16 } };
+    return { time, player, spell: { id, name: 'Frost Nova', school: 16 }, isAvoidable: false };
   }
 
   function unit(guid: string) {
@@ -116,6 +116,21 @@ describe('findTargets', () => {
     const hits = [hit(11_000, MAGE), hit(15_000, MAGE, ICE_BURST)];
     const area = { ...CIRCLE, hits: [ICE_BURST] };
     expect(findTargets(tracks, occur(hits), area)).toHaveLength(1);
+  });
+
+  it('leaves out the player whom the enemy attacks with a frontal attack', () => {
+    const tracks = [
+      stand(BOSS, { x: 0, y: 0 }),
+      stand(MAGE, { x: 2, y: 0 }),
+      stand(WARLOCK, { x: 6, y: 0 }),
+      stand(PRIEST, { x: 30, y: 0 }),
+    ];
+    const hits = [hit(11_000, MAGE), { ...hit(11_000, WARLOCK), isAvoidable: true }];
+    const breath = occur(hits, { mechanic: { name: 'Frost Breath', avoidableBy: 'others' } });
+    expect(summarize(findTargets(tracks, breath, CIRCLE))).toEqual([
+      [6, true],
+      [30, false],
+    ]);
   });
 
   it('leaves out the dead, and players whose place the log does not tell', () => {

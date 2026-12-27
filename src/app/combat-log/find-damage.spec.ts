@@ -254,6 +254,11 @@ describe('findDamageTaken', () => {
       { time: 60_000, player: MAGE },
     ]);
   });
+
+  it('counts a hit from just before the pull as at the pull', () => {
+    const lines = [at(100, START), at(99.999, hit(boss, mage)), at(160, KILL)];
+    expect(findDamageTaken(readFight(...lines).fight)).toMatchObject([{ time: 0, player: MAGE }]);
+  });
 });
 
 describe('findDamageByEnemy', () => {

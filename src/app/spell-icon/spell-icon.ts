@@ -4,8 +4,8 @@ import { SpellIconStore } from './spell-icon-store';
 import { WowheadPicture } from './wowhead-picture';
 
 /**
- * Shows the icon of a spell, whose name has to be next to it. The picture comes from Wowhead. Until it is
- * there, and for what has none, this shows a sign of our own.
+ * Shows the icon of a spell, whose name has to be next to it, except on the drawing of a replay. The picture
+ * comes from Wowhead. Until it is there, and for what has none, this shows a sign of our own.
  */
 @Component({
   selector: 'app-spell-icon',

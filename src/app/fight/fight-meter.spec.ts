@@ -668,6 +668,19 @@ describe('FightMeter', () => {
       expect(page.note()[0]).toMatch(/^Avoidable damage is .+ blocked or resisted\.$/);
     });
 
+    it('knows whom the dragon was attacking, even if its last attack missed', async () => {
+      const dodge = at(152.5, `SWING_MISSED,${boss},${warlock},DODGE,nil`);
+      const page = await open('?ability=avoidable', [
+        ...AVOIDABLE_EVENTS.slice(0, -2),
+        dodge,
+        ...AVOIDABLE_EVENTS.slice(-2),
+      ]);
+      expect(page.rows()).toEqual([
+        ['Ilvara Dawnwhisper Mage', '900'],
+        ['Morthan Duskweaver Warlock', '70'],
+      ]);
+    });
+
     it('still tells the abilities apart', async () => {
       const page = await open('?ability=avoidable');
       await page.follow('Morthan Duskweaver');

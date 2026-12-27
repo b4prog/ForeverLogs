@@ -243,12 +243,19 @@ export interface EnergizeEvent extends SpellEvent {
 /** The target lost mana, rage, energy or another power. */
 export interface DrainEvent extends SpellEvent {
   kind: 'drain';
-  type: 'SPELL_DRAIN';
+  type: 'SPELL_DRAIN' | 'SPELL_LEECH';
   /** The target. */
   state: UnitState;
+  /** What the target lost. */
   amount: number;
   /** As in `EnergizeEvent`. */
   powerType: number;
+  /**
+   * What the source got for it, which can be more than `amount`. There is no `EnergizeEvent` for it. This is
+   * always 0 for `SPELL_DRAIN`.
+   */
+  gained: number;
+  /** Of the target. */
   maxPower: number;
 }
 
@@ -345,6 +352,13 @@ export interface DispelEvent extends SpellEvent {
   type: 'SPELL_DISPEL';
   removedAura: Spell;
   auraType: AuraType;
+}
+
+/** The source could not remove an aura from the target, which keeps it. */
+export interface DispelFailedEvent extends SpellEvent {
+  kind: 'dispelFailed';
+  type: 'SPELL_DISPEL_FAILED';
+  aura: Spell;
 }
 
 export interface InterruptEvent extends SpellEvent {
@@ -534,6 +548,7 @@ export type LogEvent =
   | AuraEvent
   | AuraBrokenEvent
   | DispelEvent
+  | DispelFailedEvent
   | InterruptEvent
   | SummonEvent
   | CreateEvent

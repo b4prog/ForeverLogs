@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import {
   at,
+  aura,
   BOSS,
   cast,
   castStart,
@@ -25,6 +26,7 @@ import {
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { goBack } from '../fight/testing/go-back';
+import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 import { ReplayLayout } from './replay-layout';
 import { ReplayStage } from './replay-stage';
 import { UnitMarks } from './unit-marks';
@@ -53,8 +55,9 @@ describe('ReplayStage', () => {
   ];
 
   /** Opens this address after the one of the start, which the back button goes to. */
-  async function render(address = '', events = EVENTS) {
-    const { fight } = readFight(at(100, START), ...events, at(160.5, KILL));
+  async function render(address = '', events = EVENTS, encounter = 3999) {
+    const [start, kill] = [START, KILL].map((line) => line.replace('3999', encounter.toString()));
+    const { fight } = readFight(at(100, start ?? ''), ...events, at(160.5, kill ?? ''));
 
     @Component({
       imports: [ReplayStage],
@@ -88,8 +91,27 @@ describe('ReplayStage', () => {
       page.querySelectorAll<HTMLElement>(selector)[position]?.click();
       await fixture.whenStable();
     };
+    const options = () => [...page.querySelectorAll<HTMLElement>('.option')];
     return {
       ...{ texts, click },
+      /** The names of the checkboxes. */
+      options: () => options().map(({ textContent }) => textContent.trim()),
+      clickOption: async (name: string) => {
+        options()
+          .find(({ textContent }) => textContent.trim() === name)
+          ?.click();
+        await fixture.whenStable();
+      },
+      /** How many areas, and how many marks of players the drawing has. */
+      mechanics: () =>
+        ['.areas g', '.mark'].map(
+          (selector) => page.querySelectorAll(`app-room-plan .plan ${selector}`).length,
+        ),
+      /** Whether each ring around a player who carries something is the one of the chosen player. */
+      rings: () =>
+        [...page.querySelectorAll('app-room-plan .plan .carried')].map(({ classList }) =>
+          classList.contains('chosen'),
+        ),
       address: () => decodeURIComponent(TestBed.inject(Router).url),
       clickOnDrawing: async (id: string) => {
         const marks = fixture.debugElement.query(By.directive(UnitMarks));
@@ -359,7 +381,7 @@ describe('ReplayStage', () => {
   it('names everybody if the visitor wants that', async () => {
     const page = await render('?at=5');
     expect(page.texts('app-unit-marks span')).toEqual(['Frost Warden']);
-    await page.click('[type=checkbox]');
+    await page.clickOption('All names');
     expect(page.texts('app-unit-marks span')).toEqual([
       ...['Frost Warden', 'Imp', 'Ilvara', 'Morthan'],
     ]);
@@ -406,4 +428,80 @@ describe('ReplayStage', () => {
     expect(page.markers()).toBe(0);
     expect(page.texts('.signs li')).not.toContain('Raid marker');
   });
+
+  it('shows the mechanics of a boss that the site knows, until the visitor hides them', async () => {
+    const [encounter, poolId, hitId] = findPool();
+    const pool = unit('Creature-0-5001-3052-41-250009-00004D5E72');
+    const attack = { spell: `${hitId.toString()},"Attack",32` };
+    const page = await render(
+      `?at=11&player=${MAGE}`,
+      [
+        ...EVENTS.slice(0, -3),
+        at(110, aura('APPLIED', pool, pool, poolId)),
+        at(110, cast(pool, { x: 20, y: 30 })),
+        at(110.5, hit(pool, mage, {}, attack)),
+      ],
+      encounter,
+    );
+    expect(page.options()).toEqual(['All names', 'Show mechanics']);
+    // The area has an icon, and the player has rays.
+    expect(page.mechanics()).toEqual([1, 2]);
+    expect(page.texts('app-mechanic-legend li')).toEqual(['Hurts whoever stands in it', 'Is hit']);
+    const others = () => [page.time(), page.address(), page.pressed(), page.signs()];
+    const before = others();
+    await page.clickOption('Show mechanics');
+    expect(page.mechanics()).toEqual([0, 0]);
+    expect(page.texts('app-mechanic-legend li')).toEqual([]);
+    expect(others()).toEqual(before);
+    await page.clickOption('Show mechanics');
+    expect(page.mechanics()).toEqual([1, 2]);
+    await page.slideTo(12_000);
+    expect(page.mechanics()).toEqual([1, 1]);
+  });
+
+  it('knows which of the players who carry something the visitor chose', async () => {
+    const [encounter, auraId] = findCarried();
+    const auras = [mage, warlock].map((player) => at(110, aura('APPLIED', boss, player, auraId)));
+    const page = await render('?at=11', [...EVENTS.slice(0, -3), ...auras], encounter);
+    expect(page.rings()).toEqual([false, false]);
+    await page.clickOnDrawing(WARLOCK);
+    expect(page.rings()).toEqual([true, false]);
+    await page.clickOnDrawing(MAGE);
+    expect(page.rings()).toEqual([false, true]);
+  });
+
+  it.each([
+    ['of other bosses', 3999],
+    ['that did not happen', findPool()[0]],
+  ])('does not offer mechanics %s', async (_, encounter) => {
+    const page = await render('?at=20', EVENTS, encounter);
+    expect(page.options()).toEqual(['All names']);
+    expect(page.texts('app-mechanic-legend, app-mechanic-marks')).toEqual([]);
+  });
 });
+
+/** Finds a boss with something on the ground: the IDs of the encounter, of its aura, and of its damage. */
+function findPool(): [encounter: number, aura: number, hit: number] {
+  for (const [encounter, { mechanics }] of KNOWN_BOSSES) {
+    for (const { signal, hits = [], areas } of mechanics) {
+      const [auraId, hitId] = [signal?.spells[0], hits[0]];
+      if (signal?.kind === 'ground' && areas && auraId && hitId) {
+        return [encounter, auraId, hitId];
+      }
+    }
+  }
+  throw new Error('No boss has something on the ground');
+}
+
+/** Finds a boss with something that players carry: the IDs of the encounter and of its aura. */
+function findCarried(): [encounter: number, aura: number] {
+  for (const [encounter, { mechanics }] of KNOWN_BOSSES) {
+    for (const { signal } of mechanics) {
+      const auraId = signal?.spells[0];
+      if (signal?.kind === 'aura' && signal.on === 'player' && auraId) {
+        return [encounter, auraId];
+      }
+    }
+  }
+  throw new Error('No boss has something that players carry');
+}

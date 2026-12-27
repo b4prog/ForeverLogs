@@ -145,6 +145,17 @@ describe('findDispels', () => {
     ]);
   });
 
+  it('does not count a dispel that failed', () => {
+    const cleanse = `${warlock},${mage},4987,"Cleanse",2,11597,"Sunder Armor",1`;
+    const dispels = find(
+      at(110, debuff('APPLIED', boss, mage)),
+      at(112, `SPELL_DISPEL_FAILED,${cleanse}`),
+      at(114, dispel(warlock, mage)),
+      at(114, debuff('REMOVED', boss, mage)),
+    );
+    expect(summarize(dispels)).toEqual([[MAGE, 10, 14, 'dispelled']]);
+  });
+
   it('tells two auras apart that end together', () => {
     const [first, second] = [boss, unit(BOSS.replace('5E6F', '5E72'))];
     const dispels = find(

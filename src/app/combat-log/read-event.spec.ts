@@ -269,17 +269,21 @@ describe('readEvent', () => {
     });
   });
 
-  it('reads SPELL_DRAIN', () => {
-    const fields = `SPELL_DRAIN,${BOSS},${MAGE},${FROSTBOLT},${MAGE_STATE},750,0,0,6813`;
-    expect(read(fields)).toEqual({
+  it.each([
+    ['SPELL_DRAIN', 0],
+    ['SPELL_LEECH', 1500],
+  ])('reads %s', (type, gained) => {
+    const amounts = `750,0,${gained.toString()},6813`;
+    expect(read(`${type},${BOSS},${MAGE},${FROSTBOLT},${MAGE_STATE},${amounts}`)).toEqual({
       kind: 'drain',
-      type: 'SPELL_DRAIN',
+      type,
       source: boss,
       target: mage,
       spell: frostbolt,
       state: mageState,
       amount: 750,
       powerType: 0,
+      gained,
       maxPower: 6813,
     });
   });
@@ -370,6 +374,16 @@ describe('readEvent', () => {
         ...spellUse,
         removedAura: { id: 1289531, name: 'Blooming Rot', school: 32 },
         auraType: 'DEBUFF',
+      });
+    });
+
+    it('reads SPELL_DISPEL_FAILED', () => {
+      const end = '1289531,"Blooming Rot",32';
+      expect(read(`SPELL_DISPEL_FAILED,${MAGE},${BOSS},${FROSTBOLT},${end}`)).toEqual({
+        kind: 'dispelFailed',
+        type: 'SPELL_DISPEL_FAILED',
+        ...spellUse,
+        aura: { id: 1289531, name: 'Blooming Rot', school: 32 },
       });
     });
   });

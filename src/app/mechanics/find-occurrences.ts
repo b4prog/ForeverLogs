@@ -1,26 +1,17 @@
 import type { Fight } from '../combat-log/fight';
 import { type AuraSpan, findAuras, type Step } from '../combat-log/find-auras';
 import { type Cast, findCasts, type Interrupt } from '../combat-log/find-casts';
-import { timeInFight } from '../combat-log/hit';
 import type { Place, Spell, Unit } from '../combat-log/log-event';
 import { isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
-import type { KnownBoss, Mechanic, Signal } from './mechanic';
+import { findPlayerHits, type PlayerHit } from './find-player-hits';
+import type { KnownBoss, Mechanic, MechanicArea, Signal } from './mechanic';
 
 /** In milliseconds. How long after its end, or after its last hit, a mechanic can still hit somebody. */
 const MAX_DELAY = 5000;
 
-/**
- * A mechanic hit a player. This also counts if a shield absorbed all of it or if the player resisted it,
- * because the player was still in its way.
- */
-export interface MechanicHit {
-  /** In milliseconds after the pull. */
-  time: number;
-  /** The GUID of the player. */
-  player: string;
-  /** Who did it. Missing if the log does not tell. */
-  source?: Unit;
+/** A mechanic hit a player. It always has a spell. */
+export interface MechanicHit extends PlayerHit {
   spell: Spell;
 }
 
@@ -56,6 +47,11 @@ export interface Occurrence {
   interrupt?: Interrupt;
 }
 
+/** Whether a hit is one of those that an area of its mechanic is about. */
+export function isHitOf({ hits }: MechanicArea, { spell }: MechanicHit): boolean {
+  return hits?.includes(spell.id) ?? true;
+}
+
 /** An occurrence that still gets its hits. */
 interface Found extends Omit<Occurrence, 'mechanic'> {
   hits: MechanicHit[];
@@ -73,29 +69,21 @@ interface Findings {
 }
 
 /** Finds each time that a mechanic of the boss happened in a fight, in the order of time. */
-export function findOccurrences(fight: Fight, { mechanics }: KnownBoss): Occurrence[] {
+export function findOccurrences(fight: Fight, boss: KnownBoss): Occurrence[] {
   const findings = {
     duration: fight.endTime - fight.startTime,
     auras: findAuras(fight),
     casts: findCasts(fight),
-    hits: findHits(fight),
+    hits: findPlayerHits(fight, boss).filter(isOfSpell),
     places: findFirstPlaces(fight),
   };
-  return mechanics
+  return boss.mechanics
     .flatMap((mechanic) => findTimes(mechanic, findings))
     .sort((occurrence, other) => occurrence.from - other.from);
 }
 
-/** Leaves out what comes after the end, as `findDamageTaken` does. */
-function findHits(fight: Fight): MechanicHit[] {
-  return fight.events.flatMap((event) => {
-    const isHit = event.kind === 'damage' || event.kind === 'miss';
-    if (!isHit || !event.spell || !isPlayer(event.target.guid) || event.time > fight.endTime) {
-      return [];
-    }
-    const { source, target, spell } = event;
-    return { time: timeInFight(event, fight), player: target.guid, source, spell };
-  });
+function isOfSpell(hit: PlayerHit): hit is MechanicHit {
+  return hit.spell !== undefined;
 }
 
 function findFirstPlaces({ events }: Fight): ReadonlyMap<string, Place> {

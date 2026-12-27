@@ -10,11 +10,10 @@ describe('ReplayControls', () => {
       () => new ReplayClock(signal(duration), signal(duration / 4)),
     );
     const fixture = TestBed.createComponent(ReplayControls);
-    Object.entries({ clock, deaths: [], hasAllNames: false, ...inputs }).forEach(
-      ([name, value]) => {
-        fixture.componentRef.setInput(name, value);
-      },
-    );
+    const defaults = { deaths: [], hasAllNames: false, canHaveMechanics: true, hasMechanics: true };
+    Object.entries({ clock, ...defaults, ...inputs }).forEach(([name, value]) => {
+      fixture.componentRef.setInput(name, value);
+    });
     await fixture.whenStable();
     const controls = fixture.nativeElement as HTMLElement;
     const find = (selector: string) => {
@@ -26,6 +25,10 @@ describe('ReplayControls', () => {
     };
     const slider = find('[type=range]') as HTMLInputElement;
     const radios = [...controls.querySelectorAll<HTMLInputElement>('[type=radio]')];
+    const findOption = (name: string) =>
+      [...controls.querySelectorAll('label')]
+        .find(({ textContent }) => textContent.trim() === name)
+        ?.querySelector('input');
     const act = async (action: () => void) => {
       action();
       await fixture.whenStable();
@@ -43,14 +46,16 @@ describe('ReplayControls', () => {
       ),
       speeds: () => radios.map(({ checked, labels }) => [labels?.[0]?.textContent.trim(), checked]),
       hasAllNames: () => fixture.componentInstance.hasAllNames(),
-      hasTick: () => (find('[type=checkbox]') as HTMLInputElement).checked,
+      hasMechanics: () => fixture.componentInstance.hasMechanics(),
+      /** Whether the checkbox with this name is on. Missing if it is not there. */
+      hasTick: (name: string) => findOption(name)?.checked,
       toggle: () =>
         act(() => {
           find('button').click();
         }),
-      check: (input: string) =>
+      check: (name: string) =>
         act(() => {
-          find(input).click();
+          findOption(name)?.click();
         }),
       chooseSpeed: (position: number) =>
         act(() => {
@@ -164,10 +169,34 @@ describe('ReplayControls', () => {
 
   it('shows or hides all names', async () => {
     const { hasAllNames, hasTick, check } = await render({ hasAllNames: true });
-    expect(hasTick()).toBe(true);
-    await check('[type=checkbox]');
-    expect([hasTick(), hasAllNames()]).toEqual([false, false]);
-    await check('[type=checkbox]');
-    expect([hasTick(), hasAllNames()]).toEqual([true, true]);
+    expect(hasTick('All names')).toBe(true);
+    await check('All names');
+    expect([hasTick('All names'), hasAllNames()]).toEqual([false, false]);
+    await check('All names');
+    expect([hasTick('All names'), hasAllNames()]).toEqual([true, true]);
+  });
+
+  it('shows or hides the mechanics of the boss, and leaves the names as they are', async () => {
+    const { hasMechanics, hasAllNames, hasTick, check } = await render();
+    expect(hasTick('Show mechanics')).toBe(true);
+    await check('Show mechanics');
+    expect([hasTick('Show mechanics'), hasMechanics(), hasAllNames()]).toEqual([
+      ...[false, false, false],
+    ]);
+    await check('Show mechanics');
+    expect([hasTick('Show mechanics'), hasMechanics(), hasAllNames()]).toEqual([
+      ...[true, true, false],
+    ]);
+  });
+
+  it('has no tick if the mechanics are already hidden when it appears', async () => {
+    const { hasTick } = await render({ hasMechanics: false });
+    expect(hasTick('Show mechanics')).toBe(false);
+  });
+
+  it('does not offer mechanics if the drawing has none', async () => {
+    const { hasTick } = await render({ canHaveMechanics: false });
+    expect(hasTick('Show mechanics')).toBeUndefined();
+    expect(hasTick('All names')).toBe(false);
   });
 });
