@@ -14,6 +14,11 @@ describe('KNOWN_BOSSES', () => {
     }
   });
 
+  it.each(BOSSES)('has one phase of %s that starts with the pull, if any', (_, { phases = [] }) => {
+    const atPull = phases.filter(({ start }) => !start);
+    expect(atPull).toHaveLength(Math.min(phases.length, 1));
+  });
+
   it('has the breath of Onyxia from its first to its last piece', () => {
     const breath = KNOWN_BOSSES.get(1084)?.mechanics.find(({ name }) => name === 'Breath');
     expect(breath?.hits).toEqual(expect.arrayContaining([17086, 17097]));

@@ -5,6 +5,7 @@ import type { ResourceKind } from '../combat-log/track';
 import { isPlayer } from '../combat-log/unit';
 import { PageAddress } from '../fight/page-address';
 import { measureFight, readRange } from '../fight/time-range';
+import { findPhases } from '../mechanics/find-phases';
 import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 import type { Room } from '../room/room';
 import { findBox, placeIn } from '../room/room-box';
@@ -91,6 +92,7 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
         <app-replay-controls
           [clock]="clock"
           [deaths]="replay().deaths"
+          [phases]="phases()"
           [(hasAllNames)]="hasAllNames"
           [canHaveMechanics]="mechanics() !== undefined"
           [(hasMechanics)]="hasMechanics"
@@ -331,9 +333,13 @@ export class ReplayStage {
   );
   protected readonly hasAllNames = signal(false);
 
+  /** Missing if the site does not know the boss. */
+  private readonly knownBoss = computed(() => KNOWN_BOSSES.get(this.fight().encounterId));
+  protected readonly phases = computed(() => findPhases(this.fight(), this.knownBoss()));
+
   /** Missing if the drawing never has anything to show of them, such as for a boss that the site does not know. */
   protected readonly mechanics = computed(() => {
-    const boss = KNOWN_BOSSES.get(this.fight().encounterId);
+    const boss = this.knownBoss();
     const mechanics = boss && new MechanicReplay(this.fight(), boss, this.replay());
     return mechanics?.signs.size ? mechanics : undefined;
   });

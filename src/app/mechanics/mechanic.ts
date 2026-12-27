@@ -79,11 +79,30 @@ export interface Mechanic {
   areas?: readonly MechanicArea[];
 }
 
+/** What starts a phase, each time that it happens. A spell and a creature have their ID here. */
+export type PhaseStart =
+  /** An enemy gets the aura, loses it, or starts to cast the spell and finishes that. */
+  | { kind: 'auraStart' | 'auraEnd' | 'cast'; spell: number }
+  /** The creature deals or takes damage for the first time. */
+  | { kind: 'joins'; creature: string }
+  /** The last of these creatures dies. */
+  | { kind: 'dead'; creatures: readonly string[] };
+
+/** A part of a fight in which a boss does other things than before. It goes on until another one starts. */
+export interface Phase {
+  /** In English, because the log has no name for it. */
+  name: string;
+  /** Missing for the phase that starts with the pull. */
+  start?: PhaseStart;
+}
+
 /** What the site knows about a boss. */
 export interface KnownBoss {
   /** In English, as the game calls the encounter. Visitors see the name that the log has. */
   name: string;
   mechanics: readonly Mechanic[];
+  /** If something else starts a phase when it comes back, both have the same name. */
+  phases?: readonly Phase[];
   /** The creatures that nobody has to be hit by in melee, by their ID. */
   avoidableCreatures?: readonly string[];
 }

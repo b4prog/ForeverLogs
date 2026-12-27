@@ -70,4 +70,13 @@ export const PRIESTESS_OF_THE_ECLIPSE: KnownBoss = {
     // In the middle of the Singularity.
     { name: 'Gravity Well', hits: [1294928], avoidableBy: 'all' },
   ],
+  phases: [
+    { name: 'Moon' },
+    // As long as she has her Astral Bulwark.
+    { name: 'Intermission', start: { kind: 'auraStart', spell: 1271632 } },
+    { name: 'Shadow', start: { kind: 'auraEnd', spell: 1271632 } },
+    { name: 'Singularity', start: { kind: 'cast', spell: 1293989 } },
+    // Lunar Fire. Nothing else tells that she is back in this phase after the Singularity.
+    { name: 'Moon', start: { kind: 'cast', spell: 1270650 } },
+  ],
 };

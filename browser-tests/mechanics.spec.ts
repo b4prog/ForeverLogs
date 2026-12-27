@@ -84,6 +84,28 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
     await expect(signs.locator('.chosen')).toHaveCount(1);
     await expectPlaces();
   });
+  await test.step('go through the phases, while the slider stays where it is', async () => {
+    // Other bosses have phases with a longer name.
+    await page.locator('.names').evaluate((names) => {
+      names.style.letterSpacing = '0.5em';
+    });
+    const box = await time.boundingBox();
+    const names = ['Moon', 'Intermission', 'Shadow'];
+    for (const [second, current] of [
+      [70, 'Intermission'],
+      [20, 'Moon'],
+      [TIME, 'Shadow'],
+    ] as const) {
+      await time.fill((1000 * second).toString());
+      await expect(time).toHaveAttribute('aria-valuetext', new RegExp(` of 2:23, ${current}$`));
+      for (const name of names) {
+        await expect(page.getByText(name, { exact: true })).toBeVisible({
+          visible: name === current,
+        });
+      }
+      expect(await time.boundingBox()).toEqual(box);
+    }
+  });
   await test.step('use a narrow screen', async () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await expectPlaces();
