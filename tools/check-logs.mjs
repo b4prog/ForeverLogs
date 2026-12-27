@@ -328,16 +328,22 @@ function showsAuras(unit, raid) {
   return raid.has(guid) || isPet(guid) || (isCreature(guid) && !isControlledByPlayer(unit));
 }
 
-/** A shield is there when it absorbs damage. An aura that somebody removes or breaks ends then. */
+/**
+ * A shield is there when it absorbs damage, and so is an aura that a dispel could not remove. An aura that
+ * somebody removes or breaks ends then.
+ */
 function contradicts(event, auras, time) {
   const hasNone = (spell, isRight) =>
     !auras.some(
       (aura) =>
         aura.spell.id === spell.id && aura.target.guid === event.target.guid && isRight(aura),
     );
+  const isThere = ({ from, to }) => from <= time && time <= to;
   switch (event.kind) {
     case 'absorb':
-      return hasNone(event.shield, ({ from, to }) => from <= time && time <= to);
+      return hasNone(event.shield, isThere);
+    case 'dispelFailed':
+      return hasNone(event.aura, isThere);
     case 'dispel':
       return hasNone(event.removedAura, (aura) => shrinksAt(aura, time));
     case 'auraBroken':

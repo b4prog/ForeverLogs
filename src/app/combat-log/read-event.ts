@@ -3,6 +3,7 @@ import type {
   AuraType,
   CombatantInfoEvent,
   DamageEvent,
+  DrainEvent,
   EnchantEvent,
   EnergizeEvent,
   Environment,
@@ -123,16 +124,8 @@ const READERS: { readonly [T in EventType]: Reader<T> } = {
   }),
   SPELL_ENERGIZE: readEnergize,
   SPELL_PERIODIC_ENERGIZE: readEnergize,
-  SPELL_DRAIN: (head, fields) => ({
-    ...head,
-    kind: 'drain',
-    ...readSpellUse(fields),
-    state: readState(fields),
-    amount: fields.number(),
-    powerType: fields.number(),
-    // Always 0.
-    maxPower: fields.skip(1).number(),
-  }),
+  SPELL_DRAIN: readDrain,
+  SPELL_LEECH: readDrain,
   SPELL_CAST_START: (head, fields) => ({
     ...head,
     kind: 'castStart',
@@ -180,6 +173,12 @@ const READERS: { readonly [T in EventType]: Reader<T> } = {
     ...readSpellUse(fields),
     removedAura: readSpell(fields),
     auraType: fields.oneOf(AURA_TYPES),
+  }),
+  SPELL_DISPEL_FAILED: (head, fields) => ({
+    ...head,
+    kind: 'dispelFailed',
+    ...readSpellUse(fields),
+    aura: readSpell(fields),
   }),
   SPELL_INTERRUPT: (head, fields) => ({
     ...head,
@@ -441,6 +440,19 @@ function readEnergize(head: Head<EnergizeEvent['type']>, fields: LogFields): Ene
     amount: fields.number(),
     overenergize: fields.number(),
     powerType: fields.number(),
+    maxPower: fields.number(),
+  };
+}
+
+function readDrain(head: Head<DrainEvent['type']>, fields: LogFields): DrainEvent {
+  return {
+    ...head,
+    kind: 'drain',
+    ...readSpellUse(fields),
+    state: readState(fields),
+    amount: fields.number(),
+    powerType: fields.number(),
+    gained: fields.number(),
     maxPower: fields.number(),
   };
 }
