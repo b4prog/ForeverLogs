@@ -1,8 +1,9 @@
 import type { Fight } from '../combat-log/fight';
-import { findAvoidable, hasAvoidable } from '../combat-log/find-avoidable';
 import { findDamageDone, findDamageTaken } from '../combat-log/find-damage';
 import { findHealing, findHealingTaken } from '../combat-log/find-healing';
 import type { Hit } from '../combat-log/hit';
+import { findAvoidable, hasAvoidable } from '../mechanics/find-avoidable';
+import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 import { formatPercentage, formatWhole } from './format-number';
 import type { HitGroup } from './group-hits';
 import type { MeterColumn } from './meter-table';
@@ -48,8 +49,8 @@ export interface AbilitySet {
 const AVOIDABLE: AbilitySet = {
   id: 'avoidable',
   name: 'Avoidable damage',
-  isKnown: ({ encounterId }) => hasAvoidable(encounterId),
-  find: ({ encounterId }, hits) => findAvoidable(encounterId, hits),
+  isKnown: ({ encounterId }) => hasAvoidable(KNOWN_BOSSES.get(encounterId)),
+  find: ({ encounterId }, hits) => findAvoidable(KNOWN_BOSSES.get(encounterId), hits),
   note: 'Avoidable damage is what players do not take if they stand and move well. A frontal attack does not count for the player whom the enemy was attacking. Damage that depends on others, such as on their distance, a dispel or an interrupt, does not count either.',
 };
 
