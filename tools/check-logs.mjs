@@ -5,10 +5,10 @@
 // it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
-import { glob } from 'node:fs/promises';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
+import { findLogs } from './find-fights.mjs';
 import { MechanicsCheck } from './mechanics-check.mjs';
 import './run-typescript.mjs';
 
@@ -58,7 +58,7 @@ let storedMegabytes = 0;
 let seconds = 0;
 let tries = 0;
 let kills = 0;
-for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
+for await (const log of findLogs(folder)) {
   console.log(log);
   console.log('   pull   time  damage done  damage taken    healing  deaths');
   const file = await openAsBlob(join(folder, log));
