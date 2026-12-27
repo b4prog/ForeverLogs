@@ -403,7 +403,10 @@ export interface EnchantEvent extends UnitEvent {
 }
 
 interface Death {
-  /** Whether the target only looks dead, as a hunter does with Feign Death. */
+  /**
+   * Whether the target only looks dead, as a hunter does with Feign Death. Some enemies do so too, long before
+   * they die.
+   */
   feigned: boolean;
 }
 

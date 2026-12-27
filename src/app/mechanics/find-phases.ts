@@ -88,6 +88,7 @@ function findLastDeath(fight: Fight, creatures: readonly string[]): number[] {
   const deaths = new Map(
     fight.events
       .filter((event) => event.kind === 'death')
+      .filter(({ feigned }) => !feigned)
       .map((event) => [creatureId(event.target.guid), timeInFight(event, fight)]),
   );
   const times = creatures.flatMap((creature) => deaths.get(creature) ?? []);

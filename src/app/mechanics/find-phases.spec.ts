@@ -153,9 +153,10 @@ describe('findPhases', () => {
     ]);
   });
 
-  it('waits until the last of several creatures is dead', () => {
-    expect(find(at(120, death(imp)))).toEqual([['Ice', 0, 60]]);
-    expect(find(at(120, death(imp)), at(130, death(queen)))).toEqual([
+  it('waits until the last of several creatures is dead and not only looks dead', () => {
+    const lines = [at(120, death(imp)), at(125, death(queen, { feigned: true }))];
+    expect(find(...lines)).toEqual([['Ice', 0, 60]]);
+    expect(find(...lines, at(130, death(queen)))).toEqual([
       ['Ice', 0, 30],
       ['Alone', 30, 60],
     ]);
