@@ -89,18 +89,28 @@ export class MechanicsCheck {
   }
 }
 
-/** Lists the phases in the order in which they came. */
+/** Lists the phases in the order of time. One that comes back in a try has a line for each time. */
 function describePhases(tries) {
-  const starts = tries.flatMap((phases) => phases.map((phase, index) => ({ ...phase, index })));
-  const groups = Map.groupBy(starts, ({ name, index }) => `${index} ${name}`);
+  const groups = Map.groupBy(
+    tries.flatMap(numberPhases),
+    ({ name, number }) => `${name} ${number}`,
+  );
   return [...groups.values()]
-    .sort(([one], [other]) => one.index - other.index)
-    .map((group) => {
-      const times = group.map(({ from }) => from / 1000);
-      const [first, last] = [Math.min(...times), Math.max(...times)].map(formatTime);
+    .map((group) => ({ name: group[0].name, starts: group.map(({ from }) => from / 1000) }))
+    .sort((one, other) => Math.min(...one.starts) - Math.min(...other.starts))
+    .map(({ name, starts }) => {
+      const [first, last] = [Math.min(...starts), Math.max(...starts)].map(formatTime);
       const range = first === last ? first : `${first} to ${last}`;
-      return `${group.length.toString().padStart(7)}  ${group[0].name}: ${range}`;
+      return `${starts.length.toString().padStart(7)}  ${name}: ${range}`;
     });
+}
+
+/** Gives each phase of a try a number: 1 for the first Moon and 2 for the second one, whatever came in between. */
+function numberPhases(phases) {
+  return phases.map((phase, index) => {
+    const before = phases.slice(0, index).filter(({ name }) => name === phase.name);
+    return { ...phase, number: before.length + 1 };
+  });
 }
 
 /** Nobody should take a missing complaint about the names for a proof that they are right. */
