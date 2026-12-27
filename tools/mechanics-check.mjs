@@ -1,0 +1,153 @@
+// Compares what the site knows about the bosses with the fights of some logs, for `check-logs.mjs`.
+import './run-typescript.mjs';
+
+const { findTracks } = await import('../src/app/combat-log/find-tracks');
+const { findOccurrences } = await import('../src/app/mechanics/find-occurrences');
+const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
+const { findTargets, measureEdge, measureFit } =
+  await import('../src/app/mechanics/testing/measure-area');
+
+/** The size of an area is wrong if less of the hits are inside, or less of the other players outside. */
+const MIN_PART = 0.9;
+
+/** It is too large if less of the hits are close to its edge. */
+const MIN_PART_AT_EDGE = 0.05;
+
+/** With fewer hits or fewer other players, nothing tells whether a size is right. */
+const MIN_PLAYERS = 10;
+
+export class MechanicsCheck {
+  /** What the logs have about the mechanics of each boss, by the ID of the encounter. */
+  #findings = new Map();
+
+  /** Does nothing for a boss that the site does not know. */
+  add(fight) {
+    const boss = KNOWN_BOSSES.get(fight.encounterId);
+    if (!boss) {
+      return;
+    }
+    const findings = this.#findings.get(fight.encounterId) ?? boss.mechanics.map(createFinding);
+    this.#findings.set(fight.encounterId, findings);
+    const tracks = findTracks(fight);
+    const occurrences = findOccurrences(fight, boss);
+    for (const finding of findings) {
+      const found = occurrences.filter(({ mechanic }) => mechanic === finding.mechanic);
+      finding.count += found.filter(({ isStopped }) => !isStopped).length;
+      // The names in this repository are in English, and the log tells its language with the name of the boss.
+      if (fight.name === boss.name) {
+        finding.names.push(...found.flatMap(findNames));
+      }
+      for (const { area, targets } of finding.sizes) {
+        found.forEach((occurrence) => {
+          targets.push(...findTargets(tracks, occurrence, area));
+        });
+      }
+    }
+  }
+
+  /** Lists how often each mechanic happened, with the sizes, and the bosses that the logs do not have. */
+  describe() {
+    const missing = [...KNOWN_BOSSES].filter(([encounterId]) => !this.#findings.has(encounterId));
+    return [
+      'How often each mechanic happened, and how well its size tells whom it hit:',
+      ...[...this.#findings].flatMap(([encounterId, findings]) => [
+        `  ${KNOWN_BOSSES.get(encounterId).name}${describeLanguage(findings)}`,
+        ...findings.flatMap(({ mechanic, count, sizes }) => [
+          `${count.toString().padStart(7)}  ${mechanic.name}`,
+          ...sizes.map((size) => `         ${describeSize(size)}`),
+        ]),
+      ]),
+      `Without a try in these logs: ${missing.map(([, { name }]) => name).join(', ') || 'none'}`,
+    ];
+  }
+
+  /** Gives each problem with how many times it was found. */
+  findProblems() {
+    return [...this.#findings].flatMap(([encounterId, findings]) => {
+      const { name } = KNOWN_BOSSES.get(encounterId);
+      return findings.flatMap((finding) => [
+        ...findWrongNames(finding, name),
+        ...findWrongSizes(finding, name),
+      ]);
+    });
+  }
+}
+
+/** Nobody should take a missing complaint about the names for a proof that they are right. */
+function describeLanguage(findings) {
+  const hasNames = findings.some(({ names }) => names.length > 0);
+  return hasNames ? '' : ', without an English name in these logs to compare';
+}
+
+function createFinding(mechanic) {
+  const sizes = (mechanic.areas ?? []).map((area) => ({ area, targets: [] }));
+  return { mechanic, count: 0, names: [], sizes };
+}
+
+/**
+ * Finds what the log calls the spells of the signal, or those of the hits if there is no signal. It gives each
+ * name once, also if several hits of this time have it.
+ */
+function findNames({ mechanic, spell, hits }) {
+  const spells = mechanic.signal?.spells ?? mechanic.hits ?? [];
+  const found = [spell, ...hits.map((hit) => hit.spell)].filter(({ id }) => spells.includes(id));
+  return [...new Set(found.map(({ name }) => name))];
+}
+
+function findWrongNames({ mechanic, names }, boss) {
+  const wrong = names.filter((name) => name !== mechanic.name);
+  const others = [...new Set(wrong)].join(' or ');
+  return wrong.length > 0
+    ? [[`Times that ${mechanic.name} of ${boss} is called ${others}`, wrong.length]]
+    : [];
+}
+
+function findWrongSizes({ mechanic, sizes }, boss) {
+  return sizes
+    .filter(isWrong)
+    .map(({ area, targets }) => [
+      `Hits that do not agree with the size of ${mechanic.name} of ${boss}, ${describeArea(area)}`,
+      countTargets(targets).hits,
+    ]);
+}
+
+function isWrong({ area, targets }) {
+  const { inside, outside } = measureFit(area, targets);
+  const isTooLarge = measureEdge(area, targets) < MIN_PART_AT_EDGE;
+  return canTell(targets) && (Math.min(inside, outside) < MIN_PART || isTooLarge);
+}
+
+function canTell(targets) {
+  const { hits, others } = countTargets(targets);
+  return Math.min(hits, others) >= MIN_PLAYERS;
+}
+
+function countTargets(targets) {
+  const hits = targets.filter(({ isHit }) => isHit).length;
+  return { hits, others: targets.length - hits };
+}
+
+function describeSize({ area, targets }) {
+  const { hits, others } = countTargets(targets);
+  if (!canTell(targets)) {
+    return `${describeArea(area)}: too few to tell, with ${hits} hit and ${others} not`;
+  }
+  const { inside, outside } = measureFit(area, targets);
+  return [
+    `${describeArea(area)}: ${toPercent(inside)} of ${hits} hits inside`,
+    `${toPercent(measureEdge(area, targets))} close to the edge`,
+    `${toPercent(outside)} of ${others} others outside`,
+  ].join(', ');
+}
+
+function toPercent(part) {
+  return `${Math.floor(100 * part)}%`;
+}
+
+function describeArea(area) {
+  if (area.kind === 'cone') {
+    return `up to ${area.reach} yards and ${area.angle}° to each side`;
+  }
+  const middle = area.around === 'caster' ? ' around the caster' : '';
+  return `up to ${area.radius} yards${middle}${area.isOnlyAtEnd ? ' at the end' : ''}`;
+}

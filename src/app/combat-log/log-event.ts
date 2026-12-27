@@ -75,6 +75,9 @@ export interface UnitState {
   level: number;
 }
 
+/** Where a unit is, and where it looks. */
+export type Place = Pick<UnitState, 'x' | 'y' | 'facing'>;
+
 export type AuraType = 'BUFF' | 'DEBUFF';
 
 export type Environment = 'Drowning' | 'Falling' | 'Fatigue' | 'Fire' | 'Lava' | 'Slime';

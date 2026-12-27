@@ -1,6 +1,14 @@
 import type { Fight } from './fight';
 import { findAuthor, timeInFight } from './hit';
-import type { CastEvent, CastStartEvent, InterruptEvent, LogEvent, Spell, Unit } from './log-event';
+import type {
+  CastEvent,
+  CastStartEvent,
+  InterruptEvent,
+  LogEvent,
+  Place,
+  Spell,
+  Unit,
+} from './log-event';
 import { historyAtPull, type LogHistory } from './log-history';
 import { isCreature, isFriendly, isPlayer } from './unit';
 
@@ -32,6 +40,8 @@ export interface Cast {
   source?: Unit;
   /** Missing for a spell without a target, and for a cast that was not finished. */
   target?: Unit;
+  /** Where the caster was when the cast was finished. Missing for a cast that was not. */
+  place?: Place;
   spell: Spell;
   /** A channel that somebody interrupts was already finished, because the log has it at its start. */
   interrupt?: Interrupt;
@@ -156,7 +166,9 @@ class CastFinder {
     }
     const cast = this.findStarted(track, spell, time) ?? this.addCast(event, state.guid, time);
     if (cast) {
-      Object.assign(cast, { time, to: time, target, isFinished: true });
+      const { x, y, facing } = state;
+      const place: Place = { x, y, facing };
+      Object.assign(cast, { time, to: time, target, place, isFinished: true });
       this.last.set(track, cast);
       this.close(track, cast);
     }

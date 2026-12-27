@@ -123,7 +123,7 @@ function findGap({ end, samples }: Life, time: number): Gap | undefined {
 }
 
 /** The shorter way from one direction to another, in radians. */
-function findTurn(from: number, to: number): number {
+export function findTurn(from: number, to: number): number {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 

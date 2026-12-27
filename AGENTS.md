@@ -44,10 +44,11 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 ## Bosses
 
-- `src/app/mechanics/` has a file for each boss with the attacks that players can avoid, and `mechanic.ts` explains what belongs there. Like `src/app/combat-log/`, it has to work in Node, so it must not use Angular or the DOM.
+- `src/app/mechanics/` has a file for each boss with its mechanics, and `mechanic.ts` explains what belongs there. `find-occurrences.ts` finds each time that one of them happened in a fight. Like `src/app/combat-log/`, all of this has to work in Node, so it must not use Angular or the DOM.
 - Take the strategy from a guide that appeared after the raid opened, not from the Classic version of a boss.
-- The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log.
+- The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log: `make boss-spells BOSS=3341` lists what the enemies of a boss did in the local logs.
 - Look at a clean kill. An attack that hits everybody there is not avoidable.
+- After a change to a boss, run `make check-logs`. It compares the names of its mechanics with the local logs, and the size of each area with where everybody stood when it hit somebody. Never add an area that it cannot confirm.
 - Test the logic with an invented boss, so that a corrected ID never breaks a test.
 
 ## Spell icons
