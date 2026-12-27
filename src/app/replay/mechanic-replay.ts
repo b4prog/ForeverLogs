@@ -2,7 +2,7 @@ import type { Fight } from '../combat-log/fight';
 import type { Step } from '../combat-log/find-auras';
 import type { Place } from '../combat-log/log-event';
 import type { Moment } from '../combat-log/track';
-import { findOccurrences, isHitOf, type Occurrence } from '../mechanics/find-occurrences';
+import { isHitOf, type Occurrence } from '../mechanics/find-occurrences';
 import { findPlayerHits } from '../mechanics/find-player-hits';
 import type { KnownBoss, MechanicArea } from '../mechanics/mechanic';
 import { type AreaShape, drawArea, placeArea } from './draw-area';
@@ -100,14 +100,14 @@ export class MechanicReplay {
   /** In the order of time. */
   private readonly hits: readonly TimedHit[];
 
-  constructor(fight: Fight, boss: KnownBoss, replay: Replay) {
-    const occurrences = findOccurrences(fight, boss)
+  constructor(fight: Fight, boss: KnownBoss, occurrences: readonly Occurrence[], replay: Replay) {
+    const finished = occurrences
       .filter(({ isStopped }) => !isStopped)
       .map((occurrence) => endLate(occurrence, replay.duration));
     this.replay = replay;
-    this.areas = findAreas(occurrences, boss);
-    this.carried = findCarried(occurrences);
-    this.hits = findHits(occurrences, fight, boss);
+    this.areas = findAreas(finished, boss);
+    this.carried = findCarried(finished);
+    this.hits = findHits(finished, fight, boss);
     this.signs = this.findSigns();
   }
 

@@ -5,6 +5,7 @@ import type { ResourceKind } from '../combat-log/track';
 import { isPlayer } from '../combat-log/unit';
 import { PageAddress } from '../fight/page-address';
 import { measureFight, readRange } from '../fight/time-range';
+import { findOccurrences } from '../mechanics/find-occurrences';
 import { findPhases } from '../mechanics/find-phases';
 import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 import type { Room } from '../room/room';
@@ -16,11 +17,11 @@ import { MechanicLegend } from './mechanic-legend';
 import { MechanicMarks } from './mechanic-marks';
 import { MechanicReplay } from './mechanic-replay';
 import { OutputList } from './output-list';
-import { RaidList } from './raid-list';
 import { isChoosable, Replay, ROLE_COLORS } from './replay';
 import { ReplayClock } from './replay-clock';
 import { ReplayControls } from './replay-controls';
 import { ReplayLayout } from './replay-layout';
+import { SidePanel } from './side-panel';
 import { UnitBars } from './unit-bars';
 import { UnitButton } from './unit-button';
 import { UnitMarks } from './unit-marks';
@@ -45,9 +46,9 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
     MechanicLegend,
     MechanicMarks,
     OutputList,
-    RaidList,
     ReplayControls,
     RoomPlan,
+    SidePanel,
     UnitBars,
     UnitButton,
     UnitMarks,
@@ -56,7 +57,8 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
   providers: [PageAddress],
   host: {
     '[class.big]': 'players().length > 10',
-    '[class.minimized]': 'isRaidMinimized()',
+    '[class.minimized]': 'layout.isPanelMinimized()',
+    '[class.journal]': "!layout.isPanelMinimized() && layout.panelView() === 'journal'",
     '[style.--ratio]': 'box().width / box().height',
   },
   template: `
@@ -146,10 +148,13 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
         }
       </app-room-plan>
     </div>
-    <app-raid-list
+    <app-side-panel
       [players]="players()"
       [chosen]="chosen()"
-      [(isMinimized)]="isRaidMinimized"
+      [fight]="fight()"
+      [occurrences]="occurrences()"
+      [phases]="phases()"
+      [clock]="clock"
       (clicked)="choose($event)"
     />
     @if (chosenUnit(); as unit) {
@@ -229,19 +234,19 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
     .guess {
       opacity: 0.5;
     }
-    /* The drawing gets the place of the raid. */
+    /* The drawing gets the place of the panel. */
     :host(.minimized) {
       --room-height: 80vh;
     }
     /*
-     * The raid gets the width that the drawing cannot use, because the drawing is never higher than the
+     * The panel gets the width that the drawing cannot use, because the drawing is never higher than the
      * screen: see RoomPlan. The controls and the bosses need some width too, whatever the room is.
      */
     @media (min-width: 64rem) {
       :host {
         --stage: max(47rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
         grid-template-columns: minmax(0, 1fr) clamp(20rem, 100% - var(--stage) - 1rem, 28rem);
-        /* The last row gets the height that the drawing needs on top of the raid. */
+        /* The last row gets the height that the drawing needs on top of the panel. */
         grid-template-rows: auto 1fr;
         align-items: start;
       }
@@ -259,16 +264,27 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       :host(.minimized) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
-      /* The narrow strip that is left of the raid has no room below it, but the drawing has. */
+      /* The narrow strip that is left of the panel has no room below it, but the drawing has. */
       :host(.minimized) .stage {
         grid-row: auto;
+      }
+      /* The journal can be long. It has the height that the drawing needs anyway, and scrolls. */
+      :host(.journal) {
+        grid-template-rows: minmax(20rem, 1fr) auto;
+      }
+      :host(.journal) app-side-panel {
+        contain: size;
+        align-self: stretch;
+      }
+      :host(.journal) app-side-panel:last-child {
+        grid-row: span 2;
       }
     }
   `,
 })
 export class ReplayStage {
   private readonly address = inject(PageAddress);
-  protected readonly isRaidMinimized = inject(ReplayLayout).isRaidMinimized;
+  protected readonly layout = inject(ReplayLayout);
 
   readonly fight = input.required<Fight>();
   readonly room = input.required<Room>();
@@ -336,12 +352,20 @@ export class ReplayStage {
   /** Missing if the site does not know the boss. */
   private readonly knownBoss = computed(() => KNOWN_BOSSES.get(this.fight().encounterId));
   protected readonly phases = computed(() => findPhases(this.fight(), this.knownBoss()));
+  /** Each time that a mechanic happened. Missing if the site does not know the boss. */
+  protected readonly occurrences = computed(() => {
+    const boss = this.knownBoss();
+    return boss && findOccurrences(this.fight(), boss);
+  });
 
   /** Missing if the drawing never has anything to show of them, such as for a boss that the site does not know. */
   protected readonly mechanics = computed(() => {
-    const boss = this.knownBoss();
-    const mechanics = boss && new MechanicReplay(this.fight(), boss, this.replay());
-    return mechanics?.signs.size ? mechanics : undefined;
+    const [boss, occurrences] = [this.knownBoss(), this.occurrences()];
+    if (!boss || !occurrences) {
+      return undefined;
+    }
+    const mechanics = new MechanicReplay(this.fight(), boss, occurrences, this.replay());
+    return mechanics.signs.size > 0 ? mechanics : undefined;
   });
   protected readonly hasMechanics = signal(true);
   protected readonly shownMechanics = computed(() =>

@@ -1,4 +1,4 @@
-import { Component, computed, input, model, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import type { ReplayUnit } from './replay';
 import { UnitButton } from './unit-button';
 
@@ -6,70 +6,27 @@ import { UnitButton } from './unit-button';
 @Component({
   selector: 'app-raid-list',
   imports: [UnitButton],
-  host: { '[class.big]': 'players().length > 10', '[class.minimized]': 'isMinimized()' },
+  host: { '[class.big]': 'players().length > 10' },
   template: `
-    <header>
-      <h3>
-        Raid <span>{{ summary() }}</span>
-      </h3>
-      <button type="button" class="toggle" (click)="isMinimized.set(!isMinimized())">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M2 3H14V13H2ZM10 3V13" />
-          @if (!isMinimized()) {
-            <path class="filled" d="M10 3H14V13H10Z" />
-          }
-        </svg>
-        <span class="visually-hidden">{{ isMinimized() ? 'Show' : 'Minimize' }} the raid</span>
-      </button>
-    </header>
-    @if (!isMinimized()) {
-      <div class="lines">
-        <ul>
-          @for (player of players(); track player.id) {
-            <li>
-              <app-unit-button
-                [unit]="player"
-                [isChosen]="player.id === chosen()"
-                (clicked)="clicked.emit($event)"
-              />
-            </li>
-          }
-        </ul>
-      </div>
-    }
+    <ul>
+      @for (player of players(); track player.id) {
+        <li>
+          <app-unit-button
+            [unit]="player"
+            [isChosen]="player.id === chosen()"
+            (clicked)="clicked.emit($event)"
+          />
+        </li>
+      }
+    </ul>
   `,
   styles: `
+    /* The backgrounds of the lines go a bit further than what is around the list. */
     :host {
       --other-line: color-mix(in srgb, var(--surface), var(--text) 5%);
       display: block;
-      padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
-    }
-    header {
-      display: flex;
-      gap: 0.75rem;
-      align-items: center;
-    }
-    h3 {
-      display: flex;
-      flex: 1;
-      gap: 0.75rem;
-      justify-content: space-between;
-      margin: 0;
-      font-size: 1rem;
-      line-height: inherit;
-    }
-    h3 span {
-      color: var(--text-muted);
-      font-weight: 400;
-      text-align: right;
-    }
-    /* The backgrounds of the lines go a bit further than the heading. */
-    .lines {
       container-type: inline-size;
-      margin: 0.5rem -0.375rem 0;
+      margin-inline: -0.375rem;
     }
     /* Never more than two columns, because the bars need room for the names of spells and targets. */
     ul {
@@ -98,23 +55,8 @@ import { UnitButton } from './unit-button';
         background: var(--other-line);
       }
     }
-    .toggle {
-      padding: 0.25rem;
-      border-color: transparent;
-    }
-    svg {
-      display: block;
-      width: 1.125rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-linejoin: round;
-      stroke-width: 1.5;
-    }
-    .filled {
-      fill: currentColor;
-    }
+    /* The same as above. This is the only way to have a large raid next to the drawing. */
     @media (min-width: 64rem) {
-      /* The same as above. This is the only way to have a large raid next to the drawing. */
       :host(.big) ul {
         --columns: 2;
       }
@@ -124,14 +66,6 @@ import { UnitButton } from './unit-button';
       :host(.big) li:nth-child(4n + 3) {
         background: var(--other-line);
       }
-      /* A narrow strip, whose text goes from the top to the bottom. */
-      :host(.minimized) {
-        padding: 1rem 0.5rem;
-        writing-mode: vertical-rl;
-      }
-      :host(.minimized) .toggle {
-        order: -1;
-      }
     }
   `,
 })
@@ -140,19 +74,6 @@ export class RaidList {
   /** The ID of a player. */
   readonly chosen = input<string>();
 
-  /** Whether only the heading is left. */
-  readonly isMinimized = model(false);
-
   /** The visitor clicked on the player with this ID. */
   readonly clicked = output<string>();
-
-  /** Players whom the log never shows can be alive, or dead since before the pull. */
-  protected readonly summary = computed(() => {
-    const players = this.players();
-    const others = players.filter(({ isDead }) => !isDead);
-    const alive = others.filter(({ now }) => now).length;
-    const unseen = others.length - alive;
-    const summary = `${alive.toString()} of ${players.length.toString()} alive`;
-    return unseen > 0 ? `${summary}, ${unseen.toString()} not seen` : summary;
-  });
 }

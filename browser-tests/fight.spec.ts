@@ -346,7 +346,7 @@ test('lists what the chosen boss did so far, below the raid or below the room', 
   await openKill(page);
   await page.getByRole('link', { name: 'Replay' }).click();
   const list = page.getByRole('table', { name: 'Damage done by Frost Warden' });
-  const raid = page.locator('app-raid-list');
+  const raid = page.locator('app-side-panel');
   const stage = page.locator('.stage');
   /** Tells whether the list starts right below another box, with the same left edge. */
   const isBelow = async (locator: Locator) => {

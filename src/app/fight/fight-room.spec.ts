@@ -41,7 +41,7 @@ describe('FightRoom', () => {
         image.getAttribute('aria-label'),
       ),
       time: text('.time'),
-      note: text('p:not([role])'),
+      note: text(':scope > p:not([role])'),
     };
   }
 

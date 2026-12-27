@@ -120,7 +120,7 @@ describe('ReplayStage', () => {
       },
       label: page.querySelector('[role=img]')?.getAttribute('aria-label'),
       isBig: page.querySelector('app-replay-stage')?.classList.contains('big'),
-      isMinimized: () => page.querySelector('app-replay-stage')?.classList.contains('minimized'),
+      stage: page.querySelector('app-replay-stage'),
       time: () => texts('.time')[0],
       /** The name below the time, and the number of phases on the line of the slider. */
       phases: () => [...texts('.names .current'), page.querySelectorAll('.slider .phase').length],
@@ -169,7 +169,7 @@ describe('ReplayStage', () => {
     expect(page.time()).toBe('0:00 / 1:00');
     // As before its first hit.
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 90%']);
-    expect(page.texts('app-raid-list h3')).toEqual(['Raid 2 of 2 alive']);
+    expect(page.texts('app-side-panel header p')).toEqual(['2 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
       'Ilvara Dawnwhisper Mage 100% has cast Arcane Intellect',
       'Morthan Duskweaver Warlock 100%',
@@ -190,7 +190,7 @@ describe('ReplayStage', () => {
   it('shows who is dead, and what is left of the others', async () => {
     const page = await render('?at=20');
     expect(page.texts('.bosses li')).toEqual(['Frost Warden 80%']);
-    expect(page.texts('app-raid-list h3')).toEqual(['Raid 1 of 2 alive']);
+    expect(page.texts('app-side-panel header p')).toEqual(['1 of 2 alive']);
     expect(page.texts('app-raid-list li')).toEqual([
       'Ilvara Dawnwhisper Mage 50%',
       'Morthan Duskweaver Warlock Dead',
@@ -371,13 +371,29 @@ describe('ReplayStage', () => {
     expect(page.texts('.bosses button')).toEqual(['Frost Warden 90%']);
   });
 
-  it('gives the place of the raid to the drawing, and still does for the next try', async () => {
+  it('gives the place of the panel to the drawing', async () => {
     const page = await render();
-    expect(page.isMinimized()).toBe(false);
-    await page.click('app-raid-list .toggle');
-    expect(page.isMinimized()).toBe(true);
-    expect(page.texts('app-raid-list li')).toEqual([]);
-    expect(TestBed.inject(ReplayLayout).isRaidMinimized()).toBe(true);
+    const hasClass = (name: string) => page.stage?.classList.contains(name);
+    expect(['minimized', 'journal'].map(hasClass)).toEqual([false, false]);
+    TestBed.inject(ReplayLayout).panelView.set('journal');
+    await page.click('app-side-panel header button');
+    expect(['minimized', 'journal'].map(hasClass)).toEqual([true, false]);
+    await page.click('app-side-panel header button');
+    expect(['minimized', 'journal'].map(hasClass)).toEqual([false, true]);
+  });
+
+  it('has a journal, which goes to a time of the replay', async () => {
+    const [encounter, auraId] = findCarried();
+    const mark = at(110, aura('APPLIED', boss, mage, auraId));
+    const page = await render('', [...EVENTS.slice(0, -3), mark, ...EVENTS.slice(-3)], encounter);
+    await page.click('app-side-panel [type=radio]', 1);
+    expect(page.texts('app-raid-list')).toEqual([]);
+    expect(page.texts('app-journal-list li')).toEqual([
+      '0:10 Arcane Intellect on Ilvara',
+      '0:20 Frostbolt from Frost Warden killed Morthan',
+    ]);
+    await page.click('app-journal-list li button');
+    expect(page.time()).toBe('0:07 / 1:00');
   });
 
   it('names everybody if the visitor wants that', async () => {

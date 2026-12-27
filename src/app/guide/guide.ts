@@ -87,6 +87,12 @@ import { RouterLink } from '@angular/router';
           the Eclipse has all of this, and most other bosses only have the hits.
         </p>
         <p>
+          Above the raid, choose <b>Journal</b> to read what happened in the fight: what the boss
+          did, whom it hit, and what killed each player. Click on a line to go to 3 seconds before
+          it in the replay, and see how it came to that. Tick <b>Only what cost a life</b> to leave
+          out the rest. If ForeverLogs does not know the boss yet, the journal only has the deaths.
+        </p>
+        <p>
           To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse
           while you hold Ctrl or ⌘. Then drag the room to move it.
         </p>
