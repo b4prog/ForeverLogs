@@ -8,6 +8,9 @@ MODULES := node_modules/.package-lock.json
 # The folder of the logs for `make check-logs`. Git ignores it.
 LOGS ?= WoWCombatLog
 
+# The boss for `make boss-spells`, by the number that the logs have for it.
+BOSS ?=
+
 .PHONY: help
 help: ## List the available tasks
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-13s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -66,6 +69,10 @@ check: format-check lint test build test-browser ## Run everything that CI runs
 .PHONY: check-logs
 check-logs: ## List the tries in your own logs and report problems
 	node tools/check-logs.mjs "$(LOGS)"
+
+.PHONY: boss-spells
+boss-spells: ## List the spells of a boss in your own logs
+	node tools/list-boss-spells.mjs "$(LOGS)" "$(BOSS)"
 
 .PHONY: spell-icons
 spell-icons: $(MODULES) ## Add the spells of your own logs to the list of icons

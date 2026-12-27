@@ -2,15 +2,12 @@
 // Wowhead for the name of each icon that the list does not have yet, and sends nothing but the ID of the
 // spell. The list has no picture, and nothing else from a log. Run it with `make spell-icons`.
 import console from 'node:console';
-import { openAsBlob } from 'node:fs';
-import { glob, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
+import { findFights } from './find-fights.mjs';
 import './run-typescript.mjs';
-const { FightFinder } = await import('../src/app/combat-log/fight-finder');
 const { findAuras } = await import('../src/app/combat-log/find-auras');
-const { LogReader } = await import('../src/app/combat-log/log-reader');
-const { readLines } = await import('../src/app/combat-log/read-lines');
 const { askForIcon } = await import('../src/app/spell-icon/wowhead');
 
 const LIST = join(import.meta.dirname, '../src/app/spell-icon/spell-icons.json');
@@ -57,28 +54,14 @@ async function askForAll(queue) {
 /** Finds the IDs of the spells that the site can show. */
 async function findSpells() {
   const found = new Set();
-  for await (const log of glob('WoWCombatLog*.txt', { cwd: folder })) {
-    for await (const fight of findFights(await openAsBlob(join(folder, log)))) {
-      const spells = [
-        ...fight.events.flatMap((event) => Object.values(event).filter(isSpell)),
-        ...findAuras(fight).map(({ spell }) => spell),
-      ];
-      spells.forEach(({ id }) => found.add(id));
-    }
+  for await (const fight of findFights(folder)) {
+    const spells = [
+      ...fight.events.flatMap((event) => Object.values(event).filter(isSpell)),
+      ...findAuras(fight).map(({ spell }) => spell),
+    ];
+    spells.forEach(({ id }) => found.add(id));
   }
   return found;
-}
-
-async function* findFights(file) {
-  const [reader, finder] = [new LogReader(), new FightFinder()];
-  for await (const lines of readLines(file)) {
-    const found = lines.map((line) => finder.add(line, reader.read(line)));
-    yield* found.flatMap((each) => each?.fight ?? []);
-  }
-  const last = finder.finish();
-  if (last) {
-    yield last.fight;
-  }
 }
 
 /** Nothing else in an event has an ID and a school. */

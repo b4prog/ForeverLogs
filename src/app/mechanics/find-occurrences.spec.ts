@@ -1,0 +1,320 @@
+import {
+  at,
+  aura,
+  BOSS,
+  cast,
+  castStart,
+  combatantInfo,
+  hit,
+  interrupt,
+  KILL,
+  MAGE,
+  NOBODY,
+  OTHER_BOSS,
+  START,
+  unit,
+  WARLOCK,
+  WOLF,
+} from '../combat-log/testing/invented-log';
+import { readFight } from '../combat-log/testing/read-fight';
+import { findOccurrences, type Occurrence } from './find-occurrences';
+import type { KnownBoss, Mechanic } from './mechanic';
+
+const [MARK, POOL, BLIZZARD, RAGE] = [901, 902, 903, 904];
+const [MARK_HIT, POOL_HIT, BLIZZARD_HIT, RAGE_HIT, HAIL_HIT] = [911, 912, 913, 914, 915];
+const FROST_MARK: Mechanic = {
+  name: 'Frost Mark',
+  signal: { kind: 'aura', on: 'player', spells: [MARK] },
+  hits: [MARK, MARK_HIT],
+};
+const BLIZZARD_SPELL = '903,"Blizzard",16';
+const ICE_POOL: Mechanic = {
+  name: 'Ice Pool',
+  signal: { kind: 'ground', spells: [POOL] },
+  hits: [POOL_HIT],
+};
+const FROST_WARDEN: KnownBoss = {
+  name: 'Frost Warden',
+  mechanics: [
+    { name: 'Hail', hits: [HAIL_HIT] },
+    FROST_MARK,
+    ICE_POOL,
+    {
+      name: 'Blizzard',
+      signal: { kind: 'cast', spells: [BLIZZARD], lasts: 3000 },
+      hits: [BLIZZARD_HIT],
+    },
+    {
+      name: 'Cold Rage',
+      signal: { kind: 'aura', on: 'enemy', spells: [RAGE] },
+      hits: [RAGE_HIT],
+    },
+  ],
+};
+
+describe('findOccurrences', () => {
+  const PRIEST = 'Player-5001-0B0B0B0B';
+  /** Nobody sees this creature. It only stands on the ground. */
+  const PUDDLE = 'Creature-0-5001-3052-41-250009-00004D5E72';
+  const [mage, warlock, priest] = [unit(MAGE), unit(WARLOCK), unit(PRIEST)];
+  const [boss, queen, puddle] = [unit(BOSS), unit(OTHER_BOSS), unit(PUDDLE)];
+  const PULL = [
+    at(100, START),
+    ...[MAGE, WARLOCK, PRIEST].map((guid) => at(100, combatantInfo(guid, 1482))),
+  ];
+
+  /** Finds what happened in a fight that takes 60 seconds and starts at second 100. */
+  function find(...lines: string[]): Occurrence[] {
+    return read(...PULL, ...lines, at(160, KILL));
+  }
+
+  function read(...lines: string[]): Occurrence[] {
+    return findOccurrences(readFight(...lines).fight, FROST_WARDEN);
+  }
+
+  /** What happened from when to when, in seconds after the pull, and when it hit somebody. */
+  function summarize(found: Occurrence[]) {
+    return found.map(({ mechanic, from, to, hits }) => [
+      mechanic.name,
+      from / 1000,
+      to / 1000,
+      hits.map(({ time }) => time / 1000),
+    ]);
+  }
+
+  /** The enemy starts the cast 2 seconds before it finishes it. */
+  function blizzard(second: number, source = boss, place = {}): string[] {
+    const spell = BLIZZARD_SPELL;
+    return [at(second - 2, castStart(source, spell)), at(second, cast(source, place, { spell }))];
+  }
+
+  function attack(spellId: number, target: string, source = boss): string {
+    return hit(source, target, {}, { spell: `${spellId.toString()},"Attack",16` });
+  }
+
+  const guid = (value: string) => expect.objectContaining({ guid: value }) as unknown;
+
+  it('follows a mark that leaves something on the ground', () => {
+    const found = find(
+      at(101, aura('APPLIED', boss, mage, MARK)),
+      at(101.8, aura('REFRESH', boss, mage, MARK)),
+      at(103, aura('REMOVED', boss, mage, MARK)),
+      at(103, aura('APPLIED', puddle, puddle, POOL)),
+      at(103, cast(puddle, { x: 40, y: -5, facing: 0 })),
+      // It hardly ever moves, and the first place is where it appeared.
+      at(104, cast(puddle, { x: 41, y: -5, facing: 0 })),
+      at(105, aura('REMOVED', puddle, puddle, POOL)),
+    );
+    expect(found).toEqual([
+      {
+        mechanic: FROST_MARK,
+        spell: { id: MARK, name: 'Arcane Intellect', school: 64 },
+        from: 1000,
+        activeFrom: 1000,
+        to: 3000,
+        unit: guid(MAGE),
+        source: guid(BOSS),
+        stacks: [{ time: 1000, count: 1 }],
+        hits: [],
+        isStopped: false,
+      },
+      {
+        mechanic: ICE_POOL,
+        spell: { id: POOL, name: 'Arcane Intellect', school: 64 },
+        from: 3000,
+        activeFrom: 3000,
+        to: 5000,
+        unit: guid(PUDDLE),
+        source: guid(PUDDLE),
+        place: { x: 40, y: -5, facing: 0 },
+        stacks: [{ time: 3000, count: 1 }],
+        hits: [],
+        isStopped: false,
+      },
+    ]);
+  });
+
+  it('has no place for something on the ground if the log never tells where it is', () => {
+    const [pool] = find(at(110, aura('APPLIED', puddle, puddle, POOL)));
+    expect(pool).toMatchObject({ mechanic: ICE_POOL, from: 10_000 });
+    expect(pool?.place).toBeUndefined();
+  });
+
+  it('knows an aura from before the pull, and one that is still there at the end', () => {
+    const found = read(
+      at(95, aura('APPLIED', boss, mage, MARK)),
+      ...PULL,
+      at(107, aura('REMOVED', boss, mage, MARK)),
+      at(150, aura('APPLIED', boss, boss, RAGE)),
+      at(160, KILL),
+    );
+    expect(summarize(found)).toEqual([
+      ['Frost Mark', 0, 7, []],
+      ['Cold Rage', 50, 60, []],
+    ]);
+  });
+
+  it('tells how many stacks an aura had', () => {
+    const [mark] = find(
+      at(101, aura('APPLIED', boss, mage, MARK)),
+      at(102, `${aura('APPLIED_DOSE', boss, mage, MARK)},2`),
+    );
+    expect(mark?.stacks).toEqual([
+      { time: 1000, count: 1 },
+      { time: 2000, count: 2 },
+    ]);
+  });
+
+  it('leaves out the same spells of the players and on the wrong side', () => {
+    const found = find(
+      at(101, aura('APPLIED', mage, boss, MARK)),
+      at(101, aura('APPLIED', boss, unit(WOLF, '0x1112'), MARK)),
+      at(101, aura('APPLIED', mage, mage, POOL)),
+      at(101, aura('APPLIED', boss, mage, RAGE)),
+      ...blizzard(105, mage),
+      at(106, attack(HAIL_HIT, boss, mage)),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it('tells when and where a cast can hurt', () => {
+    const [blizzardOfBoss, ...others] = find(
+      ...blizzard(112, boss, { x: 7, y: 8, facing: 1.5 }),
+      ...blizzard(159),
+    );
+    expect(blizzardOfBoss).toMatchObject({
+      ...{ from: 10_000, activeFrom: 12_000, to: 15_000, isStopped: false, stacks: [] },
+      place: { x: 7, y: 8, facing: 1.5 },
+      unit: guid(BOSS),
+    });
+    // Not longer than the fight.
+    expect(others).toMatchObject([{ from: 57_000, activeFrom: 59_000, to: 60_000 }]);
+  });
+
+  it('does not blame a cast that somebody stopped', () => {
+    const found = find(
+      ...blizzard(105),
+      at(107, castStart(boss, BLIZZARD_SPELL)),
+      at(108, interrupt(mage, boss, BLIZZARD_SPELL)),
+      at(108.1, attack(BLIZZARD_HIT, warlock)),
+    );
+    expect(summarize(found)).toEqual([
+      ['Blizzard', 3, 8, [8.1]],
+      ['Blizzard', 7, 8, []],
+    ]);
+    expect(found[1]).toMatchObject({ isStopped: true, interrupt: { player: MAGE } });
+    expect(found[1]?.place).toBeUndefined();
+  });
+
+  it('ends a channel that somebody interrupts', () => {
+    const [channel] = find(
+      at(110, cast(boss, {}, { spell: BLIZZARD_SPELL })),
+      at(111.5, interrupt(mage, boss, BLIZZARD_SPELL)),
+    );
+    expect(channel).toMatchObject({ from: 10_000, to: 11_500, isStopped: false });
+  });
+
+  it('tells two enemies apart that cast the same at once', () => {
+    const found = find(
+      ...blizzard(110, boss),
+      ...blizzard(110.1, queen),
+      at(111, attack(BLIZZARD_HIT, mage, boss)),
+      at(111.1, attack(BLIZZARD_HIT, mage, queen)),
+      at(111.2, attack(BLIZZARD_HIT, warlock, boss)),
+    );
+    expect(found.map(({ unit: caster, hits }) => [caster?.guid, hits.length])).toEqual([
+      [BOSS, 2],
+      [OTHER_BOSS, 1],
+    ]);
+  });
+
+  it.each([
+    ['of the player whom the log blames', [MARK_HIT, mage, warlock], 2],
+    ['that the player carries', [MARK, warlock, boss], 2],
+    ['that the player got last', [MARK, mage, boss], 4],
+    ['that started last', [MARK_HIT, priest, boss], 4],
+    ['that started last if it blames nobody', [MARK_HIT, priest, NOBODY], 4],
+  ] as const)('gives a hit to the mark %s', (_, [spellId, target, source], from) => {
+    const found = find(
+      at(101, aura('APPLIED', boss, mage, MARK)),
+      at(102, aura('APPLIED', boss, warlock, MARK)),
+      at(103, aura('REMOVED', boss, mage, MARK)),
+      at(104, aura('APPLIED', boss, mage, MARK)),
+      at(105, attack(spellId, target, source)),
+      at(106, aura('APPLIED', boss, priest, MARK)),
+    );
+    const hurting = found.filter(({ hits }) => hits.length > 0);
+    expect(hurting.map((mark) => mark.from / 1000)).toEqual([from]);
+  });
+
+  it('knows that a mark from before the pull did not start last', () => {
+    const found = find(
+      at(101, aura('APPLIED', boss, mage, MARK)),
+      // This is the first time that the log has this one.
+      at(102, aura('REMOVED', boss, warlock, MARK)),
+      at(103, attack(MARK_HIT, priest)),
+    );
+    expect(summarize(found)).toEqual([
+      ['Frost Mark', 0, 2, []],
+      ['Frost Mark', 1, 60, [3]],
+    ]);
+  });
+
+  it('tells whom it hit, also through a shield, but not after the end', () => {
+    const attackOn = (target: string) =>
+      `SPELL_MISSED,${boss},${target},${HAIL_HIT.toString()},"Hail",16`;
+    const [hail] = read(
+      ...PULL,
+      at(158, attack(HAIL_HIT, mage)),
+      at(159, `${attackOn(warlock)},ABSORB,nil,509,565,nil,ST`),
+      at(160, `${attackOn(priest)},RESIST,nil,120,ST`),
+      at(160, KILL),
+      at(160.05, attack(HAIL_HIT, mage)),
+    );
+    const spell = { id: HAIL_HIT, name: 'Hail', school: 16 };
+    expect(hail?.hits).toEqual([
+      { time: 58_000, player: MAGE, source: guid(BOSS), spell: { ...spell, name: 'Attack' } },
+      { time: 59_000, player: WARLOCK, source: guid(BOSS), spell },
+      { time: 60_000, player: PRIEST, source: guid(BOSS), spell },
+    ]);
+  });
+
+  it('knows a mechanic without a signal from its hits', () => {
+    const seconds = [110, 111, 116, 121.1, 140];
+    const found = find(...seconds.map((second) => at(second, attack(HAIL_HIT, mage))));
+    expect(summarize(found)).toEqual([
+      ['Hail', 10, 16, [10, 11, 16]],
+      ['Hail', 21.1, 21.1, [21.1]],
+      ['Hail', 40, 40, [40]],
+    ]);
+    expect(found[0]?.unit).toBeUndefined();
+  });
+
+  it('knows a time that the log misses from its hits', () => {
+    const seconds = [105, 111, 118, 123, 128.1, 130];
+    const found = find(
+      ...blizzard(110),
+      ...seconds.map((second) => at(second, attack(BLIZZARD_HIT, mage))),
+    );
+    expect(summarize(found)).toEqual([
+      ['Blizzard', 5, 5, [5]],
+      ['Blizzard', 8, 13, [11, 18, 23]],
+      ['Blizzard', 28.1, 30, [28.1, 30]],
+    ]);
+  });
+
+  it('has everything in the order of time', () => {
+    const found = find(
+      at(101, aura('APPLIED', boss, boss, RAGE)),
+      at(102, attack(HAIL_HIT, mage)),
+      ...blizzard(105),
+      at(105, aura('APPLIED', boss, mage, MARK)),
+    );
+    expect(summarize(found).map(([name, from]) => [name, from])).toEqual([
+      ['Cold Rage', 1],
+      ['Hail', 2],
+      ['Blizzard', 3],
+      ['Frost Mark', 5],
+    ]);
+  });
+});

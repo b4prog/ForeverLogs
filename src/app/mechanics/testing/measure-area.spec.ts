@@ -1,0 +1,189 @@
+import type { Life, Track } from '../../combat-log/track';
+import type { MechanicHit, Occurrence } from '../find-occurrences';
+import type { MechanicArea, Signal } from '../mechanic';
+import { findTargets, measureEdge, measureFit, type Target } from './measure-area';
+
+const [FROST_NOVA, ICE_BURST] = [901, 902];
+const [BOSS, MAGE, WARLOCK, PRIEST] = ['Creature-1', 'Player-1', 'Player-2', 'Player-3'];
+const CIRCLE: MechanicArea = { kind: 'circle', radius: 10 };
+
+describe('findTargets', () => {
+  /** A unit that stands there for 60 seconds. The log tells it this often, or never without a place. */
+  function stand(
+    guid: string,
+    place?: { x: number; y: number },
+    changes: Partial<Life> = {},
+    count = 13,
+  ) {
+    const samples = Array.from({ length: place ? count : 0 }, (_, index) => ({
+      ...{ time: (index * 60_000) / count, x: 0, y: 0, facing: 0, health: 1, maxHealth: 1 },
+      ...place,
+    }));
+    const life = { start: 0, end: 60_000, hasDied: false, samples, ...changes };
+    const role = guid.startsWith('Player') ? 'player' : 'boss';
+    return { guid, role, lives: [life] } satisfies Track;
+  }
+
+  function hit(time: number, player: string, id = FROST_NOVA): MechanicHit {
+    return { time, player, spell: { id, name: 'Frost Nova', school: 16 } };
+  }
+
+  function unit(guid: string) {
+    return { guid, name: 'Somebody', flags: 0, raidFlags: 0 };
+  }
+
+  /** The boss does it from second 10 to second 20. */
+  function occur(hits: MechanicHit[], changes: Partial<Occurrence> = {}): Occurrence {
+    return {
+      ...{ mechanic: { name: 'Frost Nova' }, spell: { id: FROST_NOVA, name: '', school: 16 } },
+      ...{ from: 10_000, activeFrom: 10_000, to: 20_000, unit: unit(BOSS) },
+      ...{ stacks: [], hits, isStopped: false },
+      ...changes,
+    };
+  }
+
+  function summarize(targets: Target[]) {
+    return targets.map(({ distance, isHit }) => [distance, isHit]);
+  }
+
+  it('looks at everybody each time that it hits somebody', () => {
+    const tracks = [
+      stand(BOSS, { x: 100, y: 50 }),
+      stand(MAGE, { x: 103, y: 54 }),
+      stand(WARLOCK, { x: 100, y: 70 }),
+    ];
+    const hits = [hit(11_000, MAGE), hit(14_000, MAGE)];
+    expect(summarize(findTargets(tracks, occur(hits), CIRCLE))).toEqual([
+      [5, true],
+      [5, true],
+      [20, false],
+      [20, false],
+    ]);
+  });
+
+  it.each([
+    ['in front of it', 0, 10, 0, 0],
+    ['to its left', 0, 0, 10, 90],
+    ['to its right', 0, 0, -10, 90],
+    ['behind it', 0, -10, 0, 180],
+    ['in front of it after it turned to the west', Math.PI / 2, 0, 10, 0],
+    ['just past the north', 6.2, 10, 1, 10.5],
+  ])('knows that a player is %s', (_, facing, x, y, angle) => {
+    const tracks = [stand(BOSS), stand(MAGE, { x, y })];
+    const [target] = findTargets(
+      tracks,
+      occur([hit(11_000, MAGE)], { place: { x: 0, y: 0, facing } }),
+      CIRCLE,
+    );
+    expect(target?.angle).toBeCloseTo(angle, 0);
+  });
+
+  it('counts hits soon after each other as one, and hits a moment later as no miss', () => {
+    const tracks = [
+      stand(BOSS, { x: 0, y: 0 }),
+      stand(MAGE, { x: 1, y: 0 }),
+      stand(WARLOCK, { x: 2, y: 0 }),
+      stand(PRIEST, { x: 30, y: 0 }),
+    ];
+    const hits = [hit(11_000, MAGE), hit(11_300, MAGE), hit(13_000, WARLOCK)];
+    expect(summarize(findTargets(tracks, occur(hits), CIRCLE))).toEqual([
+      [1, true],
+      [1, true],
+      [2, true],
+      // The warlock is hit within 2.1 seconds of the first time, and the mage within that of the second.
+      [30, false],
+      [30, false],
+    ]);
+  });
+
+  it('leaves out the player in the middle, or not if it is around the caster', () => {
+    const tracks = [
+      stand(BOSS, { x: 0, y: 0 }),
+      stand(MAGE, { x: 6, y: 0 }),
+      stand(WARLOCK, { x: 10, y: 0 }),
+    ];
+    const hits = [hit(11_000, MAGE), hit(11_000, WARLOCK)];
+    const bomb = occur(hits, { unit: unit(MAGE), source: unit(BOSS) });
+    expect(summarize(findTargets(tracks, bomb, CIRCLE))).toEqual([[4, true]]);
+    expect(summarize(findTargets(tracks, bomb, { ...CIRCLE, around: 'caster' }))).toEqual([
+      [6, true],
+      [10, true],
+    ]);
+  });
+
+  it('only looks at the hits that the area is about', () => {
+    const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x: 6, y: 0 })];
+    const hits = [hit(11_000, MAGE), hit(15_000, MAGE, ICE_BURST)];
+    const area = { ...CIRCLE, hits: [ICE_BURST] };
+    expect(findTargets(tracks, occur(hits), area)).toHaveLength(1);
+  });
+
+  it('leaves out the dead, and players whose place the log does not tell', () => {
+    const tracks = [
+      stand(BOSS, { x: 0, y: 0 }),
+      stand(MAGE, { x: 6, y: 0 }),
+      stand(WARLOCK, { x: 30, y: 0 }, { end: 9000, hasDied: true }),
+      stand(PRIEST),
+      // Far too rarely to know where this one was in between.
+      stand('Player-4', { x: 30, y: 0 }, {}, 3),
+    ];
+    expect(summarize(findTargets(tracks, occur([hit(11_000, MAGE)]), CIRCLE))).toEqual([[6, true]]);
+  });
+
+  it('looks every second at who stands on something on the ground', () => {
+    const signal: Signal = { kind: 'ground', spells: [FROST_NOVA] };
+    const tracks = [stand(MAGE, { x: 0, y: 3 }), stand(WARLOCK, { x: 0, y: 12 })];
+    const pool = occur([hit(13_000, MAGE)], {
+      mechanic: { name: 'Ice Pool', signal },
+      place: { x: 0, y: 0, facing: 0 },
+    });
+    const targets = findTargets(tracks, pool, CIRCLE);
+    expect(targets.filter(({ isHit }) => isHit)).toHaveLength(1);
+    // From 12.1 to 19.1 seconds. Until 15.1, the mage gets hit too soon before.
+    expect(targets.filter(({ distance }) => distance === 12)).toHaveLength(8);
+    expect(targets.filter(({ distance, isHit }) => distance === 3 && !isHit)).toHaveLength(4);
+  });
+});
+
+describe('measureEdge', () => {
+  const TARGETS = [
+    { distance: 7, angle: 10, isHit: true },
+    { distance: 8, angle: 20, isHit: true },
+    { distance: 9, angle: 40, isHit: true },
+    { distance: 10, angle: 40, isHit: true },
+    { distance: 10, angle: 40, isHit: false },
+  ];
+
+  it.each<[string, MechanicArea, number]>([
+    ['a circle', CIRCLE, 3 / 4],
+    ['a circle that is too large', { kind: 'circle', radius: 14 }, 0],
+    ['a cone', { kind: 'cone', reach: 10, angle: 45 }, 1 / 2],
+    ['a cone that is too long', { kind: 'cone', reach: 14, angle: 45 }, 0],
+    ['a cone that is too wide', { kind: 'cone', reach: 10, angle: 60 }, 0],
+  ])('tells how many of the hits are close to the edge of %s', (_, area, part) => {
+    expect(measureEdge(area, TARGETS)).toBe(part);
+  });
+});
+
+describe('measureFit', () => {
+  const target = (distance: number, angle: number, isHit: boolean) => ({ distance, angle, isHit });
+  const TARGETS = [
+    target(5, 10, true),
+    target(10, 30, true),
+    target(11, 0, true),
+    target(5, 31, false),
+    target(20, 0, false),
+  ];
+
+  it.each<[string, MechanicArea, number, number]>([
+    ['a circle', CIRCLE, 2 / 3, 1 / 2],
+    ['a cone', { kind: 'cone', reach: 10, angle: 30 }, 2 / 3, 1],
+    ['a narrow cone', { kind: 'cone', reach: 11, angle: 5 }, 1 / 3, 1],
+  ])('tells who is inside and outside of %s', (_, area, inside, outside) => {
+    expect(measureFit(area, TARGETS)).toEqual({ inside, outside });
+  });
+
+  it('proves nothing without anybody', () => {
+    expect(measureFit(CIRCLE, [])).toEqual({ inside: 0, outside: 0 });
+  });
+});

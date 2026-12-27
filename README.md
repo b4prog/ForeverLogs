@@ -62,6 +62,7 @@ make start
 | `make format-check` | Report files that are not formatted                  |
 | `make check`        | Run everything that CI runs                          |
 | `make check-logs`   | List the tries in your own logs and report problems  |
+| `make boss-spells`  | List the spells of a boss in your own logs           |
 | `make spell-icons`  | Add the spells of your own logs to the list of icons |
 | `make clean`        | Remove every generated file, dependencies included   |
 
@@ -69,11 +70,13 @@ make start
 
 Combat logs contain real player names, so they must never be committed. Put yours in `WoWCombatLog/`: git ignores that folder, and any file named `WoWCombatLog*.txt` elsewhere in the project.
 
-`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds, with the damage, the healing and the deaths of the raid. It reports what the site cannot read or does not know, for example after an update of the game. It checks that shields absorbed as much as the hits say, that every deadly hit is the killing blow of a death, that every interrupt stopped a cast, and that the buffs and debuffs agree with the shields that absorbed damage and with what got dispelled or broken. It also checks that the replay shows every place, health and death as the log has it, and that the raid was on the floor of the rooms that the site has a drawing of. It stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
+`make check-logs` reads every log in that folder with the code of the site, and lists the tries that it finds, with the damage, the healing and the deaths of the raid. It reports what the site cannot read or does not know, for example after an update of the game. It checks that shields absorbed as much as the hits say, that every deadly hit is the killing blow of a death, that every interrupt stopped a cast, and that the buffs and debuffs agree with the shields that absorbed damage and with what got dispelled or broken. It also checks that the replay shows every place, health and death as the log has it, and that the raid was on the floor of the rooms that the site has a drawing of. For each boss that the site knows, it lists how often its mechanics happened, and checks their names and the size of what they cover. It stores every try the way the site does, to check that nothing gets lost and to tell how much space the tries take. It fails if there is anything to report or if reading 100 MB takes more than 3 seconds. You can also give it another folder:
 
 ```bash
 make check-logs LOGS="/Applications/World of Warcraft/_forever_/Logs"
 ```
+
+`make boss-spells BOSS=3341` lists what the enemies of a boss did in the same logs, which helps to add its mechanics to the site: when each spell came first, how often it was cast, how many players it hit and how close they were. Without a number, it lists the bosses that your logs have. It never prints the name of a player.
 
 ### Spell icons
 

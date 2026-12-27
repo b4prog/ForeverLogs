@@ -1,9 +1,72 @@
+/**
+ * How the log tells that a mechanic happens, and for how long. The numbers are the IDs of spells, and any of
+ * them is enough.
+ */
+export type Signal = AuraSignal | GroundSignal | CastSignal;
+
+/** A debuff that a player carries, or an aura of an enemy that does something as long as it has it. */
+export interface AuraSignal {
+  kind: 'aura';
+  on: 'player' | 'enemy';
+  spells: readonly number[];
+}
+
+/** Something on the ground. An invisible creature stands there, and has this aura until it is gone. */
+export interface GroundSignal {
+  kind: 'ground';
+  spells: readonly number[];
+}
+
+/** An enemy casts it. */
+export interface CastSignal {
+  kind: 'cast';
+  spells: readonly number[];
+  /** In milliseconds. How long it goes on once the cast is finished. */
+  lasts?: number;
+}
+
+/** What a mechanic covers. */
+export type MechanicArea = Circle | Cone;
+
+/** Around the player who carries it, around the enemy that casts it, or on the ground. */
+export interface Circle extends MeasuredArea {
+  kind: 'circle';
+  /** In yards. */
+  radius: number;
+  /** Set if it is around the enemy that gave the aura, and not around the player who carries it. */
+  around?: 'caster';
+  /** Whether it only hurts when the mechanic ends, such as a bomb. */
+  isOnlyAtEnd?: boolean;
+}
+
+/** In front of the enemy that casts it. */
+export interface Cone extends MeasuredArea {
+  kind: 'cone';
+  /** In degrees. How far it goes to each side from where the enemy looks. */
+  angle: number;
+  /** In yards. */
+  reach: number;
+}
+
+interface MeasuredArea {
+  /** Which hits of the mechanic it is about. Missing if it is about all of them. */
+  hits?: readonly number[];
+}
+
 /** Something that a boss or its helpers do. */
 export interface Mechanic {
-  /** In English. Visitors see the name that the log has. */
+  /**
+   * In English, as the game calls the spell of its signal, or the spell of its hits if it has no signal.
+   * Visitors see the name that the log has.
+   */
   name: string;
-  /** The spells whose damage belongs to it, by the ID that the damage has. The cast often has another one. */
-  hits: readonly number[];
+  /** Missing if the log only has the hits. */
+  signal?: Signal;
+  /**
+   * The spells whose damage belongs to it, by the ID that the damage has. The cast often has another one.
+   * Missing if it does not hurt.
+   */
+  hits?: readonly number[];
   /**
    * Who takes none of these hits by standing and moving well: everybody, or everybody but the player whom the
    * enemy attacks, as with a breath.
@@ -12,11 +75,13 @@ export interface Mechanic {
    * somebody has to dispel or interrupt.
    */
   avoidableBy?: 'all' | 'others';
+  /** Only with a size that `make check-logs` confirms. */
+  areas?: readonly MechanicArea[];
 }
 
 /** What the site knows about a boss. */
 export interface KnownBoss {
-  /** In English. Visitors see the name that the log has. */
+  /** In English, as the game calls the encounter. Visitors see the name that the log has. */
   name: string;
   mechanics: readonly Mechanic[];
   /** The creatures that nobody has to be hit by in melee, by their ID. */

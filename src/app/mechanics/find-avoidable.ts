@@ -54,7 +54,7 @@ function findForNobody(boss: KnownBoss, hits: readonly Hit[]): Hit[] {
 /** Finds the spells whose hits these players can avoid. */
 function findSpells({ mechanics }: KnownBoss, players: 'all' | 'others'): ReadonlySet<number> {
   const avoidable = mechanics.filter(({ avoidableBy }) => avoidableBy === players);
-  return new Set(avoidable.flatMap(({ hits }) => hits));
+  return new Set(avoidable.flatMap(({ hits = [] }) => hits));
 }
 
 function findFrontalAttacks(boss: KnownBoss, hits: readonly Hit[]): FrontalAttack[] {

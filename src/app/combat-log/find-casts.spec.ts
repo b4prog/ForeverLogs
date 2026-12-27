@@ -54,7 +54,7 @@ describe('findCasts', () => {
     const casts = find(
       at(110, castStart(mage)),
       at(112.5, finish(mage, FROSTBOLT, boss)),
-      at(120, finish(boss, FIREBALL, warlock)),
+      at(120, cast(boss, { x: 40, y: -5, facing: 1.5 }, { spell: FIREBALL, target: warlock })),
     );
     expect(casts).toEqual([
       {
@@ -65,6 +65,7 @@ describe('findCasts', () => {
         isByEnemy: false,
         source: expect.objectContaining({ guid: MAGE }) as unknown,
         target: expect.objectContaining({ guid: BOSS }) as unknown,
+        place: { x: 1, y: 2, facing: 3 },
         spell: { id: 116, name: 'Frostbolt', school: 16 },
       },
       {
@@ -75,6 +76,7 @@ describe('findCasts', () => {
         isByEnemy: true,
         source: expect.objectContaining({ guid: BOSS }) as unknown,
         target: expect.objectContaining({ guid: WARLOCK }) as unknown,
+        place: { x: 40, y: -5, facing: 1.5 },
         spell: { id: 133, name: 'Fireball', school: 4 },
       },
     ]);
@@ -99,6 +101,7 @@ describe('findCasts', () => {
       ['Frostbolt', 18, 18, 'finished'],
     ]);
     expect(casts[0]?.target).toBeUndefined();
+    expect(casts[0]?.place).toBeUndefined();
   });
 
   it('lets a unit cast something at once during another cast', () => {
