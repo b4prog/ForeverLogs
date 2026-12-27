@@ -1,27 +1,17 @@
 import { Component, computed, input, model, output } from '@angular/core';
+import { PanelHeading } from './panel-heading';
 import type { ReplayUnit } from './replay';
 import { UnitButton } from './unit-button';
 
 /** Lists the raid with the health, the resource and the cast of each player. The visitor can choose one of them. */
 @Component({
   selector: 'app-raid-list',
-  imports: [UnitButton],
+  imports: [PanelHeading, UnitButton],
   host: { '[class.big]': 'players().length > 10', '[class.minimized]': 'isMinimized()' },
   template: `
-    <header>
-      <h3>
-        Raid <span>{{ summary() }}</span>
-      </h3>
-      <button type="button" class="toggle" (click)="isMinimized.set(!isMinimized())">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M2 3H14V13H2ZM10 3V13" />
-          @if (!isMinimized()) {
-            <path class="filled" d="M10 3H14V13H10Z" />
-          }
-        </svg>
-        <span class="visually-hidden">{{ isMinimized() ? 'Show' : 'Minimize' }} the raid</span>
-      </button>
-    </header>
+    <app-panel-heading name="Raid" [(isMinimized)]="isMinimized">
+      <p>{{ summary() }}</p>
+    </app-panel-heading>
     @if (!isMinimized()) {
       <div class="lines">
         <ul>
@@ -47,23 +37,9 @@ import { UnitButton } from './unit-button';
       border-radius: 0.5rem;
       background: var(--surface);
     }
-    header {
-      display: flex;
-      gap: 0.75rem;
-      align-items: center;
-    }
-    h3 {
-      display: flex;
-      flex: 1;
-      gap: 0.75rem;
-      justify-content: space-between;
+    p {
       margin: 0;
-      font-size: 1rem;
-      line-height: inherit;
-    }
-    h3 span {
       color: var(--text-muted);
-      font-weight: 400;
       text-align: right;
     }
     /* The backgrounds of the lines go a bit further than the heading. */
@@ -86,7 +62,7 @@ import { UnitButton } from './unit-button';
     li:nth-child(even) {
       background: var(--other-line);
     }
-    @container (min-width: 37.5rem) {
+    @container (min-width: 33rem) {
       ul {
         --columns: 2;
       }
@@ -98,21 +74,6 @@ import { UnitButton } from './unit-button';
         background: var(--other-line);
       }
     }
-    .toggle {
-      padding: 0.25rem;
-      border-color: transparent;
-    }
-    svg {
-      display: block;
-      width: 1.125rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-linejoin: round;
-      stroke-width: 1.5;
-    }
-    .filled {
-      fill: currentColor;
-    }
     @media (min-width: 64rem) {
       /* The same as above. This is the only way to have a large raid next to the drawing. */
       :host(.big) ul {
@@ -123,14 +84,6 @@ import { UnitButton } from './unit-button';
       }
       :host(.big) li:nth-child(4n + 3) {
         background: var(--other-line);
-      }
-      /* A narrow strip, whose text goes from the top to the bottom. */
-      :host(.minimized) {
-        padding: 1rem 0.5rem;
-        writing-mode: vertical-rl;
-      }
-      :host(.minimized) .toggle {
-        order: -1;
       }
     }
   `,

@@ -34,7 +34,7 @@ describe('RaidList', () => {
     const buttons = [...list.querySelectorAll<HTMLElement>('li button')];
     return {
       clicked,
-      title: [...list.querySelectorAll('h3')].map(read),
+      title: [...list.querySelectorAll('h3, h3 + p')].map(read),
       texts: buttons.map(read),
       bars: [...list.querySelectorAll<HTMLElement>('app-unit-bars .health span')].map(
         ({ style }) => [style.width, style.background],
@@ -52,7 +52,7 @@ describe('RaidList', () => {
       click: (position: number) => buttons[position]?.click(),
       count: () => list.querySelectorAll('li').length,
       toggle: async () => {
-        const button = list.querySelector<HTMLElement>('.toggle');
+        const button = list.querySelector<HTMLElement>('app-panel-heading button');
         const name = button?.textContent.trim();
         button?.click();
         await fixture.whenStable();
@@ -63,7 +63,7 @@ describe('RaidList', () => {
 
   it('shows how healthy everybody is, and how many are alive', async () => {
     const { title, texts, bars } = await render();
-    expect(title).toEqual(['Raid 3 of 7 alive, 2 not seen']);
+    expect(title).toEqual(['Raid', '3 of 7 alive, 2 not seen']);
     expect(texts).toEqual([
       'Arvendel Thornwell 100%',
       'Brenna Thornwell 63%',
@@ -140,7 +140,7 @@ describe('RaidList', () => {
 
   it('does not tell how many it has not seen if the log shows everybody', async () => {
     const { title } = await render(undefined, PLAYERS.slice(0, 4));
-    expect(title).toEqual(['Raid 3 of 4 alive']);
+    expect(title).toEqual(['Raid', '3 of 4 alive']);
   });
 
   it('marks the player that the visitor chose, and tells on whom they click', async () => {
@@ -155,7 +155,7 @@ describe('RaidList', () => {
     const { title, count, toggle } = await render();
     expect(await toggle()).toBe('Minimize the raid');
     expect(count()).toBe(0);
-    expect(title).toEqual(['Raid 3 of 7 alive, 2 not seen']);
+    expect(title).toEqual(['Raid', '3 of 7 alive, 2 not seen']);
     expect(await toggle()).toBe('Show the raid');
     expect(count()).toBe(7);
   });

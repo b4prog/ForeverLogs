@@ -44,7 +44,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 ## Bosses
 
-- `src/app/mechanics/` has a file for each boss with its mechanics and its phases, and `mechanic.ts` explains what belongs there. `find-occurrences.ts` finds each time that a mechanic happened in a fight, and `find-phases.ts` finds its phases. Like `src/app/combat-log/`, all of this has to work in Node, so it must not use Angular or the DOM.
+- `src/app/mechanics/` has a file for each boss with its mechanics and its phases, and `mechanic.ts` explains what belongs there. `find-occurrences.ts` finds each time that a mechanic happened in a fight, `find-phases.ts` finds its phases, and `find-journal.ts` tells all of that and the deaths in lines. Like `src/app/combat-log/`, all of this has to work in Node, so it must not use Angular or the DOM.
 - Take the strategy from a guide that appeared after the raid opened, not from the Classic version of a boss.
 - The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log: `make boss-spells BOSS=3341` lists what the enemies of a boss did in the local logs.
 - Look at a clean kill. An attack that hits everybody there is not avoidable.
@@ -68,7 +68,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - The drawings are our own outlines, with the places and sizes measured on the maps of Warcraft Logs' replays. Never add such a map, or any other picture of the game, to the repository.
 - After a change to a drawing, run `make check-logs`. It tells how much of the positions in the local logs is on the floor. Also run it for a new log alone, with `LOGS=` and its folder, because the average of all logs can hide a fault.
 - Seen from above, a wall or a rim hides the floor below it, so a map shows less floor than there is. If players stood outside of a drawing again and again, the drawing is wrong.
-- `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player. `cast-track.ts` and `find-channels.ts` do the same for the casts, because the log does not tell which spells are channels. `mechanic-replay.ts` tells what it shows of the mechanics of a boss.
+- `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player. `cast-track.ts` and `find-channels.ts` do the same for the casts, because the log does not tell which spells are channels. `mechanic-replay.ts` tells what it shows of the mechanics of a boss, and `describe-line.ts` puts the lines of the journal into words.
 - `src/app/heatmap/` shows where players were for most of a fight, from green for less time to red for the most. Each color is the smallest area with a part of their time, and not an amount of time, because players on top of each other would make all other places look empty.
 - Whatever depends on the time of a replay is computed again for each picture that the browser shows. Do only what has to be done there, and everything else once.
 

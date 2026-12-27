@@ -74,9 +74,9 @@ import { RouterLink } from '@angular/router';
           damage or the healing.
         </p>
         <p>
-          In the replay, click on a player or a boss, on the drawing or on its bars. Below the raid,
-          you then see what it has done so far with each ability: the healing of a healer, and the
-          damage of anybody else.
+          In the replay, click on a player or a boss, on the drawing or on its bars. Below the raid
+          and the journal, you then see what it has done so far with each ability: the healing of a
+          healer, and the damage of anybody else.
         </p>
         <p>
           The replay also shows what a boss does: the areas that hurt, who carries something, such
@@ -85,6 +85,16 @@ import { RouterLink } from '@angular/router';
           <b>Show mechanics</b> to see only the raid. The band below the time slider has the phases
           of the fight, and the name of the current one is below the time. So far, the Priestess of
           the Eclipse has all of this, and most other bosses only have the hits.
+        </p>
+        <p>
+          The <b>Journal</b> of a replay tells what happened in the fight: what the boss did, whom
+          it hit, and what killed each player. Click on a line to go to 3 seconds before it in the
+          replay, and see how it came to that. Tick <b>Only what cost a life</b> to leave out the
+          rest. If ForeverLogs does not know the boss yet, the journal only has the deaths.
+        </p>
+        <p>
+          The button at the top of the raid or the journal minimizes it, which leaves more room for
+          the other one. If you minimize both on a wide screen, the drawing becomes larger.
         </p>
         <p>
           To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse

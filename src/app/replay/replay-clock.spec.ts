@@ -93,6 +93,29 @@ describe('ReplayClock', () => {
     expect(clock.time()).toBe(100);
   });
 
+  it('counts what the visitor does, but not what the replay does by itself', () => {
+    const { clock, show } = create();
+    const counts: number[] = [];
+    const act = (action: () => void) => {
+      const before = clock.jumps();
+      action();
+      counts.push(clock.jumps() - before);
+    };
+    act(() => {
+      clock.goTo(5000);
+    });
+    act(() => {
+      clock.toggle();
+    });
+    act(() => {
+      show(100, 100);
+    });
+    act(() => {
+      clock.toggle();
+    });
+    expect([...counts, clock.time()]).toEqual([1, 1, 0, 0, 5200]);
+  });
+
   it('never leaves the fight', () => {
     const { clock } = create();
     clock.goTo(-5);

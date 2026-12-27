@@ -6,6 +6,15 @@ export function namePlayer(name?: string): string {
   return name ? name.split('-', 2).join(' ') : 'Unknown player';
 }
 
+/** Leaves only the first name of the players, for a place without room for more. Two with the same one keep all of it. */
+export function shortenNames(players: readonly Player[]): Player[] {
+  const names = players.map(({ name }) => name?.split('-', 1)[0]);
+  return players.map((player, index) => {
+    const name = names[index];
+    return names.indexOf(name) === names.lastIndexOf(name) ? { ...player, name } : player;
+  });
+}
+
 /** The color of a class, as CSS has it. */
 export function classColor(playerClass?: PlayerClass): string | undefined {
   return playerClass && `var(--${playerClass.toLowerCase()})`;

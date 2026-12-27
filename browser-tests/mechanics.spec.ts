@@ -1,20 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { PRIESTESS_FILE } from './invented-priestess';
+import { openReplay } from './open-replay';
 
 /** When three players carry something, and something just hit three of the raid. In seconds after the pull. */
 const TIME = 107.2;
-
-/** Imports the invented fight, then opens its replay at that time. */
-async function openReplay(page: Page): Promise<void> {
-  await page.goto('');
-  await page.getByLabel('Import combat logs').setInputFiles(PRIESTESS_FILE);
-  await page.getByRole('link', { name: `Open ${PRIESTESS_FILE.name}` }).click();
-  await page.getByRole('link', { name: 'Try 1' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Priestess of the Eclipse, try 1',
-  );
-  await page.goto(`${page.url()}?show=replay&at=${TIME.toString()}`);
-}
 
 /** Measures the signs of the mechanics in pixels, all at the same moment, because the room moves after a zoom. */
 function measure(page: Page) {
@@ -56,7 +44,7 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
     // The first area is a star, which hurts everybody within 9 yards. The bar shows 20 yards.
     expect((20 * star) / bar).toBeCloseTo(18, 0);
   };
-  await openReplay(page);
+  await openReplay(page, TIME);
   await expect(signs.locator('.active')).toHaveCount(9);
   await expectPlaces();
   await test.step('zoom in', async () => {
@@ -90,6 +78,7 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
       names.style.letterSpacing = '0.5em';
     });
     const box = await time.boundingBox();
+    const controls = page.locator('app-replay-controls');
     const names = ['Moon', 'Intermission', 'Shadow'];
     for (const [second, current] of [
       [70, 'Intermission'],
@@ -99,7 +88,7 @@ test('shows the mechanics of a boss at their places in the room, or hides them',
       await time.fill((1000 * second).toString());
       await expect(time).toHaveAttribute('aria-valuetext', new RegExp(` of 2:23, ${current}$`));
       for (const name of names) {
-        await expect(page.getByText(name, { exact: true })).toBeVisible({
+        await expect(controls.getByText(name, { exact: true })).toBeVisible({
           visible: name === current,
         });
       }

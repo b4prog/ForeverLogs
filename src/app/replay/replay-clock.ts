@@ -21,6 +21,8 @@ export class ReplayClock {
   readonly isHeld = signal(false);
   /** How many times as fast as the fight. */
   readonly speed = signal(1);
+  /** Grows each time that the visitor goes to another time or plays the replay, but not while it goes on by itself. */
+  readonly jumps = signal(0);
   private readonly currentTime;
   private readonly isAtEnd = computed(() => this.time() >= this.duration());
 
@@ -38,13 +40,18 @@ export class ReplayClock {
 
   /** Plays the replay, or pauses it. After the end, it plays again from the pull. */
   toggle(): void {
-    if (this.isAtEnd()) {
-      this.goTo(0);
+    if (!this.isPlaying()) {
+      this.goTo(this.isAtEnd() ? 0 : this.time());
     }
     this.isPlaying.update((isPlaying) => !isPlaying);
   }
 
   goTo(time: number): void {
+    this.jumps.update((count) => count + 1);
+    this.show(time);
+  }
+
+  private show(time: number): void {
     this.currentTime.set(Math.max(0, Math.min(time, this.duration())));
   }
 
@@ -53,7 +60,7 @@ export class ReplayClock {
     let last = performance.now();
     const step = () => {
       const now = performance.now();
-      this.goTo(this.time() + Math.min(now - last, MAX_STEP) * this.speed());
+      this.show(this.time() + Math.min(now - last, MAX_STEP) * this.speed());
       last = now;
       if (this.isAtEnd()) {
         this.isPlaying.set(false);

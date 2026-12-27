@@ -257,7 +257,7 @@ test('plays a try in the room of all tries, also on a narrow screen', async ({ p
   });
 });
 
-test('zooms into the room of a replay, and gives it the place of the raid', async ({ page }) => {
+test('zooms into the room of a replay, and gives it the place of the panels', async ({ page }) => {
   await openKill(page);
   await page.getByRole('link', { name: 'Replay' }).click();
   const drawing = page.getByRole('img', { name: /^The room of/ });
@@ -306,7 +306,8 @@ test('zooms into the room of a replay, and gives it the place of the raid', asyn
     expect([after.x - before.x, after.y - before.y].map(Math.round)).toEqual([-50, -20]);
     await expect(page).not.toHaveURL(/player=/);
   });
-  await test.step('minimize the raid, with the same place in the middle', async () => {
+  await test.step('minimize both panels, with the same place in the middle', async () => {
+    await page.getByRole('button', { name: 'Minimize the journal' }).click();
     const before = await middle();
     await raid.click();
     await expect.poll(async () => (await boxOf(view)).width).toBeGreaterThan(width + 100);
@@ -340,13 +341,13 @@ test('zooms into the room of a replay, and gives it the place of the raid', asyn
   });
 });
 
-test('lists what the chosen boss did so far, below the raid or below the room', async ({
+test('lists what the chosen boss did so far, below the panels or below the room', async ({
   page,
 }) => {
   await openKill(page);
   await page.getByRole('link', { name: 'Replay' }).click();
   const list = page.getByRole('table', { name: 'Damage done by Frost Warden' });
-  const raid = page.locator('app-raid-list');
+  const panels = page.locator('.panels');
   const stage = page.locator('.stage');
   /** Tells whether the list starts right below another box, with the same left edge. */
   const isBelow = async (locator: Locator) => {
@@ -369,10 +370,11 @@ test('lists what the chosen boss did so far, below the raid or below the room', 
     ],
     { useInnerText: true },
   );
-  expect(await isBelow(raid)).toBe(true);
+  expect(await isBelow(panels)).toBe(true);
   await page.getByRole('button', { name: 'Minimize the raid' }).click();
+  await page.getByRole('button', { name: 'Minimize the journal' }).click();
   await expect.poll(() => isBelow(stage)).toBe(true);
   await page.setViewportSize({ width: 320, height: 800 });
-  await expect.poll(() => isBelow(raid)).toBe(true);
+  await expect.poll(() => isBelow(panels)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

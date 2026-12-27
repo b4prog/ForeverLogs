@@ -21,6 +21,7 @@ import {
 import { readFight } from '../combat-log/testing/read-fight';
 import { creatureId } from '../combat-log/unit';
 import { hasAvoidable } from '../mechanics/find-avoidable';
+import { findOccurrences } from '../mechanics/find-occurrences';
 import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 import type { KnownBoss, Mechanic } from '../mechanics/mechanic';
 import { drawArea } from './draw-area';
@@ -92,7 +93,8 @@ describe('MechanicReplay', () => {
       ...lines,
       at(160, KILL),
     );
-    const mechanics = new MechanicReplay(fight, known, new Replay(fight));
+    const occurrences = findOccurrences(fight, known);
+    const mechanics = new MechanicReplay(fight, known, occurrences, new Replay(fight));
     /** Shows a number of seconds after the pull. */
     const show = (second: number) => mechanics.marksAt(1000 * second);
     return {

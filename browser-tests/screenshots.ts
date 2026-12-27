@@ -7,7 +7,7 @@ const FOLDER = join(__dirname, '../docs');
 
 /**
  * What the README shows of each invented log, and what has to be there before the picture. The replay is at
- * a time with all signs of the mechanics, in a window that has room for the legend.
+ * a time with all signs of the mechanics, in a window that has room for the journal.
  */
 const LOGS = [
   {
@@ -22,7 +22,7 @@ const LOGS = [
   {
     file: PRIESTESS_FILE,
     title: 'Priestess of the Eclipse, try 1',
-    height: 980,
+    height: 1105,
     views: [{ id: 'replay', choices: '&at=107.2', content: 'app-replay-stage' }],
   },
 ];
