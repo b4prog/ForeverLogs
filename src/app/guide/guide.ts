@@ -79,6 +79,13 @@ import { RouterLink } from '@angular/router';
           damage of anybody else.
         </p>
         <p>
+          The replay also shows what a boss does: the areas that hurt, who carries something, such
+          as a mark that leaves a pool on the ground, and who is hit by what the raid can avoid. The
+          signs are explained below the room, and each color stands for a kind of damage. Untick
+          <b>Show mechanics</b> to see only the raid. So far, the Priestess of the Eclipse has all
+          of this, and most other bosses only have the hits.
+        </p>
+        <p>
           To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse
           while you hold Ctrl or ⌘. Then drag the room to move it.
         </p>

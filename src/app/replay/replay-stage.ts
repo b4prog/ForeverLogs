@@ -5,11 +5,15 @@ import type { ResourceKind } from '../combat-log/track';
 import { isPlayer } from '../combat-log/unit';
 import { PageAddress } from '../fight/page-address';
 import { measureFight, readRange } from '../fight/time-range';
+import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 import type { Room } from '../room/room';
 import { findBox, placeIn } from '../room/room-box';
 import { RoomPlan } from '../room/room-plan';
 import { CastBar } from './cast-bar';
 import { MarkerSign } from './marker-sign';
+import { MechanicLegend } from './mechanic-legend';
+import { MechanicMarks } from './mechanic-marks';
+import { MechanicReplay } from './mechanic-replay';
 import { OutputList } from './output-list';
 import { RaidList } from './raid-list';
 import { isChoosable, Replay, ROLE_COLORS } from './replay';
@@ -37,6 +41,8 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
   imports: [
     CastBar,
     MarkerSign,
+    MechanicLegend,
+    MechanicMarks,
     OutputList,
     RaidList,
     ReplayControls,
@@ -70,6 +76,9 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
         }
       </ul>
       <app-room-plan [room]="room()" [name]="fight().name">
+        @if (shownMechanics(); as shown) {
+          <app-mechanic-marks marks [box]="box()" [shown]="shown" [chosen]="chosen()" />
+        }
         <app-unit-marks
           marks
           [box]="box()"
@@ -83,6 +92,8 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
           [clock]="clock"
           [deaths]="replay().deaths"
           [(hasAllNames)]="hasAllNames"
+          [canHaveMechanics]="mechanics() !== undefined"
+          [(hasMechanics)]="hasMechanics"
         />
         <ul class="signs">
           <li>
@@ -128,6 +139,9 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
             </li>
           }
         </ul>
+        @if (hasMechanics() && mechanics(); as mechanics) {
+          <app-mechanic-legend [signs]="mechanics.signs" />
+        }
       </app-room-plan>
     </div>
     <app-raid-list
@@ -316,6 +330,17 @@ export class ReplayStage {
     this.units().find((unit) => unit.id === this.chosen() && isChoosable(unit)),
   );
   protected readonly hasAllNames = signal(false);
+
+  /** Missing if the drawing never has anything to show of them, such as for a boss that the site does not know. */
+  protected readonly mechanics = computed(() => {
+    const boss = KNOWN_BOSSES.get(this.fight().encounterId);
+    const mechanics = boss && new MechanicReplay(this.fight(), boss, this.replay());
+    return mechanics?.signs.size ? mechanics : undefined;
+  });
+  protected readonly hasMechanics = signal(true);
+  protected readonly shownMechanics = computed(() =>
+    this.hasMechanics() ? this.mechanics()?.marksAt(this.clock.time()) : undefined,
+  );
 
   constructor() {
     // Each new time starts the delay again. While the replay plays, there would be too many of them.

@@ -1,7 +1,7 @@
 import type { Place } from '../../combat-log/log-event';
 import { findMoment, findTurn, isDeadAt, type Track } from '../../combat-log/track';
 import { assertNever } from '../../shared/assert-never';
-import type { Occurrence } from '../find-occurrences';
+import { isHitOf, type Occurrence } from '../find-occurrences';
 import type { MechanicArea } from '../mechanic';
 
 /** In milliseconds. A mechanic hits everybody whom it hits at once within this time. */
@@ -36,19 +36,19 @@ export interface Fit {
  * For something on the ground, it looks at the others every second instead, because players also run through it
  * between two hits. Nobody is one of the others soon before or after a hit.
  *
- * It leaves out the player in the middle, whom a mechanic always hits, and everybody whose place the log does
- * not tell at that time.
+ * It leaves out the player in the middle and the one whom the enemy attacks with a frontal attack, because the
+ * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time.
  */
 export function findTargets(
   tracks: readonly Track[],
   occurrence: Occurrence,
   area: MechanicArea,
 ): Target[] {
-  const { source, unit, place } = occurrence;
+  const { mechanic, source, unit, place } = occurrence;
   const middle = area.kind === 'circle' && area.around === 'caster' ? source : unit;
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);
-  const hits = occurrence.hits.filter(({ spell }) => area.hits?.includes(spell.id) ?? true);
+  const hits = occurrence.hits.filter((hit) => isHitOf(area, hit));
   const look = (player: Track, time: number, isHit: boolean): Target[] => {
     const center = place ?? findPlace(middleTrack, time);
     const target = findPlace(player, time);
@@ -57,8 +57,10 @@ export function findTargets(
   const isMissed = (player: Track, time: number) =>
     !isDeadAt(player, time) &&
     !hits.some((hit) => hit.player === player.guid && Math.abs(hit.time - time) <= MAX_PAUSE);
+  /** Those that tell something about the area. */
+  const proofs = hits.filter(({ isAvoidable }) => mechanic.avoidableBy !== 'others' || isAvoidable);
   return [
-    ...hits.flatMap(({ player, time }) =>
+    ...proofs.flatMap(({ player, time }) =>
       players.filter(({ guid }) => guid === player).flatMap((track) => look(track, time, true)),
     ),
     ...findTimes(occurrence, hits).flatMap((time) =>

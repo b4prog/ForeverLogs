@@ -48,6 +48,17 @@
   --focus: light-dark(#b8590f, #ff9c55);
   --energy: light-dark(#8f7500, #ffe04a);
   /*
+   * The schools of the spells, for what the mechanics of a boss do in the drawing of a room. All of them reach a
+   * contrast of 3 on the floor and beside it.
+   */
+  --physical: light-dark(#7a6552, #cbb9a4);
+  --holy: light-dark(#927000, #ffe066);
+  --fire: light-dark(#cf4a00, #ff8a3d);
+  --nature: light-dark(#2f8a2f, #6fd36f);
+  --frost: light-dark(#1f7fb8, #6cc6f5);
+  --shadow: light-dark(#7a3fc0, #b18cff);
+  --arcane: light-dark(#c2379f, #ff8ad8);
+  /*
    * The lines of a chart that compares players. The order matters: people who are color blind can tell the
    * first three apart, and each color from the next one.
    */

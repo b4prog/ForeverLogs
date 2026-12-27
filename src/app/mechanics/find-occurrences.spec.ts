@@ -32,6 +32,7 @@ const ICE_POOL: Mechanic = {
   name: 'Ice Pool',
   signal: { kind: 'ground', spells: [POOL] },
   hits: [POOL_HIT],
+  avoidableBy: 'all',
 };
 const FROST_WARDEN: KnownBoss = {
   name: 'Frost Warden',
@@ -285,11 +286,20 @@ describe('findOccurrences', () => {
       at(160.05, attack(HAIL_HIT, mage)),
     );
     const spell = { id: HAIL_HIT, name: 'Hail', school: 16 };
+    const same = { source: guid(BOSS), isAvoidable: false };
     expect(hail?.hits).toEqual([
-      { time: 58_000, player: MAGE, source: guid(BOSS), spell: { ...spell, name: 'Attack' } },
-      { time: 59_000, player: WARLOCK, source: guid(BOSS), spell },
-      { time: 60_000, player: PRIEST, source: guid(BOSS), spell },
+      { ...same, time: 58_000, player: MAGE, spell: { ...spell, name: 'Attack' } },
+      { ...same, time: 59_000, player: WARLOCK, spell },
+      { ...same, time: 60_000, player: PRIEST, spell },
     ]);
+  });
+
+  it('tells whether a player could avoid a hit', () => {
+    const [pool] = find(
+      at(110, aura('APPLIED', puddle, puddle, POOL)),
+      at(111, attack(POOL_HIT, mage, puddle)),
+    );
+    expect(pool?.hits).toMatchObject([{ player: MAGE, isAvoidable: true }]);
   });
 
   it('knows a mechanic without a signal from its hits', () => {

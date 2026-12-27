@@ -8,7 +8,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/replay-dark.png">
-  <img src="docs/replay-light.png" alt="The replay of a fight against Onyxia, with the place of every player in the room, and the health and the cast of each">
+  <img src="docs/replay-light.png" alt="The replay of a fight against the Priestess of the Eclipse, with the place of every player in the room, the areas that hurt them, and the health and the cast of each">
 </picture>
 
 ## Features
@@ -20,6 +20,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **See the casts of a try:** who cast what, when and on whom, what was not finished, and what the raid and its enemies interrupted or dispelled. If you recorded the log, it also tells why your own casts failed.
 - **See why players died:** the killing blow of each death, and everything that hurt or healed the player in the 10 seconds before it.
 - **Watch a try again:** the replay shows the raid and its enemies as they move through the room, with their health, their mana, rage or energy, what they cast and on whom, the deaths and the raid markers. Choose a player or a boss to see the damage or the healing that it has done so far, by ability. You can zoom into the room, and minimize the raid to make the drawing larger. ForeverLogs has a drawing of the room for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, it draws the ground that the raid covered in your log.
+- **See what a boss does in the replay:** the areas that hurt or will in a moment, who carries something, such as a mark that leaves a pool on the ground, and who is hit by what the raid can avoid. So far, the Priestess of the Eclipse has all of this, and most other bosses only have the hits.
 - **See where players stood:** the heatmap colors the room from green to red, by how much time the whole raid, or the players that you choose, spent in each place.
 - **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid, open them again or delete them.
 
@@ -32,7 +33,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
   <img src="docs/deaths-light.png" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
 </picture>
 
-Nobody in these pictures is real: the raid and its fight are invented. The icons of the spells and the classes belong to Blizzard, and the license of this project does not cover them.
+Nobody in these pictures is real: the raid and its fights are invented. The icons of the spells and the classes belong to Blizzard, and the license of this project does not cover them.
 
 ## Development
 

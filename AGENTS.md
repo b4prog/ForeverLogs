@@ -16,7 +16,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - `make check` also tests the built site in Google Chrome. Put a test in `browser-tests/` only if jsdom cannot run it, such as one that needs a worker, a dialog or logs that stay after a reload. Write a unit test for everything else.
 - After a change to `src/app/combat-log/`, also run `make check-logs`. It reads the local logs, which CI does not have. In a git worktree, add `LOGS=` and the path of the folder that has them.
 - `make clean` lists what it removes by name. Never replace it with `git clean -x`, which would delete the local logs in `WoWCombatLog/`.
-- The README shows an invented raid, which `browser-tests/invented-raid.ts` writes. After a change to a view that it shows, run `make screenshots`, look at the pictures in `docs/` and commit them.
+- The README shows an invented raid. `browser-tests/invented-raid.ts` has its players, and each of its fights has a file next to it. After a change to a view that it shows, run `make screenshots`, look at the pictures in `docs/` and commit them.
 - Dependencies cannot run install scripts, because `.npmrc` sets `ignore-scripts`. Keep it that way unless something fails without its script.
 - TypeScript stays below 6.1 while the project is on Angular 22, which does not support newer versions.
 
@@ -54,7 +54,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 ## Spell icons
 
 - `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs to it.
-- Show an icon with `<app-spell-icon>`, next to the name of the spell. The icon is hidden from screen readers.
+- Show an icon with `<app-spell-icon>`, next to the name of the spell. Only the drawing of a replay has icons without a name. The icon is hidden from screen readers.
 - The site has to work without Wowhead. The unit tests and the browser tests cannot reach it.
 
 ## Class icons
@@ -68,7 +68,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - The drawings are our own outlines, with the places and sizes measured on the maps of Warcraft Logs' replays. Never add such a map, or any other picture of the game, to the repository.
 - After a change to a drawing, run `make check-logs`. It tells how much of the positions in the local logs is on the floor. Also run it for a new log alone, with `LOGS=` and its folder, because the average of all logs can hide a fault.
 - Seen from above, a wall or a rim hides the floor below it, so a map shows less floor than there is. If players stood outside of a drawing again and again, the drawing is wrong.
-- `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player. `cast-track.ts` and `find-channels.ts` do the same for the casts, because the log does not tell which spells are channels.
+- `src/app/replay/` plays a fight in its room. `track.ts` and `find-tracks.ts` document what it shows where the log has nothing, such as between two positions of a player. `cast-track.ts` and `find-channels.ts` do the same for the casts, because the log does not tell which spells are channels. `mechanic-replay.ts` tells what it shows of the mechanics of a boss.
 - `src/app/heatmap/` shows where players were for most of a fight, from green for less time to red for the most. Each color is the smallest area with a part of their time, and not an amount of time, because players on top of each other would make all other places look empty.
 - Whatever depends on the time of a replay is computed again for each picture that the browser shows. Do only what has to be done there, and everything else once.
 
