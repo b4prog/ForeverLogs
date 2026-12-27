@@ -48,15 +48,18 @@ const COLUMNS = [
   ['mechanic', ({ id }) => findMechanic(id)],
 ];
 
-const [folder = '.', boss = ''] = process.argv.slice(2);
+const [folder = '.', wanted] = process.argv.slice(2);
+/** The ID of the encounter. */
+const boss = Number(wanted);
 /** What the logs have about each spell, by its ID. */
 const spells = new Map();
-/** How many tries the logs have at each boss. */
+/** How many tries the logs have at each boss, by the ID of the encounter. */
 const tries = new Map();
 for await (const fight of findFights(folder)) {
-  const encounter = `${fight.encounterId} ${fight.name}`;
-  tries.set(encounter, (tries.get(encounter) ?? 0) + 1);
-  if (fight.encounterId.toString() === boss) {
+  const { encounterId } = fight;
+  const { name, count } = tries.get(encounterId) ?? { name: fight.name, count: 0 };
+  tries.set(encounterId, { name, count: count + 1 });
+  if (encounterId === boss) {
     addFight(fight);
   }
 }
@@ -67,7 +70,7 @@ if (spells.size > 0) {
   console.error(
     tries.size > 0 ? question : `There is no try against a boss in the logs of ${folder}`,
   );
-  [...tries].forEach((encounter) => console.error(`  ${describeTries(encounter)}`));
+  [...tries.keys()].forEach((encounterId) => console.error(`  ${describeTries(encounterId)}`));
   process.exitCode = 1;
 }
 
@@ -162,7 +165,7 @@ function printList() {
     ...rows.map((row) => COLUMNS.map(([, describe]) => describe(row))),
   ];
   const widths = COLUMNS.map((_, column) => Math.max(...cells.map((line) => line[column].length)));
-  console.log(describeTries([...tries].find(([name]) => name.startsWith(`${boss} `))));
+  console.log(describeTries(boss));
   for (const line of cells) {
     console.log(
       line
@@ -185,8 +188,9 @@ function alignCell(cell, column, width) {
   return column < COLUMNS.length - 2 ? cell.padStart(width) : cell.padEnd(width);
 }
 
-function describeTries([encounter, number]) {
-  return `${encounter}, ${number === 1 ? '1 try' : `${number} tries`}`;
+function describeTries(encounterId) {
+  const { name, count } = tries.get(encounterId);
+  return `${encounterId} ${name}, ${count === 1 ? '1 try' : `${count} tries`}`;
 }
 
 function describeTime(time) {
@@ -208,23 +212,23 @@ function findAreas({ atOnce, targets }) {
     const step = Math.ceil(group.length / MAX_PLAYERS);
     return group.filter((_, index) => index % step === 0);
   });
-  const [circle, cone] = [CIRCLES, CONES].map((areas) => findBest(areas, some));
-  const isBetter = addUp(cone) - addUp(circle) >= MIN_GAIN;
-  return { circle: isGood(circle) && circle, cone: isGood(cone) && isBetter && cone };
+  const [circles, cones] = [CIRCLES, CONES].map((areas) =>
+    areas.map((area) => ({ area, ...measureFit(area, some) })),
+  );
+  const limit = Math.max(...circles.map(addUp)) + MIN_GAIN;
+  return { circle: findBest(circles), cone: findBest(cones.filter((fit) => addUp(fit) >= limit)) };
 }
 
-function findBest(areas, targets) {
-  return areas
-    .map((area) => ({ area, ...measureFit(area, targets) }))
-    .reduce((best, fit) => (addUp(fit) > addUp(best) ? fit : best));
+/** Gives nothing if none of the areas is a good guess. */
+function findBest(fits) {
+  return fits
+    .filter(({ inside, outside }) => Math.min(inside, outside) >= MIN_PART)
+    .sort((fit, other) => addUp(other) - addUp(fit))
+    .at(0);
 }
 
 function addUp({ inside, outside }) {
   return inside + outside;
-}
-
-function isGood({ inside, outside }) {
-  return Math.min(inside, outside) >= MIN_PART;
 }
 
 function describeArea(found) {
@@ -237,7 +241,7 @@ function describeArea(found) {
 }
 
 function findMechanic(id) {
-  const mechanics = KNOWN_BOSSES.get(Number(boss))?.mechanics ?? [];
+  const mechanics = KNOWN_BOSSES.get(boss)?.mechanics ?? [];
   const known = mechanics.find(({ signal, hits }) =>
     [...(signal?.spells ?? []), ...(hits ?? [])].includes(id),
   );

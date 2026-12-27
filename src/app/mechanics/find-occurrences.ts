@@ -161,8 +161,8 @@ function readCast(cast: Cast, duration: number, lasts = 0): Found {
 
 /**
  * Finds what a hit belongs to. Several can go on at once, and the log often tells which one it was: that of the
- * unit that it blames, or that of the player who got hit. If not, this is the last one that started. There is
- * none if all of them are over for too long.
+ * unit that it blames, or that of the player who got hit. If not, this is the last one that began to hurt, which
+ * a cast does at its end. There is none if all of them are over for too long.
  */
 function findCause(
   found: readonly Found[],

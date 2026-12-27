@@ -81,8 +81,11 @@ export function measureFit(area: MechanicArea, targets: readonly Target[]): Fit 
  * large. The others cannot tell this, because most of the raid is far away from most mechanics.
  */
 export function measureEdge(area: MechanicArea, targets: readonly Target[]): number {
-  const { inside } = measureFit(area, targets);
-  return Math.min(...shrink(area).map((smaller) => inside - measureFit(smaller, targets).inside));
+  const hits = targets.filter(({ isHit }) => isHit);
+  const edges = shrink(area).map((smaller) =>
+    hits.map((hit) => isInside(area, hit) && !isInside(smaller, hit)),
+  );
+  return Math.min(...edges.map((atEdge) => findPart(atEdge, true)));
 }
 
 /** Takes away the outer quarter, which a cone has at its end and at its sides. */
@@ -130,9 +133,21 @@ function findTimes({ mechanic, from, to }: Occurrence, hits: Occurrence['hits'])
   return times;
 }
 
+/** Leaves out a place that can be wrong. */
 function findPlace(track: Track | undefined, time: number): Place | undefined {
-  const moment = track && findMoment(track, time);
-  return moment?.isGuess ? undefined : moment;
+  if (!track) {
+    return undefined;
+  }
+  const moment = findMoment(track, time);
+  return moment?.isGuess && !isInLog(track, time) ? undefined : moment;
+}
+
+/**
+ * Whether the log has the place of a unit at this very time, as for a player who gets hit. Then it is no guess,
+ * even if the log has nothing after it for a while. The first place of a life can be that of a later event.
+ */
+function isInLog({ lives }: Track, time: number): boolean {
+  return lives.some(({ samples }) => samples.slice(1).some((sample) => sample.time === time));
 }
 
 function measure(center: Place, { x, y }: Place): Pick<Target, 'distance' | 'angle'> {

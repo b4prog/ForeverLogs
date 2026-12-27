@@ -29,10 +29,10 @@ export class MechanicsCheck {
     const findings = this.#findings.get(fight.encounterId) ?? boss.mechanics.map(createFinding);
     this.#findings.set(fight.encounterId, findings);
     const tracks = findTracks(fight);
-    const occurrences = findOccurrences(fight, boss).filter(({ isStopped }) => !isStopped);
+    const occurrences = findOccurrences(fight, boss);
     for (const finding of findings) {
       const found = occurrences.filter(({ mechanic }) => mechanic === finding.mechanic);
-      finding.count += found.length;
+      finding.count += found.filter(({ isStopped }) => !isStopped).length;
       // The names in this repository are in English, and the log tells its language with the name of the boss.
       if (fight.name === boss.name) {
         finding.names.push(...found.flatMap(findNames));
@@ -84,12 +84,14 @@ function createFinding(mechanic) {
   return { mechanic, count: 0, names: [], sizes };
 }
 
-/** Finds what the log calls the spells of the signal, or those of the hits if there is no signal. */
+/**
+ * Finds what the log calls the spells of the signal, or those of the hits if there is no signal. It gives each
+ * name once, also if several hits of this time have it.
+ */
 function findNames({ mechanic, spell, hits }) {
   const spells = mechanic.signal?.spells ?? mechanic.hits ?? [];
-  return [spell, ...hits.map((hit) => hit.spell)]
-    .filter(({ id }) => spells.includes(id))
-    .map(({ name }) => name);
+  const found = [spell, ...hits.map((hit) => hit.spell)].filter(({ id }) => spells.includes(id));
+  return [...new Set(found.map(({ name }) => name))];
 }
 
 function findWrongNames({ mechanic, names }, boss) {

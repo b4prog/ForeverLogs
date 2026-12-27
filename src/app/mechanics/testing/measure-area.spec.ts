@@ -130,6 +130,15 @@ describe('findTargets', () => {
     expect(summarize(findTargets(tracks, occur([hit(11_000, MAGE)]), CIRCLE))).toEqual([[6, true]]);
   });
 
+  it('knows where a player was at the time of an event, even with nothing else for a while', () => {
+    // The log has the mage at 20 and 40 seconds. The place at the start can be that of a later event.
+    const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x: 6, y: 0 }, {}, 3)];
+    const count = [0, 19_999, 20_000, 20_001].map(
+      (time) => findTargets(tracks, occur([hit(time, MAGE)]), CIRCLE).length,
+    );
+    expect(count).toEqual([0, 0, 1, 0]);
+  });
+
   it('looks every second at who stands on something on the ground', () => {
     const signal: Signal = { kind: 'ground', spells: [FROST_NOVA] };
     const tracks = [stand(MAGE, { x: 0, y: 3 }), stand(WARLOCK, { x: 0, y: 12 })];
@@ -162,6 +171,13 @@ describe('measureEdge', () => {
     ['a cone that is too wide', { kind: 'cone', reach: 10, angle: 60 }, 0],
   ])('tells how many of the hits are close to the edge of %s', (_, area, part) => {
     expect(measureEdge(area, TARGETS)).toBe(part);
+  });
+
+  it('is exact, because a tool compares it with a limit', () => {
+    const targets = [...Array.from({ length: 18 }, () => 5), 9, 11].map((distance) => ({
+      ...{ distance, angle: 0, isHit: true },
+    }));
+    expect(measureEdge(CIRCLE, targets)).toBe(1 / 20);
   });
 });
 

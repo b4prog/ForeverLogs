@@ -228,12 +228,25 @@ describe('findOccurrences', () => {
     ]);
   });
 
+  it('gives a hit to the cast that ended last, and not to the one that started last', () => {
+    const found = find(
+      at(101, castStart(boss, BLIZZARD_SPELL)),
+      ...blizzard(104, queen),
+      at(106, cast(boss, {}, { spell: BLIZZARD_SPELL })),
+      at(107, attack(BLIZZARD_HIT, mage, NOBODY)),
+    );
+    expect(summarize(found)).toEqual([
+      ['Blizzard', 1, 9, [7]],
+      ['Blizzard', 2, 7, []],
+    ]);
+  });
+
   it.each([
     ['of the player whom the log blames', [MARK_HIT, mage, warlock], 2],
     ['that the player carries', [MARK, warlock, boss], 2],
     ['that the player got last', [MARK, mage, boss], 4],
-    ['that started last', [MARK_HIT, priest, boss], 4],
-    ['that started last if it blames nobody', [MARK_HIT, priest, NOBODY], 4],
+    ['that began last', [MARK_HIT, priest, boss], 4],
+    ['that began last if it blames nobody', [MARK_HIT, priest, NOBODY], 4],
   ] as const)('gives a hit to the mark %s', (_, [spellId, target, source], from) => {
     const found = find(
       at(101, aura('APPLIED', boss, mage, MARK)),
@@ -247,7 +260,7 @@ describe('findOccurrences', () => {
     expect(hurting.map((mark) => mark.from / 1000)).toEqual([from]);
   });
 
-  it('knows that a mark from before the pull did not start last', () => {
+  it('knows that a mark from before the pull did not begin last', () => {
     const found = find(
       at(101, aura('APPLIED', boss, mage, MARK)),
       // This is the first time that the log has this one.
