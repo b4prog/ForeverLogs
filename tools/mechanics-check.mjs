@@ -2,7 +2,9 @@
 import './run-typescript.mjs';
 
 const { findTracks } = await import('../src/app/combat-log/find-tracks');
+const { formatTime } = await import('../src/app/fight/time-range');
 const { findOccurrences } = await import('../src/app/mechanics/find-occurrences');
+const { findPhases } = await import('../src/app/mechanics/find-phases');
 const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
 const { findTargets, measureEdge, measureFit } =
   await import('../src/app/mechanics/testing/measure-area');
@@ -20,6 +22,9 @@ export class MechanicsCheck {
   /** What the logs have about the mechanics of each boss, by the ID of the encounter. */
   #findings = new Map();
 
+  /** The phases of each try against a boss that has some, by the ID of the encounter. */
+  #phases = new Map();
+
   /** Does nothing for a boss that the site does not know. */
   add(fight) {
     const boss = KNOWN_BOSSES.get(fight.encounterId);
@@ -28,6 +33,10 @@ export class MechanicsCheck {
     }
     const findings = this.#findings.get(fight.encounterId) ?? boss.mechanics.map(createFinding);
     this.#findings.set(fight.encounterId, findings);
+    if (boss.phases) {
+      const tries = this.#phases.get(fight.encounterId) ?? [];
+      this.#phases.set(fight.encounterId, [...tries, findPhases(fight, boss)]);
+    }
     const tracks = findTracks(fight);
     const occurrences = findOccurrences(fight, boss);
     for (const finding of findings) {
@@ -45,7 +54,10 @@ export class MechanicsCheck {
     }
   }
 
-  /** Lists how often each mechanic happened, with the sizes, and the bosses that the logs do not have. */
+  /**
+   * Lists how often each mechanic happened, with the sizes, when each phase started, and the bosses that the logs
+   * do not have.
+   */
   describe() {
     const missing = [...KNOWN_BOSSES].filter(([encounterId]) => !this.#findings.has(encounterId));
     return [
@@ -56,6 +68,10 @@ export class MechanicsCheck {
           `${count.toString().padStart(7)}  ${mechanic.name}`,
           ...sizes.map((size) => `         ${describeSize(size)}`),
         ]),
+      ]),
+      ...[...this.#phases].flatMap(([encounterId, tries]) => [
+        `When each phase of ${KNOWN_BOSSES.get(encounterId).name} started, and in how many tries:`,
+        ...describePhases(tries),
       ]),
       `Without a try in these logs: ${missing.map(([, { name }]) => name).join(', ') || 'none'}`,
     ];
@@ -71,6 +87,20 @@ export class MechanicsCheck {
       ]);
     });
   }
+}
+
+/** Lists the phases in the order in which they came. */
+function describePhases(tries) {
+  const starts = tries.flatMap((phases) => phases.map((phase, index) => ({ ...phase, index })));
+  const groups = Map.groupBy(starts, ({ name, index }) => `${index} ${name}`);
+  return [...groups.values()]
+    .sort(([one], [other]) => one.index - other.index)
+    .map((group) => {
+      const times = group.map(({ from }) => from / 1000);
+      const [first, last] = [Math.min(...times), Math.max(...times)].map(formatTime);
+      const range = first === last ? first : `${first} to ${last}`;
+      return `${group.length.toString().padStart(7)}  ${group[0].name}: ${range}`;
+    });
 }
 
 /** Nobody should take a missing complaint about the names for a proof that they are right. */

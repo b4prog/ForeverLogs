@@ -122,6 +122,8 @@ describe('ReplayStage', () => {
       isBig: page.querySelector('app-replay-stage')?.classList.contains('big'),
       isMinimized: () => page.querySelector('app-replay-stage')?.classList.contains('minimized'),
       time: () => texts('.time')[0],
+      /** The name below the time, and the number of phases on the line of the slider. */
+      phases: () => [...texts('.names .current'), page.querySelectorAll('.slider .phase').length],
       /** Where each sign on the drawing is. */
       signs: () =>
         [...page.querySelectorAll<HTMLElement>('app-unit-marks app-unit-sign')].map(
@@ -459,6 +461,21 @@ describe('ReplayStage', () => {
     expect(page.mechanics()).toEqual([1, 1]);
   });
 
+  it('shows the phases of a boss that the site knows, also without the mechanics', async () => {
+    const [encounter, auraId, first, second] = findPhase();
+    const change = at(130, aura('APPLIED', boss, boss, auraId));
+    const page = await render('?at=29', [...EVENTS.slice(0, -1), change], encounter);
+    expect(page.phases()).toEqual([first, 2]);
+    await page.slideTo(30_000);
+    expect(page.phases()).toEqual([second, 2]);
+  });
+
+  it('has no phases of other bosses', async () => {
+    const page = await render();
+    expect(page.phases()).toEqual([0]);
+    expect(page.texts('.names')).toEqual([]);
+  });
+
   it('knows which of the players who carry something the visitor chose', async () => {
     const [encounter, auraId] = findCarried();
     const auras = [mage, warlock].map((player) => at(110, aura('APPLIED', boss, player, auraId)));
@@ -491,6 +508,22 @@ function findPool(): [encounter: number, aura: number, hit: number] {
     }
   }
   throw new Error('No boss has something on the ground');
+}
+
+/**
+ * Finds a boss with a phase that starts with an aura: the IDs of the encounter and of the aura, and the names of
+ * its phase at the pull and of this one.
+ */
+function findPhase(): [encounter: number, aura: number, first: string, second: string] {
+  for (const [encounter, { phases = [] }] of KNOWN_BOSSES) {
+    const first = phases.find(({ start }) => !start);
+    for (const { name, start } of phases) {
+      if (first && start?.kind === 'auraStart') {
+        return [encounter, start.spell, first.name, name];
+      }
+    }
+  }
+  throw new Error('No boss has a phase that starts with an aura');
 }
 
 /** Finds a boss with something that players carry: the IDs of the encounter and of its aura. */

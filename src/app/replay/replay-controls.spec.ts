@@ -10,10 +10,12 @@ describe('ReplayControls', () => {
       () => new ReplayClock(signal(duration), signal(duration / 4)),
     );
     const fixture = TestBed.createComponent(ReplayControls);
-    const defaults = { deaths: [], hasAllNames: false, canHaveMechanics: true, hasMechanics: true };
-    Object.entries({ clock, ...defaults, ...inputs }).forEach(([name, value]) => {
-      fixture.componentRef.setInput(name, value);
-    });
+    const options = { hasAllNames: false, canHaveMechanics: true, hasMechanics: true };
+    Object.entries({ clock, deaths: [], phases: [], ...options, ...inputs }).forEach(
+      ([name, value]) => {
+        fixture.componentRef.setInput(name, value);
+      },
+    );
     await fixture.whenStable();
     const controls = fixture.nativeElement as HTMLElement;
     const find = (selector: string) => {
@@ -44,6 +46,13 @@ describe('ReplayControls', () => {
       deaths: [...controls.querySelectorAll<HTMLElement>('app-unit-sign')].map(
         ({ style }) => style.left,
       ),
+      phases: [...controls.querySelectorAll<HTMLElement>('.phase')].map(({ style }) => [
+        style.left,
+        style.right,
+      ]),
+      /** The name below the time, if there is one. */
+      currentPhase: () =>
+        [...controls.querySelectorAll('.names .current')].map((name) => name.textContent),
       speeds: () => radios.map(({ checked, labels }) => [labels?.[0]?.textContent.trim(), checked]),
       hasAllNames: () => fixture.componentInstance.hasAllNames(),
       hasMechanics: () => fixture.componentInstance.hasMechanics(),
@@ -99,6 +108,34 @@ describe('ReplayControls', () => {
     expect(slider.valueAsNumber).toBe(20_000);
     expect(done()).toBe('25%');
     expect(deaths).toEqual(['10%', '75%']);
+  });
+
+  it('shows the phases of the fight, and tells which one goes on', async () => {
+    const { phases, currentPhase, spokenTime, slideTo } = await render({
+      phases: [
+        { name: 'Moon', from: 0, to: 20_000 },
+        { name: 'Shadow', from: 20_000, to: 60_000 },
+        { name: 'Moon', from: 60_000, to: 80_000 },
+      ],
+    });
+    expect(phases).toEqual([
+      ['0%', '75%'],
+      ['25%', '25%'],
+      ['75%', '0%'],
+    ]);
+    expect([currentPhase(), spokenTime()]).toEqual([['Shadow'], '0:20 of 1:20, Shadow']);
+    await slideTo(19_999);
+    expect([currentPhase(), spokenTime()]).toEqual([['Moon'], '0:19 of 1:20, Moon']);
+    await slideTo(80_000);
+    expect([currentPhase(), spokenTime()]).toEqual([['Moon'], '1:20 of 1:20, Moon']);
+  });
+
+  it('has no name of a phase before the first one starts', async () => {
+    const { phases, currentPhase, spokenTime } = await render({
+      phases: [{ name: 'Moon', from: 40_000, to: 80_000 }],
+    });
+    expect(phases).toEqual([['50%', '0%']]);
+    expect([currentPhase(), spokenTime()]).toEqual([[], '0:20 of 1:20']);
   });
 
   it('can control a fight that ended right at the pull', async () => {

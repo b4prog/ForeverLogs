@@ -83,6 +83,9 @@ const VOID: Phase = {
   },
 };
 
+/** Her shield between the two phases, and from when to when she has it. */
+const BULWARK = { aura: '1271632,"Astral Bulwark",64', from: 64, to: 76.6 };
+
 /** Who has to bring a mark to the edge of the room, when, and in which direction. */
 const MARKS: readonly [second: number, phase: Phase, carrier: Player, degrees: number][] = [
   [14, MOON, HUNTER, 150],
@@ -128,6 +131,12 @@ class PriestessFight extends InventedFight {
     });
     this.repeat(1, () => {
       this.turn += 1.5;
+    });
+    this.later(BULWARK.from, () => {
+      this.log(changeAura('APPLIED', PRIESTESS.unit, PRIESTESS.unit, BULWARK.aura, 'BUFF'));
+    });
+    this.later(BULWARK.to, () => {
+      this.log(changeAura('REMOVED', PRIESTESS.unit, PRIESTESS.unit, BULWARK.aura, 'BUFF'));
     });
     for (const [second, phase, carrier, degrees] of MARKS) {
       this.later(second, () => {
@@ -233,8 +242,14 @@ function turnAround({ x: north, y: west }: Point, degrees: number): Point {
   };
 }
 
-function changeAura(change: string, source: string, target: string, fields: string): string {
-  return `SPELL_AURA_${change},${source},${target},${fields},DEBUFF`;
+function changeAura(
+  change: string,
+  source: string,
+  target: string,
+  fields: string,
+  type = 'DEBUFF',
+): string {
+  return `SPELL_AURA_${change},${source},${target},${fields},${type}`;
 }
 
 export const PRIESTESS_FILE = writeFile(

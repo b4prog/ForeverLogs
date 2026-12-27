@@ -1,0 +1,95 @@
+import type { Fight } from '../combat-log/fight';
+import { type AuraSpan, findAuras } from '../combat-log/find-auras';
+import { type Cast, findCasts } from '../combat-log/find-casts';
+import { timeInFight } from '../combat-log/hit';
+import { creatureId, namedUnits } from '../combat-log/unit';
+import { assertNever } from '../shared/assert-never';
+import type { KnownBoss, PhaseStart } from './mechanic';
+
+/**
+ * No phase starts this close to the end of a fight, in milliseconds. An enemy that dies loses its auras, and the
+ * log can have that a moment before the end.
+ */
+const LAST_MOMENT = 100;
+
+/** From when to when a phase went on, in milliseconds after the pull. */
+export interface PhaseSpan {
+  /** As in `Phase`. */
+  name: string;
+  from: number;
+  /** When the next phase started, or the end of the fight. */
+  to: number;
+}
+
+/** What the log has in a fight. */
+interface Findings {
+  fight: Fight;
+  /** Those of the enemies. */
+  auras: readonly AuraSpan[];
+  /** What the enemies cast, without what they did not finish. */
+  casts: readonly Cast[];
+}
+
+/** Finds the phases of a fight, one right after the other. There are none if the site does not know them. */
+export function findPhases(fight: Fight, boss: KnownBoss | undefined): PhaseSpan[] {
+  if (!boss?.phases) {
+    return [];
+  }
+  const duration = fight.endTime - fight.startTime;
+  const findings = {
+    fight,
+    auras: findAuras(fight).filter(({ isOnEnemy }) => isOnEnemy),
+    casts: findCasts(fight).filter(({ isByEnemy, isFinished }) => isByEnemy && isFinished),
+  };
+  const starts = boss.phases
+    .flatMap(({ name, start }) => findStarts(start, findings).map((from) => ({ name, from })))
+    .filter(({ from }) => from < duration - LAST_MOMENT)
+    .sort((one, other) => one.from - other.from)
+    // Only the last one goes on if several start at once.
+    .filter(({ from }, index, all) => from !== all[index + 1]?.from)
+    // What starts a phase can happen again during it.
+    .filter(({ name }, index, all) => name !== all[index - 1]?.name);
+  return starts.map((start, index) => ({ ...start, to: starts[index + 1]?.from ?? duration }));
+}
+
+/** Finds each time that a phase can start, in milliseconds after the pull. */
+function findStarts(start: PhaseStart | undefined, { fight, auras, casts }: Findings): number[] {
+  if (!start) {
+    return [0];
+  }
+  switch (start.kind) {
+    case 'auraStart':
+      return auras.filter(({ spell }) => spell.id === start.spell).map(({ from }) => from);
+    case 'auraEnd':
+      return auras.filter(({ spell }) => spell.id === start.spell).map(({ to }) => to);
+    case 'cast':
+      return casts.filter(({ spell }) => spell.id === start.spell).map(({ from }) => from);
+    case 'joins':
+      return findFirstDamage(fight, start.creature);
+    case 'dead':
+      return findLastDeath(fight, start.creatures);
+    default:
+      return assertNever(start);
+  }
+}
+
+/** The log can have something else about a creature long before it joins the fight, such as a spell that missed. */
+function findFirstDamage(fight: Fight, creature: string): number[] {
+  const first = fight.events.find(
+    (event) =>
+      (event.kind === 'damage' || event.kind === 'damageLanded') &&
+      namedUnits(event).some(({ guid }) => creatureId(guid) === creature),
+  );
+  return first ? [timeInFight(first, fight)] : [];
+}
+
+/** Gives nothing as long as one of the creatures is alive. */
+function findLastDeath(fight: Fight, creatures: readonly string[]): number[] {
+  const deaths = new Map(
+    fight.events
+      .filter((event) => event.kind === 'death')
+      .map((event) => [creatureId(event.target.guid), timeInFight(event, fight)]),
+  );
+  const times = creatures.flatMap((creature) => deaths.get(creature) ?? []);
+  return times.length === creatures.length ? [Math.max(...times)] : [];
+}

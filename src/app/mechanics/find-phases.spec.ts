@@ -1,0 +1,169 @@
+import {
+  at,
+  aura,
+  BOSS,
+  cast,
+  castStart,
+  death,
+  hit,
+  IMP,
+  interrupt,
+  KILL,
+  MAGE,
+  melee,
+  OTHER_BOSS,
+  START,
+  unit,
+} from '../combat-log/testing/invented-log';
+import { readFight } from '../combat-log/testing/read-fight';
+import { creatureId } from '../combat-log/unit';
+import { findPhases } from './find-phases';
+import type { KnownBoss } from './mechanic';
+
+const [SHELL, FREEZE, ARMOR] = [901, 902, 903];
+const FREEZE_SPELL = '902,"Freeze",16';
+const FROST_WARDEN: KnownBoss = {
+  name: 'Frost Warden',
+  mechanics: [],
+  phases: [
+    { name: 'Ice' },
+    { name: 'Shell', start: { kind: 'auraStart', spell: SHELL } },
+    { name: 'Water', start: { kind: 'auraEnd', spell: SHELL } },
+    { name: 'Ice', start: { kind: 'cast', spell: FREEZE } },
+    { name: 'Queen', start: { kind: 'joins', creature: creatureId(OTHER_BOSS) } },
+    { name: 'Alone', start: { kind: 'dead', creatures: [OTHER_BOSS, IMP].map(creatureId) } },
+  ],
+};
+
+describe('findPhases', () => {
+  const [mage, boss, queen, imp] = [unit(MAGE), unit(BOSS), unit(OTHER_BOSS), unit(IMP)];
+
+  /** Finds the phases of a fight that takes 60 seconds and starts at second 100, in seconds after the pull. */
+  function find(...lines: string[]) {
+    return summarize(FROST_WARDEN, at(100, START), ...lines);
+  }
+
+  function summarize(knownBoss: KnownBoss | undefined, ...lines: string[]) {
+    const { fight } = readFight(...lines, at(160, KILL));
+    return findPhases(fight, knownBoss).map(({ name, from, to }) => [name, from / 1000, to / 1000]);
+  }
+
+  /** The boss has its shell from one second to the other. */
+  function shell(from: number, to: number): string[] {
+    return [
+      at(from, aura('APPLIED', boss, boss, SHELL)),
+      at(to, aura('REMOVED', boss, boss, SHELL)),
+    ];
+  }
+
+  /** The enemy starts the cast 2 seconds before it finishes it. */
+  function freeze(second: number, source = boss): string[] {
+    return [
+      at(second - 2, castStart(source, FREEZE_SPELL)),
+      at(second, cast(source, {}, { spell: FREEZE_SPELL })),
+    ];
+  }
+
+  it('follows a boss through its phases, also through those that come twice', () => {
+    expect(find(...shell(110, 120), ...freeze(130), ...shell(140, 145))).toEqual([
+      ['Ice', 0, 10],
+      ['Shell', 10, 20],
+      ['Water', 20, 28],
+      ['Ice', 28, 40],
+      ['Shell', 40, 45],
+      ['Water', 45, 60],
+    ]);
+  });
+
+  it('goes on with a phase if what starts it happens again', () => {
+    expect(find(...freeze(108), ...shell(120, 125), ...freeze(130), ...freeze(140))).toEqual([
+      ['Ice', 0, 20],
+      ['Shell', 20, 25],
+      ['Water', 25, 28],
+      ['Ice', 28, 60],
+    ]);
+  });
+
+  it('leaves out the phases that never start', () => {
+    expect(find()).toEqual([['Ice', 0, 60]]);
+  });
+
+  it('leaves out what had not started when the try ended', () => {
+    const goingOn = at(159, castStart(boss, FREEZE_SPELL));
+    expect(find(...shell(110, 120), goingOn)).toEqual([
+      ['Ice', 0, 10],
+      ['Shell', 10, 20],
+      ['Water', 20, 60],
+    ]);
+  });
+
+  it.each([159.95, 160])('does not change the phase when the boss dies, at second %d', (end) => {
+    expect(find(...shell(150, end), at(end, death(imp)), at(end, death(queen)))).toEqual([
+      ['Ice', 0, 50],
+      ['Shell', 50, 60],
+    ]);
+  });
+
+  it('starts with the phase that already goes on at the pull', () => {
+    const lines = [
+      at(90, aura('APPLIED', boss, boss, SHELL)),
+      at(100, START),
+      at(120, aura('REMOVED', boss, boss, SHELL)),
+    ];
+    expect(summarize(FROST_WARDEN, ...lines)).toEqual([
+      ['Shell', 0, 20],
+      ['Water', 20, 60],
+    ]);
+  });
+
+  it('does not take a cast that somebody stopped for the start of a phase', () => {
+    const stopped = [
+      at(130, castStart(boss, FREEZE_SPELL)),
+      at(131, interrupt(mage, boss, FREEZE_SPELL)),
+    ];
+    expect(find(...shell(110, 120), ...stopped).at(-1)).toEqual(['Water', 20, 60]);
+  });
+
+  it('does not change the phase for another spell of the boss', () => {
+    const lines = [
+      at(110, aura('APPLIED', boss, boss, ARMOR)),
+      at(120, aura('REMOVED', boss, boss, ARMOR)),
+      at(130, cast(boss)),
+    ];
+    expect(find(...shell(105, 107), ...lines).at(-1)).toEqual(['Water', 7, 60]);
+  });
+
+  it('only looks at what the enemies do', () => {
+    const lines = [
+      at(110, aura('APPLIED', mage, mage, SHELL)),
+      at(120, aura('REMOVED', mage, mage, SHELL)),
+    ];
+    const phases = find(...shell(105, 107), ...lines, ...freeze(130, mage));
+    expect(phases.at(-1)).toEqual(['Water', 7, 60]);
+  });
+
+  it.each([
+    ['deals', hit(queen, mage)],
+    ['takes', melee(mage, queen)],
+  ])('waits until a creature %s damage, whatever it did before', (_, damage) => {
+    const before = [at(105, hit(boss, mage)), at(110, cast(queen))];
+    expect(find(...before, at(120, damage), at(130, damage))).toEqual([
+      ['Ice', 0, 20],
+      ['Queen', 20, 60],
+    ]);
+  });
+
+  it('waits until the last of several creatures is dead', () => {
+    expect(find(at(120, death(imp)))).toEqual([['Ice', 0, 60]]);
+    expect(find(at(120, death(imp)), at(130, death(queen)))).toEqual([
+      ['Ice', 0, 30],
+      ['Alone', 30, 60],
+    ]);
+  });
+
+  it('finds none if the site does not know the boss or its phases', () => {
+    const lines = [at(100, START), ...shell(110, 120)];
+    expect(summarize(undefined, ...lines)).toEqual([]);
+    expect(summarize({ name: 'Frost Warden', mechanics: [] }, ...lines)).toEqual([]);
+  });
+});

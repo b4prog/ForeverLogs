@@ -1,5 +1,6 @@
 import { Component, computed, input, model } from '@angular/core';
 import { formatTime } from '../fight/time-range';
+import type { PhaseSpan } from '../mechanics/find-phases';
 import { ROLE_COLORS } from './replay';
 import type { ReplayClock } from './replay-clock';
 import { UnitSign } from './unit-sign';
@@ -27,9 +28,25 @@ const SPEEDS = [0.5, 1, 2, 4];
       </svg>
       <span class="visually-hidden">{{ clock().isPlaying() ? 'Pause' : 'Play' }}</span>
     </button>
-    <span class="time">{{ time() }} / {{ end() }}</span>
+    <div>
+      <span class="time">{{ time() }} / {{ end() }}</span>
+      @if (phaseNames().length > 0) {
+        <div class="names">
+          @for (name of phaseNames(); track name) {
+            <span [class.current]="name === currentPhase()">{{ name }}</span>
+          }
+        </div>
+      }
+    </div>
     <div class="slider">
       <div class="done" [style.width.%]="toPercent(clock().time())"></div>
+      @for (phase of phases(); track phase.from) {
+        <span
+          class="phase"
+          [style.left.%]="toPercent(phase.from)"
+          [style.right.%]="100 - toPercent(phase.to)"
+        ></span>
+      }
       @for (death of deaths(); track $index) {
         <app-unit-sign [isDead]="true" [color]="colors.player" [style.left.%]="toPercent(death)" />
       }
@@ -38,7 +55,7 @@ const SPEEDS = [0.5, 1, 2, 4];
         type="range"
         step="any"
         aria-label="Time"
-        [attr.aria-valuetext]="time() + ' of ' + end()"
+        [attr.aria-valuetext]="spokenTime()"
         [max]="clock().duration()"
         [value]="clock().time()"
         (input)="clock().goTo(input.valueAsNumber)"
@@ -111,6 +128,20 @@ const SPEEDS = [0.5, 1, 2, 4];
       width: 1.5rem;
       fill: currentColor;
     }
+    /* As wide as the longest name, so that the slider stays where it is when another phase starts. */
+    .names {
+      display: grid;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      line-height: 1.25;
+    }
+    .names span {
+      grid-area: 1 / 1;
+      visibility: hidden;
+    }
+    .names .current {
+      visibility: visible;
+    }
     /* The ends of the line are those of the fight. The handle sticks out there by half of its width. */
     .slider {
       position: relative;
@@ -128,6 +159,19 @@ const SPEEDS = [0.5, 1, 2, 4];
     }
     .done {
       border-color: var(--accent);
+    }
+    /* Below the handle. */
+    .phase {
+      position: absolute;
+      top: calc(50% + 0.5625rem);
+      border-top: 4px solid var(--border);
+    }
+    .phase:nth-of-type(even) {
+      border-color: var(--text-muted);
+    }
+    /* A gap, because the high contrast mode of Windows gives all of them the same color. */
+    .phase:not(:last-of-type) {
+      margin-right: 2px;
     }
     /* Above the handle. */
     app-unit-sign {
@@ -235,6 +279,8 @@ export class ReplayControls {
   readonly clock = input.required<ReplayClock>();
   /** When the players died, in milliseconds after the pull. */
   readonly deaths = input.required<readonly number[]>();
+  /** In the order of time. There are none if the site does not know them. */
+  readonly phases = input.required<readonly PhaseSpan[]>();
   readonly hasAllNames = model.required<boolean>();
   /** Whether the drawing has something to show of the mechanics of the boss at any time. */
   readonly canHaveMechanics = input.required<boolean>();
@@ -246,6 +292,22 @@ export class ReplayControls {
   protected readonly colors = ROLE_COLORS;
   protected readonly time = computed(() => formatTime(this.clock().time() / 1000));
   protected readonly end = computed(() => formatTime(this.clock().duration() / 1000));
+  /** Has each name only once, also if the phase comes back. */
+  protected readonly phaseNames = computed(() => [
+    ...new Set(this.phases().map(({ name }) => name)),
+  ]);
+  /** The name of the phase that goes on now. */
+  protected readonly currentPhase = computed(
+    () =>
+      this.phases()
+        .filter(({ from }) => from <= this.clock().time())
+        .at(-1)?.name,
+  );
+  protected readonly spokenTime = computed(() => {
+    const time = `${this.time()} of ${this.end()}`;
+    const phase = this.currentPhase();
+    return phase ? `${time}, ${phase}` : time;
+  });
 
   /** The ID of the pointer that holds the time. Another finger can touch the page meanwhile. */
   private holder?: number;
