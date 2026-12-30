@@ -14,6 +14,7 @@ import { formatTime } from '../fight/time-range';
 import { findJournal } from '../mechanics/find-journal';
 import type { Occurrence } from '../mechanics/find-occurrences';
 import type { PhaseSpan } from '../mechanics/find-phases';
+import type { KnownBoss } from '../mechanics/mechanic';
 import { countUntil } from '../shared/count-until';
 import { SpellIcon } from '../spell-icon/spell-icon';
 import { describeLine } from './describe-line';
@@ -47,11 +48,15 @@ const LEAD = 3000;
       }
     </app-panel-heading>
     @if (!isMinimized()) {
-      @if (!occurrences()) {
+      @if (!boss()) {
         <p>ForeverLogs does not know what this boss does yet, so this only has the deaths.</p>
+      } @else if (boss()?.isFromGuides) {
+        <p>
+          ForeverLogs knows this boss only from guides, so some of its mechanics can be missing.
+        </p>
       }
       @if (lines().length === 0) {
-        <p>{{ occurrences() ? 'There is nothing to tell about this try.' : 'Nobody died.' }}</p>
+        <p>{{ boss() ? 'There is nothing to tell about this try.' : 'Nobody died.' }}</p>
       }
       <div #box class="box" (scroll)="isFollowing = isInSight()">
         @for (chapter of shownChapters(); track chapter.id) {
@@ -214,7 +219,8 @@ export class JournalList {
 
   readonly fight = input.required<Fight>();
   /** Missing if the site does not know the boss. */
-  readonly occurrences = input<readonly Occurrence[]>();
+  readonly boss = input<KnownBoss>();
+  readonly occurrences = input.required<readonly Occurrence[]>();
   readonly phases = input.required<readonly PhaseSpan[]>();
   readonly clock = input.required<ReplayClock>();
 
@@ -225,7 +231,7 @@ export class JournalList {
 
   private readonly chapters = computed(() => {
     const players = new Map(shortenNames(this.fight().players).map((one) => [one.guid, one]));
-    const chapters = findJournal(this.fight(), this.occurrences() ?? [], this.phases());
+    const chapters = findJournal(this.fight(), this.occurrences(), this.phases());
     return chapters.map(({ phase, lines }, index) => {
       const id = `chapter-${index.toString()}`;
       return {

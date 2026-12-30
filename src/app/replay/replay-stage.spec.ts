@@ -398,6 +398,8 @@ describe('ReplayStage', () => {
     const [encounter, auraId] = findCarried();
     const mark = at(110, aura('APPLIED', boss, mage, auraId));
     const page = await render('', [...EVENTS.slice(0, -3), mark, ...EVENTS.slice(-3)], encounter);
+    // It would say so if it did not know the boss.
+    expect(page.texts('app-journal-list p')).toEqual([]);
     expect(page.texts('app-journal-list li')).toEqual([
       '0:10 Arcane Intellect on Ilvara',
       '0:20 Frostbolt from Frost Warden killed Morthan',

@@ -49,6 +49,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log: `make boss-spells BOSS=3341` lists what the enemies of a boss did in the local logs.
 - Look at a clean kill. An attack that hits everybody there is not avoidable.
 - After a change to a boss, run `make check-logs`. It compares the names of its mechanics with the local logs, and the size of each area with where everybody stood when it hit somebody. It also lists when each phase started, to compare with the guide. Never add an area that it cannot confirm.
+- A boss that no log has confirmed yet has `isFromGuides`, and neither areas nor phases. As soon as a local log has the boss, `make check-logs` mentions that. Then correct the IDs that this log has. A short try is not enough for more. Only when the logs have most of its mechanics, remove `isFromGuides`, and add the areas and the phases that they confirm.
 - Test the logic with an invented boss, so that a corrected ID never breaks a test.
 
 ## Spell icons
