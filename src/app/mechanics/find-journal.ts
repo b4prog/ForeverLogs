@@ -5,9 +5,13 @@ import { creatureId, isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
 import type { MechanicHit, Occurrence } from './find-occurrences';
 import type { PhaseSpan } from './find-phases';
+import { isTold } from './find-player-hits';
 import type { Mechanic } from './mechanic';
 
-/** In milliseconds. What a mechanic starts in this time has one line, such as a mark on three players. */
+/**
+ * In milliseconds. After a longer pause, what a mechanic starts has another line. So a mark on three players has only
+ * one, and so do many mushrooms that appear one after the other.
+ */
 const MAX_WAVE = 2000;
 
 /** In milliseconds. After a longer pause, the hits of something on the ground have another line. */
@@ -145,7 +149,7 @@ function draftMechanic(mechanic: Mechanic, occurrences: readonly Occurrence[]): 
 /** Each line has what starts at about the same time, with all the hits of that. */
 function draftWaves(occurrences: readonly Occurrence[]): Draft[] {
   const starts = occurrences.map((occurrence) => ({ time: occurrence.from, occurrence }));
-  return splitByTime(starts, MAX_WAVE).map((wave) => {
+  return splitByTime(starts, MAX_LENGTH, MAX_WAVE).map((wave) => {
     const { mechanic, spell } = wave[0].occurrence;
     return {
       time: wave[0].time,
@@ -231,13 +235,14 @@ function findCarried(player: string, time: number, drafts: readonly Draft[]): Dr
 function describeMechanic(draft: Draft): MechanicLine {
   const { time, mechanic, spell, starts, hits, killed, diedWithIt } = draft;
   const carriers = listOnce(starts.flatMap(({ unit }) => unit?.guid ?? []).filter(isPlayer));
+  const hit = listOnce(hits.filter(isTold).map(({ player }) => player));
   return {
     kind: 'mechanic',
     time,
     mechanic,
     spell,
     carriers,
-    hit: listOnce(hits.map(({ player }) => player)).filter((player) => !carriers.includes(player)),
+    hit: hit.filter((player) => !carriers.includes(player)),
     interruptedBy: listOnce(starts.flatMap(({ interrupt }) => interrupt?.player ?? [])),
     killed: killed.map(({ player }) => player),
     diedWithIt: diedWithIt.map(({ player }) => player),

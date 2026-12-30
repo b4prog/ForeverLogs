@@ -25,7 +25,8 @@ describe('findTargets', () => {
   }
 
   function hit(time: number, player: string, id = FROST_NOVA): MechanicHit {
-    return { time, player, spell: { id, name: 'Frost Nova', school: 16 }, isAvoidable: false };
+    const spell = { id, name: 'Frost Nova', school: 16 };
+    return { time, player, spell, isAvoidable: false, isMissed: false };
   }
 
   function unit(guid: string) {
@@ -143,6 +144,15 @@ describe('findTargets', () => {
       stand('Player-4', { x: 30, y: 0 }, {}, 3),
     ];
     expect(summarize(findTargets(tracks, occur([hit(11_000, MAGE)]), CIRCLE))).toEqual([[6, true]]);
+  });
+
+  it('leaves out a cast that the log misses, because it also misses who dodged it', () => {
+    const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x: 6, y: 0 })];
+    const signal: Signal = { kind: 'cast', spells: [FROST_NOVA] };
+    const missed = occur([hit(11_000, MAGE)], { mechanic: { name: 'Frost Nova', signal } });
+    const known = { ...missed, place: { x: 0, y: 0, facing: 0 } };
+    const count = [known, missed].map((nova) => findTargets(tracks, nova, CIRCLE).length);
+    expect(count).toEqual([1, 0]);
   });
 
   it('knows where a player was at the time of an event, even with nothing else for a while', () => {

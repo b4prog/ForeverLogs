@@ -11,6 +11,7 @@ import {
   KILL,
   MAGE,
   melee,
+  meleeLanded,
   OTHER_BOSS,
   START,
   unit,
@@ -145,11 +146,26 @@ describe('findPhases', () => {
   it.each([
     ['deals', hit(queen, mage)],
     ['takes', melee(mage, queen)],
+    // The log has only this of a melee hit while the game does not see the creature.
+    ['deals unseen', meleeLanded(queen, mage)],
   ])('waits until a creature %s damage, whatever it did before', (_, damage) => {
     const before = [at(105, hit(boss, mage)), at(110, cast(queen))];
     expect(find(...before, at(120, damage), at(130, damage))).toEqual([
       ['Ice', 0, 20],
       ['Queen', 20, 60],
+    ]);
+  });
+
+  it('starts the phase of a creature again only if it was gone for more than 30 seconds', () => {
+    const lines = [at(105, hit(queen, mage)), ...shell(110, 112)];
+    const stays = [135, 155].map((second) => at(second, hit(queen, mage)));
+    expect(find(...lines, ...stays).at(-1)).toEqual(['Water', 12, 60]);
+    expect(find(...lines, at(135.1, hit(queen, mage)))).toEqual([
+      ['Ice', 0, 5],
+      ['Queen', 5, 10],
+      ['Shell', 10, 12],
+      ['Water', 12, 35.1],
+      ['Queen', 35.1, 60],
     ]);
   });
 

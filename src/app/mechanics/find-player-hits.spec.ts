@@ -15,7 +15,7 @@ import {
   WARLOCK,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
-import { findAvoidableDamage, findPlayerHits } from './find-player-hits';
+import { findAvoidableDamage, findPlayerHits, isTold } from './find-player-hits';
 import type { KnownBoss } from './mechanic';
 
 const [ICE_RAIN, FROST_BREATH] = [901, 902];
@@ -94,8 +94,25 @@ describe('findPlayerHits', () => {
       at(160, KILL),
     );
     expect(findPlayerHits(fight, FROST_WARDEN)).toEqual([
-      { time: 1000, player: MAGE, environment: 'Falling', isAvoidable: false },
+      { time: 1000, player: MAGE, environment: 'Falling', isAvoidable: false, isMissed: false },
     ]);
+  });
+
+  it('tells what missed, but not if only a shield kept the player from any damage', () => {
+    const absorbed = `SPELL_MISSED,${boss},${mage},903,"Attack",16,ABSORB,nil,509,565,nil,ST`;
+    const { fight } = readFight(
+      at(100, START),
+      at(101, attack(903, mage)),
+      at(102, miss(903, mage)),
+      at(103, miss(ICE_RAIN, mage)),
+      at(104, absorbed),
+      at(105, `SWING_MISSED,${boss},${mage},DODGE,nil`),
+      at(160, KILL),
+    );
+    const found = findPlayerHits(fight, FROST_WARDEN);
+    expect(found.map(({ isMissed }) => isMissed)).toEqual([false, true, true, false, true]);
+    // The player should not have stood in the rain.
+    expect(found.map(isTold)).toEqual([true, false, true, true, false]);
   });
 
   it('only has what hit a player, and nothing after the end', () => {

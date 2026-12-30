@@ -260,6 +260,33 @@ describe('MechanicReplay', () => {
     expect(show(5).areas[0]?.spellId).toBeUndefined();
   });
 
+  it('shows a cast that the log misses where the enemy was, as soon as it hits somebody', () => {
+    const { signs, areas } = read([
+      at(104, hit(mage, boss, { x: 10, y: 5, facing: Math.PI / 2 })),
+      at(105, attack(BREATH_HIT, warlock)),
+    ]);
+    expect(signs).toEqual(['area']);
+    expect(areas(4.99)).toEqual([]);
+    expect(areas(5)).toEqual([['translate(-5.00 -10.00) rotate(-90.0)', true]]);
+    expect(areas(5.5)).toEqual([]);
+  });
+
+  it('has the color of what hurts in an area, even if the signal or another hit has its own', () => {
+    const { show } = read([
+      at(105, cast(boss, {}, { spell: BREATH_SPELL })),
+      at(105, attack(BREATH_HIT, warlock)),
+      // This one hits nobody.
+      at(115, cast(boss, {}, { spell: BREATH_SPELL })),
+      at(120, aura('APPLIED', boss, mage, BOMB)),
+      at(122, aura('REMOVED', boss, mage, BOMB)),
+      at(122, attack(BOMB_HIT, warlock)),
+      // Only the explosion before has an area.
+      at(123, attack(BOMB, mage, boss, 4)),
+    ]);
+    const colors = [5, 15, 20].map((second) => show(second).areas[0]?.color);
+    expect(colors).toEqual(['var(--frost)', 'var(--frost)', 'var(--frost)']);
+  });
+
   it('counts the stacks of what a player carries', () => {
     const { signs, show, carried } = read([
       at(105, debuff('APPLIED', boss, mage)),
@@ -342,6 +369,15 @@ describe('MechanicReplay', () => {
     ]);
     expect(hits(7)).toEqual([]);
     expect(hits(10)).toEqual([[WARLOCK, 'var(--frost)']]);
+  });
+
+  it('does not mark a player whom the bomb of another player missed', () => {
+    const { hits } = read([
+      at(105, aura('APPLIED', boss, mage, BOMB)),
+      at(110, aura('REMOVED', boss, mage, BOMB)),
+      at(110, `SPELL_MISSED,${boss},${warlock},911,"Attack",16,RESIST,nil,120,ST`),
+    ]);
+    expect(hits(10)).toEqual([]);
   });
 
   it('has the color of the last hit, whichever mechanic it belongs to', () => {

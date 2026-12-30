@@ -15,6 +15,16 @@ export interface PlayerHit extends Pick<Hit, 'time' | 'source' | 'spell' | 'envi
   player: string;
   /** Whether the player takes no such hit by standing and moving well: see `findAvoidable`. */
   isAvoidable: boolean;
+  /** Whether it did nothing to the player, who dodged, resisted or was immune, for example. */
+  isMissed: boolean;
+}
+
+/**
+ * Whether the site tells that this hit the player. If it missed, that only counts if the player should not have been
+ * in its way.
+ */
+export function isTold({ isAvoidable, isMissed }: PlayerHit): boolean {
+  return isAvoidable || !isMissed;
 }
 
 /** Finds everything that hit a player in a fight, in the order of the log. Ends as `findDamageTaken` does. */
@@ -25,7 +35,8 @@ export function findPlayerHits(fight: Fight, boss: KnownBoss | undefined): Playe
     }
     const { source, target, spell } = event;
     const environment = event.kind === 'damage' ? event.environment : undefined;
-    return { time: timeInFight(event, fight), player: target.guid, source, spell, environment };
+    const [time, isMissed] = [timeInFight(event, fight), isMiss(event)];
+    return { time, player: target.guid, source, spell, environment, isMissed };
   });
   const avoidable = findAvoidable(boss, hits);
   return hits.map((hit) => ({ ...hit, isAvoidable: avoidable.has(hit) }));
@@ -55,5 +66,10 @@ function hitKey({ time, player, source, spell, environment }: TakenHit): string 
 
 /** The log has what shields absorbed twice for a melee hit, and `isDamageTaken` tells which one counts. */
 function isHit(event: LogEvent): event is DamageEvent | DamageLandedEvent | MissEvent {
-  return (event.kind === 'miss' && event.missType !== 'ABSORB') || isDamageTaken(event);
+  return isMiss(event) || isDamageTaken(event);
+}
+
+/** The log also has a miss if shields absorbed the whole hit, but that one hit the player. */
+function isMiss(event: LogEvent): event is MissEvent {
+  return event.kind === 'miss' && event.missType !== 'ABSORB';
 }

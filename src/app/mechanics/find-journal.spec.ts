@@ -38,7 +38,12 @@ const FROST_WARDEN: KnownBoss = {
       signal: { kind: 'aura', on: 'player', spells: [MARK] },
       hits: [MARK_HIT],
     },
-    { name: 'Pool', signal: { kind: 'ground', spells: [POOL] }, hits: [POOL_HIT] },
+    {
+      name: 'Pool',
+      signal: { kind: 'ground', spells: [POOL] },
+      hits: [POOL_HIT],
+      avoidableBy: 'all',
+    },
     {
       name: 'Storm',
       signal: { kind: 'cast', spells: [STORM], lasts: 20_000 },
@@ -128,6 +133,12 @@ describe('findJournal', () => {
     ];
   }
 
+  /** The player resists the spell. */
+  function resist(second: number, spellId: number, player = mage): string {
+    const spell = `${spellId.toString()},"Attack",16`;
+    return at(second, `SPELL_MISSED,${boss},${player},${spell},RESIST,nil,120,ST`);
+  }
+
   /** The enemy starts the cast 2 seconds before it finishes it. */
   function storm(second: number, source = boss): string[] {
     return [
@@ -136,9 +147,9 @@ describe('findJournal', () => {
     ];
   }
 
-  it('puts what a mechanic starts within 2 seconds into one line', () => {
-    const lines = [mark(110), mark(111, warlock), mark(112, priest), mark(112.1, druid)];
-    expect(list(lines)).toEqual(['10, Mark, on mage warlock priest', '12.1, Mark, on druid']);
+  it('puts what a mechanic starts into one line until it pauses for more than 2 seconds', () => {
+    const lines = [mark(110), mark(112, warlock), mark(114, priest), mark(116.1, druid)];
+    expect(list(lines)).toEqual(['10, Mark, on mage warlock priest', '16.1, Mark, on druid']);
     // The same player gets it again.
     expect(list([mark(110), unmark(110.5), mark(111)])).toEqual(['10, Mark, on mage']);
   });
@@ -148,6 +159,13 @@ describe('findJournal', () => {
       strike(111 + index, MARK_HIT, player),
     );
     expect(list([mark(110), ...hits])).toEqual(['10, Mark, on mage, hit warlock priest']);
+  });
+
+  it('leaves out whom an attack missed, unless that player should not have been in its way', () => {
+    const storms = [...storm(112), strike(113, STORM_HIT), resist(113, STORM_HIT, warlock)];
+    expect(list(storms)).toEqual(['10, Storm, hit mage']);
+    expect(list([...storm(112), resist(113, STORM_HIT)])).toEqual(['10, Storm']);
+    expect(list([resist(113, POOL_HIT)])).toEqual(['13, Pool, hit mage']);
   });
 
   it('has the hits of a mechanic without its mark, as the log can miss it', () => {
@@ -184,6 +202,11 @@ describe('findJournal', () => {
       strike(110 + second, HAIL_HIT, second > 12 ? warlock : mage),
     );
     expect(list(lines)).toEqual(['10, Hail, hit mage', '22.1, Hail, hit warlock']);
+  });
+
+  it('starts another line after 12 seconds of casts, even without a pause', () => {
+    const casts = [112, 114, 116, 118, 120, 122, 124, 126].flatMap((second) => storm(second));
+    expect(list(casts)).toEqual(['10, Storm', '24, Storm']);
   });
 
   it('tells whom a mechanic killed, and who only died while they carried it', () => {
