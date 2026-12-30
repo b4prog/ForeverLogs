@@ -10,7 +10,10 @@ import { type AreaShape, drawArea, placeArea } from './draw-area';
 import type { Replay } from './replay';
 import { schoolColor } from './school-color';
 
-/** In milliseconds. How long an area is there at least, because some hurt only once. */
+/**
+ * In milliseconds. How long an area is there at least, because nobody would see some of them otherwise. Some hurt only
+ * once, and players often wait in a pool that helps, so they use it up as soon as it does.
+ */
 const MIN_AREA_TIME = 500;
 
 /** In milliseconds. How long the drawing marks a player whom something hit. */

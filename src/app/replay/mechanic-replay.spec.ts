@@ -237,6 +237,16 @@ describe('MechanicReplay', () => {
     expect([areas(20), carried(20)].map(({ length }) => length)).toEqual([0, 0]);
   });
 
+  it('shows a pool that helps for half a second if somebody uses it up at once', () => {
+    const { signs, areas } = read([
+      at(104, debuff('APPLIED', boss, mage)),
+      at(105, cast(puddle, { x: 3, y: 0 }, { spell: '910,"Warm Spring",16' })),
+      at(107, debuff('REMOVED', boss, mage)),
+    ]);
+    expect(signs).toEqual(['helpfulArea', 'carried']);
+    expect([6.99, 7, 7.49, 7.5].map((second) => areas(second).length)).toEqual([0, 1, 1, 0]);
+  });
+
   it('has no sign of what a pool would only do after the end of the fight', () => {
     const slamAt = (second: number) =>
       read([at(second, cast(boss, { x: 40, y: -5 }, { spell: '909,"Slam",1' }))]).signs;
