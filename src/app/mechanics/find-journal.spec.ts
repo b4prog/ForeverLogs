@@ -28,6 +28,7 @@ import type { KnownBoss, Phase } from './mechanic';
 
 const [MARK, POOL, STORM, SHELL, CURSE, WEB] = [901, 902, 903, 904, 905, 906];
 const [MARK_HIT, POOL_HIT, STORM_HIT, SHELL_HIT, HAIL_HIT] = [911, 912, 913, 914, 916];
+const [SPRING, SLUSH_HIT] = [907, 917];
 const STORM_SPELL = '903,"Storm",16';
 const WEB_SPELL = '906,"Web",8';
 const FROST_WARDEN: KnownBoss = {
@@ -57,6 +58,13 @@ const FROST_WARDEN: KnownBoss = {
     },
     { name: 'Curse', signal: { kind: 'aura', on: 'player', spells: [CURSE] } },
     { name: 'Web', signal: { kind: 'cast', on: 'player', spells: [WEB], lasts: 10_000 } },
+    {
+      name: 'Slush',
+      signal: { kind: 'pool', leftBy: 'aura', spells: [CURSE] },
+      hits: [SLUSH_HIT],
+      avoidableBy: 'all',
+    },
+    { name: 'Warm Spring', signal: { kind: 'pool', leftBy: 'cast', spells: [SPRING] } },
   ],
 };
 const PHASES: readonly Phase[] = [
@@ -197,6 +205,25 @@ describe('findJournal', () => {
       strike(116, POOL_HIT, mage, puddle),
     ];
     expect(list(lines)).toEqual(['10, Pool, hit mage warlock']);
+  });
+
+  it('tells about a pool each time that it hits somebody, and not who left it', () => {
+    const lines = [
+      ...[at(105, aura('APPLIED', boss, mage, CURSE)), at(110, aura('REMOVED', boss, mage, CURSE))],
+      ...[strike(120, SLUSH_HIT, warlock), strike(130, SLUSH_HIT, priest)],
+    ];
+    expect(list(lines)).toEqual([
+      '5, Curse, on mage',
+      '20, Slush, hit warlock',
+      '30, Slush, hit priest',
+    ]);
+  });
+
+  it('tells when a pool appeared that hurts nobody', () => {
+    const springs = [105, 106, 120].map((second) =>
+      at(second, cast(boss, {}, { spell: '907,"Warm Spring",8' })),
+    );
+    expect(list(springs)).toEqual(['5, Warm Spring', '20, Warm Spring']);
   });
 
   it('starts another line after 12 seconds of hits', () => {

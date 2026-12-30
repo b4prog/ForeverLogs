@@ -10,7 +10,14 @@ export const KATHRIS: KnownBoss = {
       hits: [1269557],
       areas: [{ kind: 'circle', radius: 7.5, isOnlyAtEnd: true }],
     },
-    { name: 'Shadow Vent', hits: [1289433], avoidableBy: 'all' },
+    // The spell is that of the invisible creature in its middle, which appears there.
+    {
+      name: 'Shadow Vent',
+      signal: { kind: 'pool', leftBy: 'cast', spells: [26586], delay: 4000 },
+      hits: [1289433],
+      avoidableBy: 'all',
+      areas: [{ kind: 'circle', radius: 8 }],
+    },
     // Right next to her.
     { name: 'Aura of Fear', hits: [1294620], avoidableBy: 'all' },
     { name: 'Soul Tether', signal: { kind: 'aura', on: 'enemy', spells: [1270498] } },

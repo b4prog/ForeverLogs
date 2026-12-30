@@ -21,7 +21,7 @@ import { readFight } from '../combat-log/testing/read-fight';
 import { findAreaHits, findOccurrences, type Occurrence } from './find-occurrences';
 import type { KnownBoss, Mechanic, MechanicArea } from './mechanic';
 
-const [MARK, POOL, BLIZZARD, RAGE, WEB] = [901, 902, 903, 904, 905];
+const [MARK, POOL, BLIZZARD, RAGE, WEB, WINTER] = [901, 902, 903, 904, 905, 906];
 const [MARK_HIT, POOL_HIT, BLIZZARD_HIT, RAGE_HIT, HAIL_HIT, WEB_HIT] = [
   911, 912, 913, 914, 915, 916,
 ];
@@ -32,6 +32,7 @@ const FROST_MARK: Mechanic = {
 };
 const BLIZZARD_SPELL = '903,"Blizzard",16';
 const WEB_SPELL = '905,"Ice Web",16';
+const WINTER_SPELL = '906,"Long Winter",16';
 const ICE_POOL: Mechanic = {
   name: 'Ice Pool',
   signal: { kind: 'ground', spells: [POOL] },
@@ -59,6 +60,7 @@ const FROST_WARDEN: KnownBoss = {
       signal: { kind: 'cast', on: 'player', spells: [WEB], lasts: 3000 },
       hits: [WEB_HIT],
     },
+    { name: 'Long Winter', signal: { kind: 'cast', spells: [WINTER], castTime: 15_000 } },
   ],
 };
 const CIRCLE: MechanicArea = { kind: 'circle', radius: 10 };
@@ -208,6 +210,14 @@ describe('findOccurrences', () => {
     });
     // Not longer than the fight.
     expect(others).toMatchObject([{ from: 57_000, activeFrom: 59_000, to: 60_000 }]);
+  });
+
+  it('follows a slow cast from its start to its end', () => {
+    const found = find(
+      at(110, castStart(boss, WINTER_SPELL)),
+      at(125, cast(boss, {}, { spell: WINTER_SPELL })),
+    );
+    expect(summarize(found)).toEqual([['Long Winter', 10, 25, []]]);
   });
 
   it('does not blame a cast that somebody stopped', () => {

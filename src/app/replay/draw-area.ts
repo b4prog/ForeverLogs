@@ -5,7 +5,10 @@ import { assertNever } from '../shared/assert-never';
 /** An area as the path data of an SVG, in yards. Its middle is at 0 0, and a cone points to the north. */
 export interface AreaShape {
   outline: string;
-  /** Lines that fill it. An SVG pattern needs a `url(#…)`, which not every browser finds on a page with a `<base>`. */
+  /**
+   * Lines that fill it, or plus signs if it helps. An SVG pattern needs a `url(#…)`, which not every browser finds on a
+   * page with a `<base>`.
+   */
   hatching: string;
 }
 
@@ -14,6 +17,12 @@ const GAP = 1.75;
 
 /** In degrees, as `GAP` for the lines in a cone. They all go away from its tip. */
 const TURN = 6;
+
+/** In yards, as `GAP` for the plus signs in a circle that helps. */
+const PLUS_GAP = 3;
+
+/** In yards. How far a plus sign goes from its middle to each side. */
+const PLUS_SIZE = 0.75;
 
 export function drawArea(area: MechanicArea): AreaShape {
   switch (area.kind) {
@@ -32,17 +41,37 @@ export function placeArea({ kind }: MechanicArea, { x, y, facing }: Place): stri
   return kind === 'cone' ? `${move} rotate(${((-facing * 180) / Math.PI).toFixed(1)})` : move;
 }
 
+function drawCircle({ radius, isHelpful }: Circle): AreaShape {
+  const arc = `A${radius.toString()} ${radius.toString()} 0 0 1`;
+  const [north, south] = [drawPoint(0, -radius), drawPoint(0, radius)];
+  return {
+    outline: `M${north}${arc} ${south}${arc} ${north}Z`,
+    hatching: isHelpful ? drawPluses(radius) : drawLines(radius),
+  };
+}
+
 /** The lines go up to the right. */
-function drawCircle({ radius }: Circle): AreaShape {
+function drawLines(radius: number): string {
   const lines = spread(radius, GAP).map((offset) => {
     const half = Math.sqrt(radius ** 2 - offset ** 2);
     const near = (offset - half) * Math.SQRT1_2;
     const far = (offset + half) * Math.SQRT1_2;
     return `M${drawPoint(near, far)}L${drawPoint(far, near)}`;
   });
-  const arc = `A${radius.toString()} ${radius.toString()} 0 0 1`;
-  const [north, south] = [drawPoint(0, -radius), drawPoint(0, radius)];
-  return { outline: `M${north}${arc} ${south}${arc} ${north}Z`, hatching: lines.join('') };
+  return lines.join('');
+}
+
+/** None of the plus signs is in the middle, where the icon is, and none touches the edge. */
+function drawPluses(radius: number): string {
+  const offsets = spread(radius, PLUS_GAP);
+  return offsets
+    .flatMap((x) => offsets.map((y) => ({ x, y })))
+    .filter(({ x, y }) => Math.hypot(x, y) + PLUS_SIZE < radius)
+    .map(({ x, y }) => {
+      const across = `M${drawPoint(x - PLUS_SIZE, y)}L${drawPoint(x + PLUS_SIZE, y)}`;
+      return `${across}M${drawPoint(x, y - PLUS_SIZE)}L${drawPoint(x, y + PLUS_SIZE)}`;
+    })
+    .join('');
 }
 
 function drawCone({ angle, reach }: Cone): AreaShape {

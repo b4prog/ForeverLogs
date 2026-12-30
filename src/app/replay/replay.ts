@@ -14,6 +14,8 @@ import {
 } from '../combat-log/track';
 import { isFriendly, isPlayer } from '../combat-log/unit';
 import { classColor, namePlayer } from '../fight/name-player';
+import { findSlowSpells } from '../mechanics/find-slow-spells';
+import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 
 type Role = Track['role'];
 
@@ -77,7 +79,7 @@ export class Replay {
     this.deaths = findDeaths(fight).map(({ time }) => time);
     this.markers = findMarkers(fight);
     const classes = new Map(fight.players.map(({ guid, playerClass }) => [guid, playerClass]));
-    const casts = findCastTracks(fight);
+    const casts = findCastTracks(fight, findSlowSpells(KNOWN_BOSSES.get(fight.encounterId)));
     const tracks = findTracks(fight);
     this.arrivals = new Set(tracks.flatMap(({ lives }) => lives.map(({ start }) => start)));
     this.resources = findResources(tracks);

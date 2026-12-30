@@ -133,7 +133,7 @@ function draftLines(occurrences: readonly Occurrence[], deaths: readonly Death[]
 }
 
 function draftMechanic(
-  { signal }: Mechanic,
+  { signal, hits }: Mechanic,
   occurrences: readonly Occurrence[],
   deaths: readonly Death[],
 ): Draft[] {
@@ -146,6 +146,9 @@ function draftMechanic(
           deaths,
         ),
       );
+    case 'pool':
+      // One that hurts nobody has a line when it appears.
+      return hits ? draftHits(occurrences) : draftWaves(occurrences, deaths);
     case 'ground':
     case undefined:
       return draftHits(occurrences);

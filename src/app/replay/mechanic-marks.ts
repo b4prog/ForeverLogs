@@ -26,7 +26,11 @@ const RAYS = Array.from({ length: 10 }, (_, index) => {
         >
           <path [class.active]="area.isActive" [attr.d]="area.shape.outline" />
           @if (area.isActive) {
-            <path class="hatching" [attr.d]="area.shape.hatching" />
+            <path
+              class="hatching"
+              [class.helpful]="area.isHelpful"
+              [attr.d]="area.shape.hatching"
+            />
           }
         </g>
       }
@@ -111,6 +115,10 @@ const RAYS = Array.from({ length: 10 }, (_, index) => {
     .hatching {
       stroke-opacity: 0.6;
       stroke-width: 1px;
+    }
+    /* The plus signs tell what helps from what hurts, so they need more contrast. */
+    .helpful {
+      stroke-opacity: 1;
     }
     /* The places are in percent of the drawing, as in UnitMarks. */
     .mark {

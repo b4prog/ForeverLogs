@@ -23,13 +23,16 @@ const FIRE_BLAST = '10199,"Fire Blast",4';
 const BLINK = '1953,"Blink",64';
 const EVOCATION = '12051,"Evocation",64';
 const AUTO_SHOT = '75,"Auto Shot",1';
+/** An invented spell that takes 15 seconds. */
+const LONG_WINTER = '901,"Long Winter",16';
+const SLOW_SPELLS = new Map([[901, 15_000]]);
 
 describe('findCastTracks', () => {
   const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
   /** Finds what everybody does in a fight that takes 60 seconds and starts at second 100. */
   function find(...lines: string[]) {
-    return findCastTracks(readFight(at(100, START), ...lines, at(160, KILL)).fight);
+    return findCastTracks(readFight(at(100, START), ...lines, at(160, KILL)).fight, SLOW_SPELLS);
   }
 
   /** What one of them does from when to when, in seconds after the pull. */
@@ -67,6 +70,14 @@ describe('findCastTracks', () => {
           },
         ],
       ],
+    ]);
+  });
+
+  it('shows a slow cast until its end', () => {
+    const lines = [at(110, castStart(boss, LONG_WINTER)), at(125, finish(boss, LONG_WINTER))];
+    expect(summarize(lines, BOSS)).toEqual([
+      [10, 25, 'casting Long Winter'],
+      [25, 28, 'finished Long Winter'],
     ]);
   });
 

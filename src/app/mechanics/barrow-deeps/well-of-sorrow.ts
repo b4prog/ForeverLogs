@@ -12,8 +12,12 @@ export const WELL_OF_SORROW: KnownBoss = {
     },
     // Three of them.
     { name: 'Summon Tears', signal: { kind: 'cast', spells: [1293400] } },
-    // The puddle of a dead Tear.
-    { name: 'Fel Drenched', signal: { kind: 'cast', spells: [1311670] } },
+    // The puddle of a dead Tear. It frees a single player of Power Overwhelming.
+    {
+      name: 'Fel Drenched',
+      signal: { kind: 'pool', leftBy: 'cast', spells: [1311670], delay: 2000, clears: 1293537 },
+      areas: [{ kind: 'circle', radius: 6.5, isHelpful: true }],
+    },
     // On the tank.
     { name: 'Hydraulic Press', signal: { kind: 'cast', spells: [1293599] }, hits: [1293599] },
     // On the whole raid.

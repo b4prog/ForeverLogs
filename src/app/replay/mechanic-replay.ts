@@ -5,28 +5,34 @@ import type { Moment } from '../combat-log/track';
 import { isPlayer } from '../combat-log/unit';
 import { findAreaHits, type Occurrence } from '../mechanics/find-occurrences';
 import { findPlayerHits, isTold } from '../mechanics/find-player-hits';
-import type { KnownBoss, MechanicArea } from '../mechanics/mechanic';
+import type { KnownBoss, Mechanic, MechanicArea } from '../mechanics/mechanic';
 import { type AreaShape, drawArea, placeArea } from './draw-area';
 import type { Replay } from './replay';
 import { schoolColor } from './school-color';
 
-/** In milliseconds. How long an area is there at least, because some hurt only once. */
+/**
+ * In milliseconds. How long an area is there at least, because nobody would see some of them otherwise. Some hurt only
+ * once, and players often wait in a pool that helps, so they use it up as soon as it does.
+ */
 const MIN_AREA_TIME = 500;
 
 /** In milliseconds. How long the drawing marks a player whom something hit. */
 const HIT_TIME = 1000;
 
+/** As CSS has it. The color of what helps, whatever the school of its spell is. */
+export const HELP_COLOR = 'var(--gain)';
+
 /**
- * A sign of the drawing: for an area that hurts whoever stands in it, for one that will do so in a moment, for
- * something that a player carries, for the enemy that it links the player with, and for a player whom something just
- * hit.
+ * A sign of the drawing: for an area that hurts whoever stands in it, for one that will do so in a moment, for one
+ * that helps instead, for something that a player carries, for the enemy that it links the player with, and for a
+ * player whom something just hit.
  */
-export type MechanicSign = 'area' | 'comingArea' | 'carried' | 'link' | 'hit';
+export type MechanicSign = 'area' | 'comingArea' | 'helpfulArea' | 'carried' | 'link' | 'hit';
 
 interface Mark {
   /** Always the same for the same thing. */
   id: string;
-  /** The color of the school, as CSS has it. */
+  /** The color of the school, or `HELP_COLOR`, as CSS has it. */
   color: string;
   /** Where it is, or the player who has it. */
   now: Pick<Moment, 'x' | 'y' | 'isGuess'>;
@@ -36,8 +42,10 @@ export interface AreaMark extends Mark {
   shape: AreaShape;
   /** As in `placeArea`. */
   transform: string;
-  /** Whether it hurts now, and not only in a moment. */
+  /** Whether it hurts now, and not only in a moment. The drawing only has what helps once it does so. */
   isActive: boolean;
+  /** Whether it helps whoever stands in it, instead of hurting them. */
+  isHelpful: boolean;
   /** Missing if it does not lie on the ground. */
   spellId?: number;
 }
@@ -135,17 +143,22 @@ export class MechanicReplay {
 
   /**
    * Looks at the drawing whenever something can appear in it: when that starts, and when the replay starts to know
-   * another unit. It never knows some of them, such as a boss whom the raid did not hurt.
+   * another unit. It never knows some of them, such as a boss whom the raid did not hurt. A pool of the last seconds
+   * can also start to do something only after the end of the fight, which the drawing never has.
    */
   private findSigns(): ReadonlySet<MechanicSign> {
     const starts = [...this.areas, ...this.carried, ...this.hits].map(({ from }) => from);
     const activeStarts = this.areas.map(({ activeFrom }) => activeFrom);
     const times = new Set([...starts, ...activeStarts, ...this.replay.arrivals]);
-    const shown = [...times].map((time) => this.marksAt(time));
+    const shown = [...times]
+      .filter((time) => time <= this.replay.duration)
+      .map((time) => this.marksAt(time));
     const areas = shown.flatMap((marks) => marks.areas);
+    const harmful = areas.filter(({ isHelpful }) => !isHelpful);
     const signs: [MechanicSign, boolean][] = [
-      ['area', areas.some(({ isActive }) => isActive)],
-      ['comingArea', areas.some(({ isActive }) => !isActive)],
+      ['area', harmful.some(({ isActive }) => isActive)],
+      ['comingArea', harmful.some(({ isActive }) => !isActive)],
+      ['helpfulArea', areas.some(({ isHelpful }) => isHelpful)],
       ['carried', shown.some(({ carried }) => carried.length > 0)],
       ['link', shown.some(({ links }) => links.length > 0)],
       ['hit', shown.some(({ hits }) => hits.length > 0)],
@@ -161,8 +174,8 @@ export class MechanicReplay {
     if (!now) {
       return [];
     }
-    const isActive = time >= activeFrom;
-    return [{ id, color, now, shape, transform: placeArea(area, now), isActive, spellId }];
+    const look = { color, shape, transform: placeArea(area, now), spellId };
+    return [{ id, now, ...look, isActive: time >= activeFrom, isHelpful: canHelp(area) }];
   }
 
   /** Gives nothing without a line, or as long as the log does not tell where one of its ends is. */
@@ -220,11 +233,19 @@ function findAreas(occurrences: readonly Occurrence[], { mechanics }: KnownBoss)
         return [];
       }
       const id = `${index.toString()} ${position.toString()}`;
-      const color = schoolColor(schools.get(area) ?? spell.school);
-      const spellId = mechanic.signal?.kind === 'ground' ? spell.id : undefined;
+      const color = canHelp(area) ? HELP_COLOR : schoolColor(schools.get(area) ?? spell.school);
+      const spellId = isOnGround(mechanic) ? spell.id : undefined;
       return { id, color, shape, spellId, area, place, middle, ...findTimes(occurrence, area) };
     });
   });
+}
+
+function isOnGround({ signal }: Mechanic): boolean {
+  return signal?.kind === 'ground' || signal?.kind === 'pool';
+}
+
+function canHelp(area: MechanicArea): boolean {
+  return area.kind === 'circle' && area.isHelpful === true;
 }
 
 /** Finds the school of what hurts in each area, because the spell of the signal can have another one. */
@@ -242,9 +263,12 @@ function findTimes(
   { from, activeFrom, to }: Occurrence,
   area: MechanicArea,
 ): Pick<TimedArea, 'from' | 'activeFrom' | 'to' | 'movesUntil'> {
-  return area.kind === 'circle' && area.isOnlyAtEnd
-    ? { from, activeFrom: to, to: to + MIN_AREA_TIME, movesUntil: to }
-    : { from, activeFrom, to: Math.max(to, activeFrom + MIN_AREA_TIME), movesUntil: Infinity };
+  const times =
+    area.kind === 'circle' && area.isOnlyAtEnd
+      ? { from, activeFrom: to, to: to + MIN_AREA_TIME, movesUntil: to }
+      : { from, activeFrom, to: Math.max(to, activeFrom + MIN_AREA_TIME), movesUntil: Infinity };
+  // Before it helps, it would look as if it hurt in a moment.
+  return canHelp(area) ? { ...times, from: times.activeFrom } : times;
 }
 
 /** Finds the debuffs that a mechanic gives to players, and what else they carry. */

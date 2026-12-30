@@ -45,6 +45,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 ## Bosses
 
 - `src/app/mechanics/` has a file for each boss with its mechanics and its phases, and `mechanic.ts` explains what belongs there. `find-occurrences.ts` finds each time that a mechanic happened in a fight, `find-phases.ts` finds its phases, and `find-journal.ts` tells all of that and the deaths in lines. Like `src/app/combat-log/`, all of this has to work in Node, so it must not use Angular or the DOM.
+- The file of a boss only has data. If a mechanic needs something new, add it to `mechanic.ts` in a way that other bosses can use too, instead of writing code for a single boss.
+- The log often has no pool on the ground, but only what leaves it there, such as a debuff that ends. Use a signal of the kind `pool` for that.
 - Take the strategy from a guide that appeared after the raid opened, not from the Classic version of a boss.
 - The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log: `make boss-spells BOSS=3341` lists what the enemies of a boss did in the local logs.
 - Look at a clean kill. An attack that hits everybody there is not avoidable.

@@ -33,6 +33,7 @@ const [BOMB, FROST, CHILL, POOL, BREATH, HUNT, WEB, KNIVES] = [
   901, 902, 903, 904, 905, 906, 907, 908,
 ];
 const [BOMB_HIT, CHILL_HIT, POOL_HIT, BREATH_HIT, STORM_HIT] = [911, 913, 914, 915, 916];
+const [SLAM, SPRING, SLUSH_HIT] = [909, 910, 919];
 /** The invented log gives this one with `debuff`. */
 const SUNDER = 11597;
 
@@ -82,6 +83,18 @@ const FROST_WARDEN: KnownBoss = {
     },
     { name: 'Cold Rage', signal: { kind: 'aura', on: 'enemy', spells: [899] } },
     { name: 'Storm', hits: [STORM_HIT] },
+    {
+      name: 'Slush',
+      signal: { kind: 'pool', leftBy: 'cast', spells: [SLAM], delay: 4000 },
+      hits: [SLUSH_HIT],
+      avoidableBy: 'all',
+      areas: [{ kind: 'circle', radius: 7 }],
+    },
+    {
+      name: 'Warm Spring',
+      signal: { kind: 'pool', leftBy: 'cast', spells: [SPRING], delay: 2000, clears: SUNDER },
+      areas: [{ kind: 'circle', radius: 6, isHelpful: true }],
+    },
   ],
   avoidableCreatures: [creatureId(IMP)],
 };
@@ -165,6 +178,7 @@ describe('MechanicReplay', () => {
       shape: drawArea({ kind: 'circle', radius: 5 }),
       transform: 'translate(5.00 -40.00)',
       isActive: true,
+      isHelpful: false,
       spellId: POOL,
     });
     expect(show(19.99).areas).toEqual([pool]);
@@ -185,6 +199,61 @@ describe('MechanicReplay', () => {
     const { signs, areas } = read([at(105, aura('APPLIED', puddle, puddle, POOL))]);
     expect(signs).toEqual([]);
     expect(areas(6)).toEqual([]);
+  });
+
+  it('shows a pool that a cast left until the end of the fight, first as one that will hurt', () => {
+    const { signs, show, areas } = read([
+      ...WALK,
+      at(105, cast(boss, { x: 40, y: -5 }, { spell: '909,"Slam",1' })),
+      at(120, attack(SLUSH_HIT, warlock, boss, 32)),
+    ]);
+    expect(signs).toEqual(['area', 'comingArea', 'hit']);
+    expect(areas(4.99)).toEqual([]);
+    expect(areas(5)).toEqual([['translate(5.00 -40.00)', false]]);
+    expect(areas(9)).toEqual([['translate(5.00 -40.00)', true]]);
+    // This is the end of the fight.
+    expect(areas(60)).toEqual([['translate(5.00 -40.00)', true]]);
+    // The slam itself is physical, and has another icon.
+    expect(show(5).areas[0]).toMatchObject({ color: 'var(--shadow)', spellId: SLUSH_HIT });
+  });
+
+  it('shows a pool that helps as soon as it does, until somebody uses it up', () => {
+    const { signs, show, areas, carried } = read([
+      at(104, debuff('APPLIED', boss, mage)),
+      at(105, cast(puddle, { x: 3, y: 0 }, { spell: '910,"Warm Spring",16' })),
+      at(120, debuff('REMOVED', boss, mage)),
+    ]);
+    expect(signs).toEqual(['helpfulArea', 'carried']);
+    expect(areas(6.99)).toEqual([]);
+    expect(show(7).areas).toEqual([
+      {
+        ...{ id: '1 0', color: 'var(--gain)', spellId: SPRING, isActive: true, isHelpful: true },
+        now: { x: 3, y: 0, facing: 3, isGuess: false },
+        shape: drawArea({ kind: 'circle', radius: 6, isHelpful: true }),
+        transform: 'translate(0.00 -3.00)',
+      },
+    ]);
+    expect([areas(19.99), carried(19.99)].map(({ length }) => length)).toEqual([1, 1]);
+    expect([areas(20), carried(20)].map(({ length }) => length)).toEqual([0, 0]);
+  });
+
+  it('shows a pool that helps for half a second if somebody uses it up at once', () => {
+    const { signs, areas } = read([
+      at(104, debuff('APPLIED', boss, mage)),
+      at(105, cast(puddle, { x: 3, y: 0 }, { spell: '910,"Warm Spring",16' })),
+      at(107, debuff('REMOVED', boss, mage)),
+    ]);
+    expect(signs).toEqual(['helpfulArea', 'carried']);
+    expect([6.99, 7, 7.49, 7.5].map((second) => areas(second).length)).toEqual([0, 1, 1, 0]);
+  });
+
+  it('has no sign of what a pool would only do after the end of the fight', () => {
+    const slamAt = (second: number) =>
+      read([at(second, cast(boss, { x: 40, y: -5 }, { spell: '909,"Slam",1' }))]).signs;
+    const springAt = (second: number) =>
+      read([at(second, cast(puddle, { x: 3, y: 0 }, { spell: '910,"Warm Spring",16' }))]).signs;
+    expect([slamAt(156), slamAt(156.1)]).toEqual([['area', 'comingArea'], ['comingArea']]);
+    expect([springAt(158), springAt(158.1)]).toEqual([['helpfulArea'], []]);
   });
 
   it('does not show an area around a creature that the raid never hurt', () => {

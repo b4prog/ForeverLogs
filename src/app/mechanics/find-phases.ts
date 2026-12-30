@@ -4,6 +4,7 @@ import { type Cast, findCasts } from '../combat-log/find-casts';
 import { timeInFight } from '../combat-log/hit';
 import { creatureId, isPlayer, namedUnits } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
+import { findSlowSpells } from './find-slow-spells';
 import type { KnownBoss, PhaseStart } from './mechanic';
 
 /**
@@ -38,10 +39,11 @@ export function findPhases(fight: Fight, boss: KnownBoss | undefined): PhaseSpan
     return [];
   }
   const duration = fight.endTime - fight.startTime;
+  const casts = findCasts(fight, findSlowSpells(boss));
   const findings = {
     fight,
     auras: findAuras(fight),
-    casts: findCasts(fight).filter(({ isByEnemy, isFinished }) => isByEnemy && isFinished),
+    casts: casts.filter(({ isByEnemy, isFinished }) => isByEnemy && isFinished),
   };
   const starts = boss.phases
     .flatMap(({ name, start }) => findStarts(start, findings).map((from) => ({ name, from })))

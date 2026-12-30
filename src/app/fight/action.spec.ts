@@ -16,6 +16,7 @@ import {
   WARLOCK,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
+import { SLOW_CASTS } from '../mechanics/testing/slow-casts';
 import { type Action, listCasts, listDispels, listInterrupts } from './action';
 
 const FIREBALL = '133,"Fireball",4';
@@ -61,6 +62,18 @@ describe('The actions of a fight', () => {
       { times: [20, 20], isDone: true, source: BOSS, target: WARLOCK, names: ['Fireball'] },
     ]);
   });
+
+  it.each(SLOW_CASTS)(
+    'have the whole cast of spell %i of encounter %i',
+    (id, encounterId, time) => {
+      const spell = `${id.toString()},"Long Winter",16`;
+      const lines = [at(110, castStart(boss, spell)), at(110 + time, finish(boss, spell))];
+      const found = { ...fight(...lines), encounterId };
+      expect(summarize(listCasts(found, true))).toEqual([
+        { times: [10, 10 + time], isDone: true, source: BOSS, names: ['Long Winter'] },
+      ]);
+    },
+  );
 
   it('are the interrupts of the raid, with the casts of the same spells that it did not stop', () => {
     const found = fight(

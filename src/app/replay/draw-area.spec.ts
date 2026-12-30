@@ -58,6 +58,29 @@ describe('drawArea', () => {
     });
   });
 
+  it.each([
+    [6, 12],
+    [5, 4],
+    [4.5, 4],
+    [10, 32],
+  ])('fills a circle of %d yards that helps with %i plus signs', (radius, count) => {
+    const { outline, hatching } = drawArea({ kind: 'circle', radius, isHelpful: true });
+    expect(outline).toBe(drawArea({ kind: 'circle', radius }).outline);
+    const lines = readLines(hatching);
+    expect(lines).toHaveLength(2 * count);
+    const middles = lines.map(([start, end]) => [(start.x + end.x) / 2, (start.y + end.y) / 2]);
+    lines.forEach(([start, end], index) => {
+      const size = [end.x - start.x, end.y - start.y];
+      expect(size).toEqual(index % 2 === 0 ? [1.5, 0] : [0, 1.5]);
+      // The two lines of a sign cross in the middle of both.
+      expect(middles[index]).toEqual(middles[index - (index % 2)]);
+      expect(Math.max(start.distance, end.distance)).toBeLessThan(radius);
+      // The icon is in the middle of the circle.
+      expect(Math.min(start.distance, end.distance)).toBeGreaterThan(1.5);
+    });
+    expect(new Set(middles.map(String)).size).toBe(count);
+  });
+
   it('draws a cone, which points to the north', () => {
     expect(drawArea({ kind: 'cone', angle: 30, reach: 20 }).outline).toBe(
       'M0 0L-10.00 -17.32A20 20 0 0 1 10.00 -17.32Z',

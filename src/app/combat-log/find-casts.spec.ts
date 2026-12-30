@@ -26,15 +26,16 @@ const FIREBALL = '133,"Fireball",4';
 const AUTO_SHOT = '75,"Auto Shot",1';
 const AIMED_SHOT = '20904,"Aimed Shot",1';
 const ARCANE_MISSILES = '10274,"Arcane Missiles",64';
-/** One of the few spells that take longer than 10 seconds. */
-const WILD_FORM = '1269150,"Wild Form",8';
+/** An invented spell that takes 15 seconds. */
+const LONG_WINTER = '901,"Long Winter",16';
+const SLOW_SPELLS = new Map([[901, 15_000]]);
 
 describe('findCasts', () => {
   const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 
   /** Finds the casts in a fight that takes 60 seconds and starts at second 100. */
   function find(...lines: string[]): Cast[] {
-    return findCasts(readFight(at(100, START), ...lines, at(160, KILL)).fight);
+    return findCasts(readFight(at(100, START), ...lines, at(160, KILL)).fight, SLOW_SPELLS);
   }
 
   /** What was cast from when to when, in seconds after the pull. */
@@ -131,17 +132,17 @@ describe('findCasts', () => {
     ]);
   });
 
-  it('knows that a few spells take longer than all others', () => {
+  it('gives a slow spell up to 5 seconds more than it should take', () => {
     const casts = find(
-      at(110, castStart(boss, WILD_FORM)),
-      at(125, finish(boss, WILD_FORM)),
-      at(130, castStart(boss, WILD_FORM)),
-      at(151, finish(boss, WILD_FORM)),
+      at(105, castStart(boss, LONG_WINTER)),
+      at(125, finish(boss, LONG_WINTER)),
+      at(130, castStart(boss, LONG_WINTER)),
+      at(150.1, finish(boss, LONG_WINTER)),
     );
     expect(summarize(casts)).toEqual([
-      ['Wild Form', 10, 25, 'finished'],
-      ['Wild Form', 30, 30, 'unfinished'],
-      ['Wild Form', 51, 51, 'finished'],
+      ['Long Winter', 5, 25, 'finished'],
+      ['Long Winter', 30, 30, 'unfinished'],
+      ['Long Winter', 50.1, 50.1, 'finished'],
     ]);
   });
 
@@ -173,12 +174,12 @@ describe('findCasts', () => {
     ]);
   });
 
-  it('leaves out a spell that takes longer, if it can still go on at the end', () => {
+  it('leaves out a slow spell that can still go on at the end', () => {
     const casts = find(
-      at(139, castStart(boss, WILD_FORM)),
-      at(148, castStart(unit(OTHER_BOSS), WILD_FORM)),
+      at(139.9, castStart(boss, LONG_WINTER)),
+      at(140, castStart(unit(OTHER_BOSS), LONG_WINTER)),
     );
-    expect(summarize(casts)).toEqual([['Wild Form', 39, 39, 'unfinished']]);
+    expect(summarize(casts)).toEqual([['Long Winter', 39.9, 39.9, 'unfinished']]);
   });
 
   it('knows at the end that a unit stopped a cast to do something else', () => {
@@ -211,7 +212,7 @@ describe('findCasts', () => {
 
   it('leaves out what comes after the end of the fight', () => {
     const { fight } = readFight(at(100, START), at(160, KILL), at(160.05, finish(mage)));
-    expect(findCasts(fight)).toEqual([]);
+    expect(findCasts(fight, SLOW_SPELLS)).toEqual([]);
   });
 
   it('counts the bolts of a channel as a single cast', () => {
@@ -338,7 +339,7 @@ describe('findCasts', () => {
         at(162, interrupt(boss, warlock)),
         at(170, KILL),
       );
-      const casts = findCasts(fight);
+      const casts = findCasts(fight, SLOW_SPELLS);
       expect(summarize(casts)).toEqual([
         ['Frostbolt', 1, 1, 'finished'],
         ['Frostbolt', 10, 12, 'finished'],

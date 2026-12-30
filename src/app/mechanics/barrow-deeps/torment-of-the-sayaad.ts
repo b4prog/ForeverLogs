@@ -10,7 +10,14 @@ export const TORMENT_OF_THE_SAYAAD: KnownBoss = {
       signal: { kind: 'aura', on: 'player', spells: [1292397, 1292407] },
       hits: [1292406],
     },
-    { name: 'Wicked Discharge', hits: [1292412], avoidableBy: 'all' },
+    // Where an Out With a Bang ended.
+    {
+      name: 'Wicked Discharge',
+      signal: { kind: 'pool', leftBy: 'aura', spells: [1292397, 1292407], delay: 1500 },
+      hits: [1292412],
+      avoidableBy: 'all',
+      areas: [{ kind: 'circle', radius: 10 }],
+    },
     {
       name: 'Passion Nova',
       signal: { kind: 'cast', spells: [1293180] },
