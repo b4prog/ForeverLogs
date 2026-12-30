@@ -6,7 +6,7 @@ import { GoogleAnalytics } from './google-analytics';
 /**
  * Asks whether the site may count the visits, until the visitor answers. Both answers look the same on purpose.
  * The text is short, but it has to say what the cookies are for: without that, a yes is no valid consent.
- * `ConsentSetting` in the guide tells the rest.
+ * "Learn more" leads to `ConsentSetting`, which has the rest of what the visitor has to know before the answer.
  */
 @Component({
   selector: 'app-consent-question',
@@ -15,8 +15,8 @@ import { GoogleAnalytics } from './google-analytics';
     @if (isOpen()) {
       <section aria-label="Cookies">
         <p>
-          Please allow cookies to count visitors.
-          <a routerLink="/guide">Learn more</a>
+          Please allow Google Analytics cookies to count visitors.
+          <a routerLink="/guide" fragment="cookies">Learn more</a>
         </p>
         <div class="answers">
           <button type="button" (click)="answer('allowed')">Allow</button>

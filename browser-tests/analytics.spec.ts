@@ -70,6 +70,19 @@ test('counts visits only with permission, and tells Google nothing about a log',
   });
 });
 
+test('tells what the visitor has to know before the answer', async ({ page }) => {
+  await page.goto('');
+  await page.getByRole('link', { name: 'Learn more' }).click();
+  const heading = page.getByRole('heading', { name: 'How this site counts its visitors' });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  const setting = page.locator('app-consent-setting');
+  await expect(setting.getByRole('link', { name: 'b4prog' })).toBeVisible();
+  await expect(setting).toContainText('works the same if you decline');
+  await expect(setting).toContainText('change your answer here at any time');
+  await expect(page.getByRole('region', { name: 'Cookies' })).toBeVisible();
+});
+
 test('forgets the visitor after a no, also if the frame did not load', async ({
   page,
   context,

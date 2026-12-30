@@ -19,8 +19,9 @@ export class PageCounter {
   private readonly page = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      // What the visitor chooses on a page, such as a player, also changes the address. That is no new page.
-      map(({ urlAfterRedirects }) => urlAfterRedirects.split('?')[0]),
+      // What the visitor chooses on a page, such as a player, also changes the address, and so does a jump to a
+      // part of the page. That is no new page.
+      map(({ urlAfterRedirects }) => urlAfterRedirects.split(/[?#]/)[0]),
       distinctUntilChanged(),
       map(() => this.findPage()),
     ),
