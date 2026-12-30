@@ -19,7 +19,7 @@ describe('MechanicMarks', () => {
 
   async function render(shown: Partial<ShownMechanics>, chosen?: string) {
     const fixture = TestBed.createComponent(MechanicMarks);
-    const all: ShownMechanics = { areas: [], carried: [], hits: [], ...shown };
+    const all: ShownMechanics = { areas: [], links: [], carried: [], hits: [], ...shown };
     Object.entries({ box: BOX, shown: all, chosen }).forEach(([name, value]) => {
       fixture.componentRef.setInput(name, value);
     });
@@ -45,6 +45,12 @@ describe('MechanicMarks', () => {
           path.getAttribute('class') ?? '',
         ]),
       ),
+      /** From where to where each line goes. */
+      links: list('line').map((line) => [
+        ...['x1', 'y1', 'x2', 'y2'].map((name) => line.getAttribute(name)),
+        line.style.color,
+        line.classList.contains('guess'),
+      ]),
       /** What lies on the ground. */
       icons: read('app-spell-icon.mark', ['--left', '--top', '--color']),
       hits: read('.hit', ['--left', '--top', 'color']),
@@ -89,6 +95,23 @@ describe('MechanicMarks', () => {
     expect(areas).toHaveLength(2);
     expect(icons).toEqual([['50', '50', 'var(--frost)']]);
     expect(spells).toEqual([7]);
+  });
+
+  it('has a line from the enemy to the player who is linked with it', async () => {
+    const start = { x: 10, y: 20, isGuess: false };
+    const link = { ...MARK, start };
+    const { links } = await render({
+      links: [
+        link,
+        { ...link, id: '2', color: 'var(--fire)', start: { ...start, isGuess: true } },
+        { ...link, id: '3', now: { x: 0, y: 0, isGuess: true } },
+      ],
+    });
+    expect(links).toEqual([
+      ['-20', '-10', '-50', '-25', 'var(--frost)', false],
+      ['-20', '-10', '-50', '-25', 'var(--fire)', true],
+      ['-20', '-10', '0', '0', 'var(--frost)', true],
+    ]);
   });
 
   it('has rays around the players whom something just hit', async () => {

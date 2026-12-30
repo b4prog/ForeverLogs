@@ -119,6 +119,33 @@ describe('findTargets', () => {
     expect(findTargets(tracks, occur(hits), area)).toHaveLength(1);
   });
 
+  it('leaves out the hits of a debuff that a cast left', () => {
+    const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x: 6, y: 0 })];
+    const signal: Signal = { kind: 'cast', spells: [FROST_NOVA] };
+    const nova = occur([hit(10_000, MAGE), hit(13_000, MAGE)], {
+      ...{ mechanic: { name: 'Frost Nova', signal }, to: 10_000 },
+      place: { x: 0, y: 0, facing: 0 },
+    });
+    expect(findTargets(tracks, nova, CIRCLE)).toHaveLength(1);
+  });
+
+  it('leaves out who is so close to the middle of a cone that the angle tells nothing', () => {
+    const tracks = [
+      stand(BOSS, { x: 0, y: 0 }),
+      stand(MAGE, { x: -4.9, y: 0 }),
+      stand(WARLOCK, { x: 5, y: 0 }),
+      stand(PRIEST, { x: 0, y: 4 }),
+    ];
+    const breath = occur([hit(11_000, MAGE), hit(11_000, WARLOCK)]);
+    const cone: MechanicArea = { kind: 'cone', angle: 45, reach: 20 };
+    expect(summarize(findTargets(tracks, breath, cone))).toEqual([[5, true]]);
+    expect(summarize(findTargets(tracks, breath, CIRCLE))).toEqual([
+      [4.9, true],
+      [5, true],
+      [4, false],
+    ]);
+  });
+
   it('leaves out the player whom the enemy attacks with a frontal attack', () => {
     const tracks = [
       stand(BOSS, { x: 0, y: 0 }),

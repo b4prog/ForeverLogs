@@ -12,16 +12,17 @@ describe('MechanicLegend', () => {
       const has = (selector: string) => item.querySelector(selector) !== null;
       return {
         text: item.textContent.trim(),
-        signs: ['.areas g', '.hatching', '.carried', '.hit', 'app-unit-sign'].filter(has),
+        signs: ['.areas g', '.hatching', 'line', '.carried', '.hit', 'app-unit-sign'].filter(has),
       };
     });
   }
 
   it('explains each sign with an example', async () => {
-    expect(await render('hit', 'carried', 'comingArea', 'area')).toEqual([
+    expect(await render('hit', 'link', 'carried', 'comingArea', 'area')).toEqual([
       { text: 'Hurts whoever stands in it', signs: ['.areas g', '.hatching'] },
       { text: 'Will hurt in a moment', signs: ['.areas g'] },
       { text: 'Carries something', signs: ['.carried', 'app-unit-sign'] },
+      { text: 'Linked to an enemy', signs: ['line', 'app-unit-sign'] },
       { text: 'Is hit', signs: ['.hit', 'app-unit-sign'] },
     ]);
   });

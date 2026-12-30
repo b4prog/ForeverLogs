@@ -2,7 +2,7 @@ import type { Fight } from '../combat-log/fight';
 import { type AuraSpan, findAuras } from '../combat-log/find-auras';
 import { type Cast, findCasts } from '../combat-log/find-casts';
 import { timeInFight } from '../combat-log/hit';
-import { creatureId, namedUnits } from '../combat-log/unit';
+import { creatureId, isPlayer, namedUnits } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
 import type { KnownBoss, PhaseStart } from './mechanic';
 
@@ -27,7 +27,6 @@ export interface PhaseSpan {
 /** What the log has in a fight. */
 interface Findings {
   fight: Fight;
-  /** Those of the enemies. */
   auras: readonly AuraSpan[];
   /** What the enemies cast, without what they did not finish. */
   casts: readonly Cast[];
@@ -41,7 +40,7 @@ export function findPhases(fight: Fight, boss: KnownBoss | undefined): PhaseSpan
   const duration = fight.endTime - fight.startTime;
   const findings = {
     fight,
-    auras: findAuras(fight).filter(({ isOnEnemy }) => isOnEnemy),
+    auras: findAuras(fight),
     casts: findCasts(fight).filter(({ isByEnemy, isFinished }) => isByEnemy && isFinished),
   };
   const starts = boss.phases
@@ -62,9 +61,17 @@ function findStarts(start: PhaseStart | undefined, { fight, auras, casts }: Find
   }
   switch (start.kind) {
     case 'auraStart':
-      return auras.filter(({ spell }) => spell.id === start.spell).map(({ from }) => from);
+      return auras
+        .filter(({ spell, isOnEnemy }) => isOnEnemy && spell.id === start.spell)
+        .map(({ from }) => from);
     case 'auraEnd':
-      return auras.filter(({ spell }) => spell.id === start.spell).map(({ to }) => to);
+      return findLastEnds(
+        auras
+          .filter(({ spell }) => spell.id === start.spell)
+          .filter(({ isOnEnemy, target }) =>
+            start.on === 'player' ? isPlayer(target.guid) : isOnEnemy,
+          ),
+      );
     case 'cast':
       return casts.filter(({ spell }) => spell.id === start.spell).map(({ from }) => from);
     case 'joins':
@@ -74,6 +81,12 @@ function findStarts(start: PhaseStart | undefined, { fight, auras, casts }: Find
     default:
       return assertNever(start);
   }
+}
+
+/** Finds when nobody has an aura any longer, because not everybody loses it at the same time. */
+function findLastEnds(auras: readonly AuraSpan[]): number[] {
+  const ends = auras.map(({ to }) => to);
+  return ends.filter((end) => !auras.some(({ from, to }) => from <= end && end < to));
 }
 
 /** The log can have something else about a creature long before it joins the fight, such as a spell that missed. */

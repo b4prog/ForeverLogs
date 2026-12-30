@@ -1,7 +1,7 @@
 import type { Place } from '../../combat-log/log-event';
 import { findMoment, findTurn, isDeadAt, type Track } from '../../combat-log/track';
 import { assertNever } from '../../shared/assert-never';
-import { isHitOf, type Occurrence } from '../find-occurrences';
+import { findAreaHits, type Occurrence } from '../find-occurrences';
 import type { MechanicArea } from '../mechanic';
 
 /** In milliseconds. A mechanic hits everybody whom it hits at once within this time. */
@@ -12,6 +12,12 @@ const MAX_PAUSE = 2100;
 
 /** In milliseconds. How often this looks at who stands on something on the ground. */
 const STEP = 1000;
+
+/**
+ * In yards. Closer to the middle of a cone, the angle to a player tells nothing. The places in the log are a bit off,
+ * and the game counts everybody who is so close to an enemy as in front of it.
+ */
+const MIN_CONE_DISTANCE = 5;
 
 /** A living player when a mechanic could hit, as seen from its middle. */
 export interface Target {
@@ -37,8 +43,9 @@ export interface Fit {
  * between two hits. Nobody is one of the others soon before or after a hit.
  *
  * It leaves out the player in the middle and the one whom the enemy attacks with a frontal attack, because the
- * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time. If the log
- * misses a cast, such as that of an enemy in the fog, it finds nobody, because the log then also misses who dodged it.
+ * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time, and who is
+ * too close to the middle of a cone. If the log misses a cast, such as that of an enemy in the fog, it finds nobody,
+ * because the log then also misses who dodged it.
  */
 export function findTargets(
   tracks: readonly Track[],
@@ -52,7 +59,7 @@ export function findTargets(
   const middle = area.kind === 'circle' && area.around === 'caster' ? source : unit;
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);
-  const hits = occurrence.hits.filter((hit) => isHitOf(area, hit));
+  const hits = findAreaHits(occurrence, area);
   const look = (player: Track, time: number, isHit: boolean): Target[] => {
     const center = place ?? findPlace(middleTrack, time);
     const target = findPlace(player, time);
@@ -63,7 +70,7 @@ export function findTargets(
     !hits.some((hit) => hit.player === player.guid && Math.abs(hit.time - time) <= MAX_PAUSE);
   /** Those that tell something about the area. */
   const proofs = hits.filter(({ isAvoidable }) => mechanic.avoidableBy !== 'others' || isAvoidable);
-  return [
+  const targets = [
     ...proofs.flatMap(({ player, time }) =>
       players.filter(({ guid }) => guid === player).flatMap((track) => look(track, time, true)),
     ),
@@ -73,6 +80,7 @@ export function findTargets(
         .flatMap((player) => look(player, time, false)),
     ),
   ];
+  return targets.filter(({ distance }) => area.kind !== 'cone' || distance >= MIN_CONE_DISTANCE);
 }
 
 export function measureFit(area: MechanicArea, targets: readonly Target[]): Fit {

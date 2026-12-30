@@ -1,9 +1,12 @@
 import { AMETHRAX } from './barrow-deeps/amethrax';
 import { CHILLHOWL } from './barrow-deeps/chillhowl';
 import { DELLYNAR_SONGWOOD } from './barrow-deeps/dellynar-songwood';
-import { RAVUS_AND_DARLISSA } from './barrow-deeps/ravus-and-darlissa';
+import { ELDER_TANGLECLAW } from './barrow-deeps/elder-tangleclaw';
+import { KHALITH } from './barrow-deeps/khalith';
 import { SONYA_DARKHALLOW } from './barrow-deeps/sonya-darkhallow';
+import { TORMENT_OF_THE_SAYAAD } from './barrow-deeps/torment-of-the-sayaad';
 import { UMBRINOTH } from './barrow-deeps/umbrinoth';
+import { WELL_OF_SORROW } from './barrow-deeps/well-of-sorrow';
 import { ANCIENT_OF_DECAY } from './hyjal-summit/ancient-of-decay';
 import { BANDALAR } from './hyjal-summit/bandalar';
 import { COUNCIL_OF_THORNS } from './hyjal-summit/council-of-thorns';
@@ -21,18 +24,20 @@ import type { KnownBoss } from './mechanic';
 import { ONYXIA } from './onyxias-lair/onyxia';
 
 /**
- * What the site knows about each boss, by the ID of the encounter. Those that are not here yet have no attack that
- * players can avoid.
+ * What the site knows about each boss, by the ID of the encounter.
  *
  * The strategies come from guides that appeared after the raids opened, and most of the IDs from logs.
  */
 export const KNOWN_BOSSES: ReadonlyMap<number, KnownBoss> = new Map([
   [3491, CHILLHOWL],
+  [3486, ELDER_TANGLECLAW],
+  [3489, KHALITH],
+  [3483, WELL_OF_SORROW],
   [3484, AMETHRAX],
-  [3488, UMBRINOTH],
   [3487, DELLYNAR_SONGWOOD],
-  [3485, RAVUS_AND_DARLISSA],
+  [3485, TORMENT_OF_THE_SAYAAD],
   [3490, SONYA_DARKHALLOW],
+  [3488, UMBRINOTH],
   [3337, BANDALAR],
   [3347, COUNCIL_OF_THORNS],
   [3348, NYTHUS],

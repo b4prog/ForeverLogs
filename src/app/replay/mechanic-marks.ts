@@ -30,6 +30,16 @@ const RAYS = Array.from({ length: 10 }, (_, index) => {
           }
         </g>
       }
+      @for (link of shown().links; track link.id) {
+        <line
+          [class.guess]="link.start.isGuess || link.now.isGuess"
+          [style.color]="link.color"
+          [attr.x1]="-link.start.y"
+          [attr.y1]="-link.start.x"
+          [attr.x2]="-link.now.y"
+          [attr.y2]="-link.now.x"
+        />
+      }
     </svg>
     @for (mark of icons(); track mark.id) {
       <app-spell-icon
@@ -86,7 +96,8 @@ const RAYS = Array.from({ length: 10 }, (_, index) => {
       width: 100%;
       height: 100%;
     }
-    path {
+    path,
+    line {
       fill: none;
       stroke: currentColor;
       stroke-linecap: round;

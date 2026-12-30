@@ -64,6 +64,14 @@ describe('findAvoidable', () => {
     expect([...findAvoidable(FROST_WARDEN, hits)]).toEqual([breath, nextOnOther]);
   });
 
+  it('leaves out the player whom the enemy hits in melee next if it hit none of them before', () => {
+    const [breath, onOther] = [hit(3000, MAGE, FROST_BREATH), hit(3040, WARLOCK, FROST_BREATH)];
+    const later = [hit(4000, WARLOCK), hit(5000, MAGE)];
+    expect([...findAvoidable(FROST_WARDEN, [breath, onOther, ...later])]).toEqual([breath]);
+    // Without any melee hit, it is the first one whom the breath hit.
+    expect([...findAvoidable(FROST_WARDEN, [breath, onOther])]).toEqual([onOther]);
+  });
+
   it('does not blame the only player whom a frontal attack hit', () => {
     const hits = [hit(1000, WARLOCK), hit(3000, MAGE, FROST_BREATH)];
     expect(findAvoidable(FROST_WARDEN, hits).size).toBe(0);

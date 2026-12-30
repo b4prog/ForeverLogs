@@ -5,6 +5,7 @@ import {
   cast,
   castStart,
   combatantInfo,
+  death,
   hit,
   interrupt,
   KILL,
@@ -17,17 +18,20 @@ import {
   WOLF,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
-import { findOccurrences, type Occurrence } from './find-occurrences';
-import type { KnownBoss, Mechanic } from './mechanic';
+import { findAreaHits, findOccurrences, type Occurrence } from './find-occurrences';
+import type { KnownBoss, Mechanic, MechanicArea } from './mechanic';
 
-const [MARK, POOL, BLIZZARD, RAGE] = [901, 902, 903, 904];
-const [MARK_HIT, POOL_HIT, BLIZZARD_HIT, RAGE_HIT, HAIL_HIT] = [911, 912, 913, 914, 915];
+const [MARK, POOL, BLIZZARD, RAGE, WEB] = [901, 902, 903, 904, 905];
+const [MARK_HIT, POOL_HIT, BLIZZARD_HIT, RAGE_HIT, HAIL_HIT, WEB_HIT] = [
+  911, 912, 913, 914, 915, 916,
+];
 const FROST_MARK: Mechanic = {
   name: 'Frost Mark',
   signal: { kind: 'aura', on: 'player', spells: [MARK] },
   hits: [MARK, MARK_HIT],
 };
 const BLIZZARD_SPELL = '903,"Blizzard",16';
+const WEB_SPELL = '905,"Ice Web",16';
 const ICE_POOL: Mechanic = {
   name: 'Ice Pool',
   signal: { kind: 'ground', spells: [POOL] },
@@ -50,8 +54,14 @@ const FROST_WARDEN: KnownBoss = {
       signal: { kind: 'aura', on: 'enemy', spells: [RAGE] },
       hits: [RAGE_HIT],
     },
+    {
+      name: 'Ice Web',
+      signal: { kind: 'cast', on: 'player', spells: [WEB], lasts: 3000 },
+      hits: [WEB_HIT],
+    },
   ],
 };
+const CIRCLE: MechanicArea = { kind: 'circle', radius: 10 };
 
 describe('findOccurrences', () => {
   const PRIEST = 'Player-5001-0B0B0B0B';
@@ -141,6 +151,14 @@ describe('findOccurrences', () => {
     expect(pool?.place).toBeUndefined();
   });
 
+  it('tells where the enemy was first that gave an aura', () => {
+    const [mark] = find(
+      at(101, aura('APPLIED', puddle, mage, MARK)),
+      ...[40, 50].map((x) => at(102, cast(puddle, { x, y: -5, facing: 1 }))),
+    );
+    expect(mark?.sourcePlace).toEqual({ x: 40, y: -5, facing: 1 });
+  });
+
   it('knows an aura from before the pull, and one that is still there at the end', () => {
     const found = read(
       at(95, aura('APPLIED', boss, mage, MARK)),
@@ -213,6 +231,31 @@ describe('findOccurrences', () => {
       at(111.5, interrupt(mage, boss, BLIZZARD_SPELL)),
     );
     expect(channel).toMatchObject({ from: 10_000, to: 11_500, isStopped: false });
+  });
+
+  it('is about the player at whom an enemy casts something that is no aura', () => {
+    const found = find(
+      at(102, castStart(boss, WEB_SPELL)),
+      at(104, cast(boss, {}, { spell: WEB_SPELL, target: mage })),
+      at(120, cast(boss, {}, { spell: WEB_SPELL })),
+    );
+    expect(found).toMatchObject([
+      { mechanic: { name: 'Ice Web' }, from: 2000, activeFrom: 4000, to: 7000, unit: guid(MAGE) },
+      { mechanic: { name: 'Ice Web' }, from: 20_000 },
+    ]);
+    expect(found[1]?.unit).toBeUndefined();
+  });
+
+  it('is over with the first death of that player, also if somebody resurrects them', () => {
+    const [web] = find(
+      ...[at(101, death(mage)), at(101.5, cast(mage))],
+      at(102, castStart(boss, WEB_SPELL)),
+      at(104, cast(boss, {}, { spell: WEB_SPELL, target: mage })),
+      at(104.5, death(mage, { feigned: true })),
+      at(105, death(warlock)),
+      ...[at(106, death(mage)), at(106.2, cast(mage)), at(106.5, death(mage))],
+    );
+    expect(web).toMatchObject({ from: 2000, activeFrom: 4000, to: 6000 });
   });
 
   it('tells two enemies apart that cast the same at once', () => {
@@ -332,13 +375,37 @@ describe('findOccurrences', () => {
       at(106, attack(BLIZZARD_HIT, mage, queen)),
       at(107, attack(BLIZZARD_HIT, warlock)),
       at(108, attack(MARK_HIT, mage)),
+      at(109, attack(WEB_HIT, mage)),
     );
     expect(summarize(found)).toEqual([
       ['Blizzard', 5, 7, [5, 7]],
       ['Blizzard', 6, 6, [6]],
       ['Frost Mark', 8, 8, [8]],
+      ['Ice Web', 9, 9, [9]],
     ]);
-    expect(found.map((one) => one.unit?.guid)).toEqual([BOSS, OTHER_BOSS, undefined]);
+    const units = found.map((one) => one.unit?.guid);
+    expect(units).toEqual([BOSS, OTHER_BOSS, undefined, undefined]);
+  });
+
+  it('knows that the area of a cast is no longer there when a debuff of the cast hurts', () => {
+    const [storm] = find(
+      ...blizzard(110),
+      ...[111, 113.5, 113.6, 117].map((second) => at(second, attack(BLIZZARD_HIT, mage))),
+    );
+    expect(storm?.hits).toHaveLength(4);
+    expect(storm && findAreaHits(storm, CIRCLE).map(({ time }) => time)).toEqual([11_000, 13_500]);
+  });
+
+  it('knows which hits of a mark the area is about, also after the mark is gone', () => {
+    const [mark] = find(
+      at(101, aura('APPLIED', boss, mage, MARK)),
+      at(102, attack(MARK, mage)),
+      at(103, aura('REMOVED', boss, mage, MARK)),
+      at(106, attack(MARK_HIT, warlock)),
+    );
+    const areas = [CIRCLE, { ...CIRCLE, hits: [MARK_HIT] }];
+    const times = areas.map((area) => mark && findAreaHits(mark, area).map(({ time }) => time));
+    expect(times).toEqual([[2000, 6000], [6000]]);
   });
 
   it('has everything in the order of time', () => {
