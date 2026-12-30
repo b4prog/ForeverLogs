@@ -48,7 +48,7 @@ export class MechanicsCheck {
       }
       for (const { area, targets } of finding.sizes) {
         found.forEach((occurrence) => {
-          targets.push(...findTargets(tracks, occurrence, area));
+          targets.push(...findTargets(tracks, occurrence, area, occurrences));
         });
       }
     }
@@ -130,11 +130,13 @@ function createFinding(mechanic) {
 }
 
 /**
- * Finds what the log calls the spells of the signal, or those of the hits if there is no signal. It gives each
- * name once, also if several hits of this time have it.
+ * Finds what the log calls the spells of the signal, or those of the hits if there is no signal. A pool that hurts
+ * has the name of its hits too, because its signal is another mechanic. It gives each name once, also if several hits
+ * of this time have it.
  */
 function findNames({ mechanic, spell, hits }) {
-  const spells = mechanic.signal?.spells ?? mechanic.hits ?? [];
+  const { signal, hits: own } = mechanic;
+  const spells = (signal?.kind === 'pool' ? (own ?? signal.spells) : signal?.spells) ?? own ?? [];
   const found = [spell, ...hits.map((hit) => hit.spell)].filter(({ id }) => spells.includes(id));
   return [...new Set(found.map(({ name }) => name))];
 }

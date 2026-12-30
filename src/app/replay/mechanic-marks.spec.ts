@@ -13,6 +13,7 @@ describe('MechanicMarks', () => {
     shape: { outline: 'M0 0L5 5', hatching: 'M1 1L2 2' },
     transform: 'translate(-50.00 -25.00)',
     isActive: true,
+    isHelpful: false,
   };
   const CARRIED: CarriedMark = { ...MARK, player: 'Mage', spellId: 7, stacks: 1, position: 0 };
   const HIT: HitMark = MARK;
@@ -82,6 +83,16 @@ describe('MechanicMarks', () => {
     ]);
     expect(icons).toEqual([]);
     expect(isHidden).toBe('true');
+  });
+
+  it('makes the signs stronger that tell what helps from what hurts', async () => {
+    const { paths } = await render({ areas: [{ ...AREA, isHelpful: true }] });
+    expect(paths).toEqual([
+      [
+        ['M0 0L5 5', 'active'],
+        ['M1 1L2 2', 'hatching helpful'],
+      ],
+    ]);
   });
 
   it('has the icon of what lies on the ground, unless its middle is outside of the drawing', async () => {

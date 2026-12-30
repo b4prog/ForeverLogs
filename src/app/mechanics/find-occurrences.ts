@@ -2,11 +2,13 @@ import type { Fight } from '../combat-log/fight';
 import { type AuraSpan, findAuras, type Step } from '../combat-log/find-auras';
 import { type Cast, findCasts, type Interrupt } from '../combat-log/find-casts';
 import { type Death, findDeaths } from '../combat-log/find-deaths';
+import { findTracks } from '../combat-log/find-tracks';
 import type { Place, Spell, Unit } from '../combat-log/log-event';
 import { isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
 import { findPlayerHits, type PlayerHit } from './find-player-hits';
-import type { CastSignal, KnownBoss, Mechanic, MechanicArea, Signal } from './mechanic';
+import { findNearest, findPlaceAt, findPools, type Traces } from './find-pools';
+import type { CastSignal, KnownBoss, Mechanic, MechanicArea, PoolSignal, Signal } from './mechanic';
 
 /** In milliseconds. How long after its end, or after its last hit, a mechanic can still hit somebody. */
 const MAX_DELAY = 5000;
@@ -27,15 +29,19 @@ export interface MechanicHit extends PlayerHit {
  */
 export interface Occurrence {
   mechanic: Mechanic;
-  /** The spell of the signal, or of the first hit without one. It has the name from the log. */
+  /**
+   * The spell of the signal, or of the first hit without one. A pool that hurts also has the spell of its hits. The
+   * name is that of the log, except for a pool that hit nobody in the fight: this has the name of the mechanic, and the
+   * school of what left it.
+   */
   spell: Spell;
-  /** When the aura or the cast started, or when the first hit came. */
+  /** When the aura or the cast started, when a pool appeared, or when the first hit came. */
   from: number;
-  /** When it can hurt. This is only later than `from` for a cast, which has to be finished first. */
+  /** When it can hurt. This is later than `from` for a cast, which has to be finished first, and for some pools. */
   activeFrom: number;
   /** When it ended, or when the last hit came without a signal. */
   to: number;
-  /** Who carries it, casts it or stands there. Missing if the log does not tell. */
+  /** Who carries it, casts it or stands there. Missing for a pool, and if the log does not tell. */
   unit?: Unit;
   /** Who gave the aura. */
   source?: Unit;
@@ -51,6 +57,8 @@ export interface Occurrence {
   isStopped: boolean;
   /** Who stopped the cast or the channel. */
   interrupt?: Interrupt;
+  /** The GUID of the player who used up a pool. */
+  usedBy?: string;
 }
 
 /**
@@ -71,10 +79,7 @@ interface Found extends Omit<Occurrence, 'mechanic'> {
 }
 
 /** What the log has in a fight. */
-interface Findings {
-  duration: number;
-  auras: readonly AuraSpan[];
-  casts: readonly Cast[];
+interface Findings extends Traces {
   /** Those of the players, in the order of time. */
   deaths: readonly Death[];
   /** All the hits of a spell on a player. */
@@ -92,6 +97,7 @@ export function findOccurrences(fight: Fight, boss: KnownBoss): Occurrence[] {
     deaths: findDeaths(fight),
     hits: findPlayerHits(fight, boss).filter(isOfSpell),
     places: findFirstPlaces(fight),
+    tracks: findTracks(fight),
   };
   return boss.mechanics
     .flatMap((mechanic) => findTimes(mechanic, findings))
@@ -115,17 +121,23 @@ function findFirstPlaces({ events }: Fight): ReadonlyMap<string, Place> {
 
 function findTimes(mechanic: Mechanic, findings: Findings): Occurrence[] {
   const { signal, hits: spells = [] } = mechanic;
-  const found = signal ? findBySignal(signal, findings) : [];
+  const hits = findings.hits.filter(({ spell }) => spells.includes(spell.id));
+  const found = signal ? findBySignal(signal, mechanic, findings) : [];
   found.sort((one, other) => one.activeFrom - other.activeFrom);
   /** No signal tells what these belong to. */
   const rest: MechanicHit[] = [];
-  for (const hit of findings.hits.filter(({ spell }) => spells.includes(spell.id))) {
-    (findCause(found, hit)?.hits ?? rest).push(hit);
+  for (const hit of hits) {
+    const possible = found.filter((one) => canHit(one, hit));
+    const cause =
+      signal?.kind === 'pool'
+        ? findNearest(possible, findPlaceAt(findings.tracks, hit.player, hit.time))
+        : findCause(possible, hit);
+    (cause?.hits ?? rest).push(hit);
   }
   return [...found, ...findByHits(rest, signal)].map((one) => ({ mechanic, ...one }));
 }
 
-function findBySignal(signal: Signal, findings: Findings): Found[] {
+function findBySignal(signal: Signal, mechanic: Mechanic, findings: Findings): Found[] {
   const { auras, casts, places } = findings;
   const isSignal = ({ spell }: AuraSpan | Cast) => signal.spells.includes(spell.id);
   switch (signal.kind) {
@@ -144,6 +156,8 @@ function findBySignal(signal: Signal, findings: Findings): Found[] {
         .filter(isSignal)
         .filter(({ isOnEnemy }) => isOnEnemy)
         .map((aura) => ({ ...readAura(aura), place: places.get(aura.target.guid) }));
+    case 'pool':
+      return readPools(signal, mechanic, findings);
     case 'cast':
       return casts
         .filter(isSignal)
@@ -156,6 +170,16 @@ function findBySignal(signal: Signal, findings: Findings): Found[] {
 
 function readAura({ spell, from, to, target: unit, source, stacks }: AuraSpan): Found {
   return { spell, from, activeFrom: from, to, unit, source, stacks, hits: [], isStopped: false };
+}
+
+/** A pool that hurts has a spell of its own, which the log only has if it hit somebody. */
+function readPools(signal: PoolSignal, { name, hits = [] }: Mechanic, findings: Findings): Found[] {
+  const own = findings.hits.find(({ spell }) => hits.includes(spell.id))?.spell;
+  const [id] = hits;
+  return findPools(signal, findings).map((pool) => {
+    const unseen = id === undefined ? pool.spell : { ...pool.spell, id, name };
+    return { ...pool, spell: own ?? unseen, stacks: [], hits: [], isStopped: false };
+  });
 }
 
 /**
@@ -176,19 +200,18 @@ function readCast(
   return { spell, from, activeFrom, to, unit, place, stacks: [], hits: [], isStopped, interrupt };
 }
 
+/** Whether a hit can belong to it. It cannot if it is over for too long. */
+function canHit({ activeFrom, to, hits, isStopped }: Found, { time }: MechanicHit): boolean {
+  const lastTime = Math.max(to, hits.at(-1)?.time ?? 0);
+  return !isStopped && activeFrom <= time && time - lastTime <= MAX_DELAY;
+}
+
 /**
- * Finds what a hit belongs to. Several can go on at once, and the log often tells which one it was: that of the
- * unit that it blames, or that of the player who got hit. If not, this is the last one that began to hurt, which
- * a cast does at its end. There is none if all of them are over for too long.
+ * Finds what a hit belongs to, except for pools. Several can go on at once, and the log often tells which one it was:
+ * that of the unit that it blames, or that of the player who got hit. If not, this is the last one that began to
+ * hurt, which a cast does at its end.
  */
-function findCause(
-  found: readonly Found[],
-  { time, player, source }: MechanicHit,
-): Found | undefined {
-  const possible = found.filter(({ activeFrom, to, hits, isStopped }) => {
-    const lastTime = Math.max(to, hits.at(-1)?.time ?? 0);
-    return !isStopped && activeFrom <= time && time - lastTime <= MAX_DELAY;
-  });
+function findCause(possible: readonly Found[], { player, source }: MechanicHit): Found | undefined {
   const findLastOf = (guid: string) => possible.filter(({ unit }) => unit?.guid === guid).at(-1);
   return (source && findLastOf(source.guid)) ?? findLastOf(player) ?? possible.at(-1);
 }

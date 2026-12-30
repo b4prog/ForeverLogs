@@ -1,22 +1,36 @@
 import { Component, computed, input } from '@angular/core';
+import type { Circle } from '../mechanics/mechanic';
 import type { Box } from '../room/room-box';
 import { NO_SPELL } from '../spell-icon/no-spell';
 import { drawArea } from './draw-area';
 import { MechanicMarks } from './mechanic-marks';
-import type { AreaMark, MechanicSign, ShownMechanics } from './mechanic-replay';
+import {
+  type AreaMark,
+  HELP_COLOR,
+  type MechanicSign,
+  type ShownMechanics,
+} from './mechanic-replay';
 import { ROLE_COLORS } from './replay';
 import { UnitSign } from './unit-sign';
 
 /** What each example shows, in yards. The player is in the middle. */
 const BOX: Box = { x: -5, y: -5, width: 10, height: 10 };
 
-/** In the drawing, each spell has the color of its school. */
+/** In the drawing, each spell has the color of its school, unless it helps. */
 const MARK = { id: '', color: 'var(--text-muted)', now: { x: 0, y: 0, isGuess: false } };
+const CIRCLE: Circle = { kind: 'circle', radius: 4.5 };
 const AREA: AreaMark = {
   ...MARK,
-  shape: drawArea({ kind: 'circle', radius: 4.5 }),
+  shape: drawArea(CIRCLE),
   transform: '',
   isActive: true,
+  isHelpful: false,
+};
+const HELPFUL_AREA: AreaMark = {
+  ...AREA,
+  color: HELP_COLOR,
+  shape: drawArea({ ...CIRCLE, isHelpful: true }),
+  isHelpful: true,
 };
 const NOTHING: ShownMechanics = { areas: [], links: [], carried: [], hits: [] };
 
@@ -37,6 +51,12 @@ const EXAMPLES: readonly {
     name: 'Will hurt in a moment',
     hasPlayer: false,
     shown: { ...NOTHING, areas: [{ ...AREA, isActive: false }] },
+  },
+  {
+    sign: 'helpfulArea',
+    name: 'Helps whoever stands in it',
+    hasPlayer: false,
+    shown: { ...NOTHING, areas: [HELPFUL_AREA] },
   },
   {
     sign: 'carried',

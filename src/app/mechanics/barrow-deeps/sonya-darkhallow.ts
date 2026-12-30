@@ -32,7 +32,14 @@ export const SONYA_DARKHALLOW: KnownBoss = {
       avoidableBy: 'all',
       areas: [{ kind: 'circle', radius: 10.5 }],
     },
-    { name: 'Shadow Pool', hits: [1305343], avoidableBy: 'all' },
+    // Where a Shadow Barrage was.
+    {
+      name: 'Shadow Pool',
+      signal: { kind: 'pool', leftBy: 'cast', spells: [1305053], delay: 1000 },
+      hits: [1305343],
+      avoidableBy: 'all',
+      areas: [{ kind: 'circle', radius: 5 }],
+    },
     // On a player who stepped on a trap, and on whoever is near them.
     { name: 'Trap of Night', signal: { kind: 'aura', on: 'player', spells: [1305350] } },
     // On whoever is in the beam of a Guardian Effigy. One stands in the west of the room, and one in the east.

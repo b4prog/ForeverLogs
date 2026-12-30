@@ -204,6 +204,63 @@ describe('findTargets', () => {
     expect(targets.filter(({ distance }) => distance === 12)).toHaveLength(8);
     expect(targets.filter(({ distance, isHit }) => distance === 3 && !isHit)).toHaveLength(4);
   });
+
+  it('looks every second at who stands in a pool once that can hurt', () => {
+    const signal: Signal = { kind: 'pool', leftBy: 'cast', spells: [FROST_NOVA], delay: 4000 };
+    const slush = occur([], {
+      ...{ mechanic: { name: 'Slush', signal }, unit: undefined, activeFrom: 14_000 },
+      place: { x: 0, y: 0, facing: 0 },
+    });
+    // From 16.1 to 19.1 seconds.
+    const targets = findTargets([stand(MAGE, { x: 0, y: 3 })], slush, CIRCLE);
+    expect(summarize(targets)).toEqual(Array.from({ length: 4 }, () => [3, false]));
+  });
+
+  describe('for a pool that takes a debuff away', () => {
+    const CHILL = 903;
+    const signal: Signal = { kind: 'pool', leftBy: 'cast', spells: [FROST_NOVA], clears: CHILL };
+    /** The mage uses it up at second 20. */
+    const SPRING = occur([], {
+      ...{ mechanic: { name: 'Warm Spring', signal }, unit: undefined, usedBy: MAGE },
+      place: { x: 0, y: 0, facing: 0 },
+    });
+
+    /** The player has the chill from when to when, in milliseconds. */
+    function freeze(player: string, from: number, to: number): Occurrence {
+      const spell = { id: CHILL, name: 'Chill', school: 16 };
+      return occur([], { mechanic: { name: 'Chill' }, spell, from, to, unit: unit(player) });
+    }
+
+    /** The log has the mage at this time, and 7 seconds before and after. */
+    function use(time: number) {
+      const track = stand(MAGE, { x: 4, y: 0 });
+      const samples = [0, time - 7000, time, time + 7000].map((one) => {
+        return { time: one, x: 4, y: 0, facing: 0, health: 1, maxHealth: 1 };
+      });
+      return { ...track, lives: [{ start: 0, end: 60_000, hasDied: false, samples }] };
+    }
+
+    it('knows from the player who used it up how large it is', () => {
+      expect(summarize(findTargets([use(20_000)], SPRING, CIRCLE, []))).toEqual([[4, true]]);
+    });
+
+    it('leaves out a player whom the log only has a while before or after', () => {
+      const count = [19_849, 19_850, 20_150, 20_151].map(
+        (time) => findTargets([use(time)], SPRING, CIRCLE, []).length,
+      );
+      expect(count).toEqual([0, 1, 1, 0]);
+    });
+
+    it('compares that player with those who kept the debuff', () => {
+      const tracks = [stand(WARLOCK, { x: 9, y: 0 }), stand(PRIEST, { x: 7, y: 0 })];
+      const marks = [freeze(WARLOCK, 13_000, 16_000), freeze(MAGE, 0, 20_000)];
+      const other = occur([], { from: 0, to: 60_000, unit: unit(PRIEST) });
+      // At 13.1, 14.1 and 15.1 seconds. The priest does not have it, but something else.
+      expect(summarize(findTargets(tracks, SPRING, CIRCLE, [...marks, other]))).toEqual(
+        Array.from({ length: 3 }, () => [9, false]),
+      );
+    });
+  });
 });
 
 describe('measureEdge', () => {

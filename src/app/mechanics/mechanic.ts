@@ -2,7 +2,7 @@
  * How the log tells that a mechanic happens, and for how long. The numbers are the IDs of spells, and any of
  * them is enough.
  */
-export type Signal = AuraSignal | GroundSignal | CastSignal;
+export type Signal = AuraSignal | GroundSignal | PoolSignal | CastSignal;
 
 /** A debuff that a player carries, or an aura of an enemy that does something as long as it has it. */
 export interface AuraSignal {
@@ -15,6 +15,22 @@ export interface AuraSignal {
 export interface GroundSignal {
   kind: 'ground';
   spells: readonly number[];
+}
+
+/**
+ * Something that another mechanic leaves on the ground until the end of the fight. The log does not have it, but it
+ * has what leaves it there: an aura, where its player is when it ends, or a cast, where its enemy is when it is
+ * finished.
+ */
+export interface PoolSignal {
+  kind: 'pool';
+  leftBy: 'aura' | 'cast';
+  /** Those of the aura or of the cast. */
+  spells: readonly number[];
+  /** In milliseconds. How long it is there before it does anything. */
+  delay?: number;
+  /** The debuff that it takes away from the first player who comes with it. The pool is gone then. */
+  clears?: number;
 }
 
 /** An enemy casts it. */
@@ -42,6 +58,8 @@ export interface Circle extends MeasuredArea {
   around?: 'caster';
   /** Whether it only hurts when the mechanic ends, such as a bomb. */
   isOnlyAtEnd?: boolean;
+  /** Whether it helps whoever stands in it, instead of hurting them. */
+  isHelpful?: boolean;
 }
 
 /** In front of the enemy that casts it. */
@@ -61,8 +79,8 @@ interface MeasuredArea {
 /** Something that a boss or its helpers do. */
 export interface Mechanic {
   /**
-   * In English, as the game calls the spell of its signal, or the spell of its hits if it has no signal.
-   * Visitors see the name that the log has.
+   * In English, as the game calls the spell of its signal. Without a signal, and for a pool that hurts, it is the
+   * spell of its hits. Visitors see the name that the log has.
    */
   name: string;
   /** Missing if the log only has the hits. */

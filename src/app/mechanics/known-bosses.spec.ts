@@ -19,6 +19,24 @@ describe('KNOWN_BOSSES', () => {
     }
   });
 
+  it.each(BOSSES)('has areas of %s that help only where nothing hurts', (_, { mechanics }) => {
+    const helpful = mechanics.filter(({ areas = [] }) =>
+      areas.some((area) => area.kind === 'circle' && area.isHelpful),
+    );
+    expect(helpful.filter(({ hits }) => hits)).toEqual([]);
+  });
+
+  it.each(BOSSES)('knows the debuffs that pools of %s take away', (_, { mechanics }) => {
+    const signals = mechanics.flatMap(({ signal }) => signal ?? []);
+    const cleared = signals.flatMap((signal) =>
+      signal.kind === 'pool' && signal.clears !== undefined ? signal.clears : [],
+    );
+    const carried = signals.flatMap((signal) =>
+      signal.kind === 'aura' && signal.on === 'player' ? signal.spells : [],
+    );
+    expect(carried).toEqual(expect.arrayContaining(cleared));
+  });
+
   it.each(BOSSES)('has one phase of %s that starts with the pull, if any', (_, { phases = [] }) => {
     const atPull = phases.filter(({ start }) => !start);
     expect(atPull).toHaveLength(Math.min(phases.length, 1));

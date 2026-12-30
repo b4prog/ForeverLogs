@@ -1,8 +1,8 @@
 import type { Place } from '../../combat-log/log-event';
 import { findMoment, findTurn, isDeadAt, type Track } from '../../combat-log/track';
 import { assertNever } from '../../shared/assert-never';
-import { findAreaHits, type Occurrence } from '../find-occurrences';
-import type { MechanicArea } from '../mechanic';
+import { findAreaHits, type MechanicHit, type Occurrence } from '../find-occurrences';
+import type { Mechanic, MechanicArea } from '../mechanic';
 
 /** In milliseconds. A mechanic hits everybody whom it hits at once within this time. */
 const MAX_SPREAD = 300;
@@ -12,6 +12,12 @@ const MAX_PAUSE = 2100;
 
 /** In milliseconds. How often this looks at who stands on something on the ground. */
 const STEP = 1000;
+
+/**
+ * In milliseconds. The log does not have the place of a player who uses up a pool at that very time. Most of them run,
+ * so only a place that it has this soon before or after tells something.
+ */
+const MAX_USE_GAP = 150;
 
 /**
  * In yards. Closer to the middle of a cone, the angle to a player tells nothing. The places in the log are a bit off,
@@ -25,8 +31,12 @@ export interface Target {
   distance: number;
   /** In degrees, from 0 to 180. How far the player is to the side of where the middle looks. */
   angle: number;
+  /** Also if the player used up a pool. */
   isHit: boolean;
 }
+
+/** A mechanic hit a player, or freed one of a debuff. */
+type Effect = Pick<MechanicHit, 'player' | 'time' | 'isAvoidable'>;
 
 /** How well an area tells whom a mechanic hit. Both parts are from 0 to 1, and 0 without any player. */
 export interface Fit {
@@ -42,6 +52,9 @@ export interface Fit {
  * For something on the ground, it looks at the others every second instead, because players also run through it
  * between two hits. Nobody is one of the others soon before or after a hit.
  *
+ * For a pool that takes a debuff away, these are the player who used it up and all who carried that debuff at the same
+ * time and kept it. This needs everything that happened in the fight.
+ *
  * It leaves out the player in the middle and the one whom the enemy attacks with a frontal attack, because the
  * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time, and who is
  * too close to the middle of a cone. If the log misses a cast, such as that of an enemy in the fog, it finds nobody,
@@ -51,32 +64,35 @@ export function findTargets(
   tracks: readonly Track[],
   occurrence: Occurrence,
   area: MechanicArea,
+  all: readonly Occurrence[] = [],
 ): Target[] {
-  const { mechanic, source, unit, place } = occurrence;
+  const { mechanic, source, unit, place, usedBy } = occurrence;
   if (mechanic.signal?.kind === 'cast' && !place) {
     return [];
   }
   const middle = area.kind === 'circle' && area.around === 'caster' ? source : unit;
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);
-  const hits = findAreaHits(occurrence, area);
+  const effects = findEffects(occurrence, area);
   const look = (player: Track, time: number, isHit: boolean): Target[] => {
     const center = place ?? findPlace(middleTrack, time);
-    const target = findPlace(player, time);
+    const target = findPlace(player, time, isHit && usedBy ? MAX_USE_GAP : undefined);
     return center && target ? [{ ...measure(center, target), isHit }] : [];
   };
   const isMissed = (player: Track, time: number) =>
     !isDeadAt(player, time) &&
-    !hits.some((hit) => hit.player === player.guid && Math.abs(hit.time - time) <= MAX_PAUSE);
+    !effects.some((one) => one.player === player.guid && Math.abs(one.time - time) <= MAX_PAUSE);
   /** Those that tell something about the area. */
-  const proofs = hits.filter(({ isAvoidable }) => mechanic.avoidableBy !== 'others' || isAvoidable);
+  const proofs = effects.filter(
+    ({ isAvoidable }) => mechanic.avoidableBy !== 'others' || isAvoidable,
+  );
   const targets = [
     ...proofs.flatMap(({ player, time }) =>
       players.filter(({ guid }) => guid === player).flatMap((track) => look(track, time, true)),
     ),
-    ...findTimes(occurrence, hits).flatMap((time) =>
+    ...findTimes(occurrence, effects).flatMap((time) =>
       players
-        .filter((player) => isMissed(player, time))
+        .filter((player) => isMissed(player, time) && canBeFreed(player.guid, time, mechanic, all))
         .flatMap((player) => look(player, time, false)),
     ),
   ];
@@ -132,14 +148,36 @@ function isInside(area: MechanicArea, { distance, angle }: Target): boolean {
   }
 }
 
+function findEffects(occurrence: Occurrence, area: MechanicArea): Effect[] {
+  const { usedBy, to } = occurrence;
+  return usedBy === undefined
+    ? findAreaHits(occurrence, area)
+    : [{ player: usedBy, time: to, isAvoidable: false }];
+}
+
+/** Whether a pool would have done something to a player. This is only in doubt for one that takes a debuff away. */
+function canBeFreed(
+  player: string,
+  time: number,
+  { signal }: Mechanic,
+  all: readonly Occurrence[],
+): boolean {
+  if (signal?.kind !== 'pool' || signal.clears === undefined) {
+    return true;
+  }
+  return all
+    .filter(({ spell, unit }) => spell.id === signal.clears && unit?.guid === player)
+    .some(({ from, to }) => from <= time && time < to);
+}
+
 /** Finds when to look at the players whom a mechanic does not hit. */
-function findTimes({ mechanic, from, to }: Occurrence, hits: Occurrence['hits']): number[] {
-  if (mechanic.signal?.kind === 'ground') {
-    const count = Math.max(0, Math.ceil((to - from - MAX_PAUSE) / STEP));
-    return Array.from({ length: count }, (_, index) => from + MAX_PAUSE + index * STEP);
+function findTimes({ mechanic, activeFrom, to }: Occurrence, effects: readonly Effect[]): number[] {
+  if (mechanic.signal?.kind === 'ground' || mechanic.signal?.kind === 'pool') {
+    const count = Math.max(0, Math.ceil((to - activeFrom - MAX_PAUSE) / STEP));
+    return Array.from({ length: count }, (_, index) => activeFrom + MAX_PAUSE + index * STEP);
   }
   const times: number[] = [];
-  for (const { time } of hits) {
+  for (const { time } of effects) {
     if (time - (times.at(-1) ?? -Infinity) > MAX_SPREAD) {
       times.push(time);
     }
@@ -147,21 +185,25 @@ function findTimes({ mechanic, from, to }: Occurrence, hits: Occurrence['hits'])
   return times;
 }
 
-/** Leaves out a place that can be wrong. */
-function findPlace(track: Track | undefined, time: number): Place | undefined {
+/** Leaves out a place that can be wrong, and with a gap every place that the log does not have so soon. */
+function findPlace(track: Track | undefined, time: number, maxGap?: number): Place | undefined {
   if (!track) {
     return undefined;
   }
   const moment = findMoment(track, time);
-  return moment?.isGuess && !isInLog(track, time) ? undefined : moment;
+  const isUnsure = maxGap !== undefined || moment?.isGuess;
+  return isUnsure && !isInLog(track, time, maxGap) ? undefined : moment;
 }
 
 /**
- * Whether the log has the place of a unit at this very time, as for a player who gets hit. Then it is no guess,
- * even if the log has nothing after it for a while. The first place of a life can be that of a later event.
+ * Whether the log has the place of a unit at this very time, as for a player who gets hit, or up to a number of
+ * milliseconds before or after. Then it is no guess, even if the log has nothing after it for a while. The first place
+ * of a life can be that of a later event.
  */
-function isInLog({ lives }: Track, time: number): boolean {
-  return lives.some(({ samples }) => samples.slice(1).some((sample) => sample.time === time));
+function isInLog({ lives }: Track, time: number, maxGap = 0): boolean {
+  return lives.some(({ samples }) =>
+    samples.slice(1).some((sample) => Math.abs(sample.time - time) <= maxGap),
+  );
 }
 
 function measure(center: Place, { x, y }: Place): Pick<Target, 'distance' | 'angle'> {
