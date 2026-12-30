@@ -209,6 +209,27 @@ describe('findJournal', () => {
     expect(list(casts)).toEqual(['10, Storm', '24, Storm']);
   });
 
+  it('starts another line with what kills somebody more than 12 seconds after the first start', () => {
+    const casts = [112, 114, 116, 118, 120, 122, 124].flatMap((second) => storm(second));
+    expect(list([...casts, ...kill(124, STORM_HIT)])).toEqual([
+      '10, Storm',
+      '22, Storm, hit mage, killed mage',
+    ]);
+    const twice = [...kill(121, STORM_HIT), ...kill(123, STORM_HIT, warlock)];
+    expect(list([...storm(112), ...storm(114), ...twice])).toEqual([
+      '10, Storm',
+      '12, Storm, hit mage warlock, killed mage warlock',
+    ]);
+    const early = [mark(110), mark(111, warlock), ...kill(115, MARK_HIT, warlock)];
+    expect(list(early)).toEqual(['10, Mark, on mage warlock, killed warlock']);
+    // The first hit does not kill, and the second one is too late for both marks, so these stay together.
+    const marks = [mark(110), mark(111, warlock), strike(122.5, MARK_HIT, warlock)];
+    expect(list([...marks, ...kill(130, MARK_HIT, warlock)])).toEqual([
+      '10, Mark, on mage warlock',
+      '30.02, Attack!, killed warlock',
+    ]);
+  });
+
   it('tells whom a mechanic killed, and who only died while they carried it', () => {
     const lines = [
       ...[mark(110), mark(110, warlock), mark(110, priest)],
