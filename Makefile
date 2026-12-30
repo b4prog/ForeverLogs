@@ -13,7 +13,7 @@ BOSS ?=
 
 .PHONY: help
 help: ## List the available tasks
-	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-13s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 $(MODULES): package.json package-lock.json
 	npm ci
@@ -63,8 +63,16 @@ format: $(MODULES) ## Format every file
 format-check: $(MODULES) ## Report files that are not formatted
 	npx prettier --check .
 
+.PHONY: boss-list
+boss-list: $(MODULES) ## Write the list of what the site knows about each boss
+	node tools/list-bosses.mjs
+
+.PHONY: boss-list-check
+boss-list-check: $(MODULES) ## Report if the list of the bosses is out of date
+	node tools/list-bosses.mjs --check
+
 .PHONY: check
-check: format-check lint test build test-browser ## Run everything that CI runs
+check: format-check boss-list-check lint test build test-browser ## Run everything that CI runs
 
 .PHONY: check-logs
 check-logs: ## List the tries in your own logs and report problems
