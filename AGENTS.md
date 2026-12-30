@@ -72,6 +72,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Of a page, Google only gets the fixed name that its route has as `countedAs`. It also gets the site that the visitor came from, without the page there, and what its script tells about the browser. Never send the address or the title of a page, because they have the start of a log, the GUIDs of players and the names of bosses.
 - The script of Google can report the address of its page on its own, whatever the site tells it. So it runs in the hidden frame `public/analytics.html`, whose address never changes. Never load it in the page itself. The frame is no barrier, because it has to belong to the site to have cookies.
 - The tests only have a stand-in for the script of Google. After a change to what the site tells it, also try the real script with the real ID: it must report each page once, name its cookies `foreverlogs_ga`, and leave none after a no. Catch its reports, so that they do not count.
+- Before the answer, a visitor must be able to read who gets the visits and what for, what a no changes, and that a yes can be taken back. The question names Google Analytics and the purpose, and "Learn more" leads straight to the rest in the guide. Keep all of it: without it, a yes is no valid consent for the CNIL.
 - To say no must stay as easy as to say yes, and the guide must let the visitor change the answer. If Google gets anything new, the guide has to tell that.
 
 ## Rooms
@@ -98,7 +99,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 ## Site
 
 - GitHub Pages serves the site as static files under `/ForeverLogs/`. Keep the address of a page after the `#`, and the address of a file relative.
-- The router opens every link that starts with `#` as a page. To jump to a part of a page, focus it from a button, as "Skip to content" does.
+- The router opens every link that starts with `#` as a page. To jump to a part of a page, focus it from a button, as "Skip to content" does. If it is on another page, give the `routerLink` a `fragment`, as "Learn more" does.
 - The home page has the import and the list of logs, and nothing else. Explanations belong in the guide.
 - The page grows with the window, up to `96rem`. Let a list use that width with more columns. Only running text stops at `44rem`, because longer lines are hard to read.
 - Take colors from the variables in `src/styles.css`, which have a light and a dark value. Check the contrast of a new color in both themes.
