@@ -29,7 +29,7 @@ test('counts visits only with permission, and tells Google nothing about a log',
     requests.push(route.request().url());
     await route.fulfill({ contentType: 'text/javascript', body: SCRIPT });
   });
-  const question = page.getByRole('region', { name: 'May this site count your visits?' });
+  const question = page.getByRole('region', { name: 'Cookies' });
   await test.step('ask', async () => {
     await importFile(page);
     await expect(question).toBeVisible();

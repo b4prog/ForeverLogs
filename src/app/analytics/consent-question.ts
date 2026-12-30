@@ -3,21 +3,21 @@ import { RouterLink } from '@angular/router';
 import { type Consent, ConsentStore } from './consent-store';
 import { GoogleAnalytics } from './google-analytics';
 
-/** Asks whether the site may count the visits, until the visitor answers. Both answers look the same on purpose. */
+/**
+ * Asks whether the site may count the visits, until the visitor answers. Both answers look the same on purpose.
+ * The text is short, but it has to say what the cookies are for: without that, a yes is no valid consent.
+ * `ConsentSetting` in the guide tells the rest.
+ */
 @Component({
   selector: 'app-consent-question',
   imports: [RouterLink],
   template: `
     @if (isOpen()) {
-      <section aria-labelledby="consent-question">
-        <div>
-          <h2 id="consent-question">May this site count your visits?</h2>
-          <p>
-            It would use Google Analytics, which stores cookies. Google never gets anything from
-            your logs. The <a routerLink="/guide">guide</a> tells what it gets, and lets you change
-            your answer.
-          </p>
-        </div>
+      <section aria-label="Cookies">
+        <p>
+          Please allow cookies to count visitors.
+          <a routerLink="/guide">Learn more</a>
+        </p>
         <div class="answers">
           <button type="button" (click)="answer('allowed')">Allow</button>
           <button type="button" (click)="answer('declined')">Decline</button>
@@ -36,13 +36,9 @@ import { GoogleAnalytics } from './google-analytics';
       border-bottom: 1px solid var(--border);
       background: var(--surface);
     }
-    h2,
     p {
       max-width: 44rem;
       margin: 0;
-    }
-    h2 {
-      font-size: 1rem;
     }
     .answers {
       display: flex;
