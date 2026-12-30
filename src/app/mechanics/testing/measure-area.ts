@@ -1,7 +1,7 @@
 import type { Place } from '../../combat-log/log-event';
 import { findMoment, findTurn, isDeadAt, type Track } from '../../combat-log/track';
 import { assertNever } from '../../shared/assert-never';
-import { findAreaHits, type MechanicHit, type Occurrence } from '../find-occurrences';
+import { findAreaHits, findMiddle, type MechanicHit, type Occurrence } from '../find-occurrences';
 import type { Mechanic, MechanicArea } from '../mechanic';
 
 /** In milliseconds. A mechanic hits everybody whom it hits at once within this time. */
@@ -66,11 +66,11 @@ export function findTargets(
   area: MechanicArea,
   all: readonly Occurrence[] = [],
 ): Target[] {
-  const { mechanic, source, unit, place, usedBy } = occurrence;
-  if (mechanic.signal?.kind === 'cast' && !place) {
+  const { mechanic, usedBy } = occurrence;
+  if (mechanic.signal?.kind === 'cast' && !occurrence.place) {
     return [];
   }
-  const middle = area.kind === 'circle' && area.around === 'caster' ? source : unit;
+  const { place, unit: middle } = findMiddle(occurrence, area);
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);
   const effects = findEffects(occurrence, area);
@@ -142,7 +142,7 @@ function isInside(area: MechanicArea, { distance, angle }: Target): boolean {
     case 'circle':
       return distance <= area.radius;
     case 'cone':
-      return distance <= area.reach && angle <= area.angle;
+      return distance <= area.reach && (area.isBehind ? 180 - angle : angle) <= area.angle;
     default:
       return assertNever(area);
   }

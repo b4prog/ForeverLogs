@@ -193,8 +193,9 @@ function toPercent(part) {
 
 function describeArea(area) {
   if (area.kind === 'cone') {
-    return `up to ${area.reach} yards and ${area.angle}° to each side`;
+    const side = area.isBehind ? ' behind' : '';
+    return `up to ${area.reach} yards${side} and ${area.angle}° to each side`;
   }
-  const middle = area.around === 'caster' ? ' around the caster' : '';
+  const middle = area.around ? ` around the ${area.around}` : '';
   return `up to ${area.radius} yards${middle}${area.isOnlyAtEnd ? ' at the end' : ''}`;
 }

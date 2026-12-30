@@ -112,6 +112,26 @@ describe('findTargets', () => {
     ]);
   });
 
+  it('looks around the player at whom an enemy casts, wherever that player goes', () => {
+    const tracks = [
+      stand(BOSS, { x: 0, y: 0 }),
+      stand(MAGE, { x: 40, y: 0 }),
+      stand(WARLOCK, { x: 43, y: 4 }),
+      stand(PRIEST, { x: 60, y: 0 }),
+    ];
+    const signal: Signal = { kind: 'cast', spells: [FROST_NOVA] };
+    const orb = occur([hit(20_000, MAGE), hit(20_000, WARLOCK)], {
+      ...{ mechanic: { name: 'Frost Orb', signal }, target: unit(MAGE) },
+      place: { x: 0, y: 0, facing: 0 },
+    });
+    const area: MechanicArea = { ...CIRCLE, around: 'target' };
+    expect(summarize(findTargets(tracks, orb, area))).toEqual([
+      [5, true],
+      [20, false],
+    ]);
+    expect(findTargets(tracks, { ...orb, target: undefined }, area)).toEqual([]);
+  });
+
   it('only looks at the hits that the area is about', () => {
     const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x: 6, y: 0 })];
     const hits = [hit(11_000, MAGE), hit(15_000, MAGE, ICE_BURST)];
@@ -304,6 +324,8 @@ describe('measureFit', () => {
     ['a circle', CIRCLE, 2 / 3, 1 / 2],
     ['a cone', { kind: 'cone', reach: 10, angle: 30 }, 2 / 3, 1],
     ['a narrow cone', { kind: 'cone', reach: 11, angle: 5 }, 1 / 3, 1],
+    ['a cone behind the enemy', { kind: 'cone', reach: 11, angle: 149, isBehind: true }, 0, 1 / 2],
+    ['a wide cone there', { kind: 'cone', reach: 11, angle: 170, isBehind: true }, 2 / 3, 1 / 2],
   ])('tells who is inside and outside of %s', (_, area, inside, outside) => {
     expect(measureFit(area, TARGETS)).toEqual({ inside, outside });
   });

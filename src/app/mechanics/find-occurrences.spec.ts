@@ -18,7 +18,7 @@ import {
   WOLF,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
-import { findAreaHits, findOccurrences, type Occurrence } from './find-occurrences';
+import { findAreaHits, findMiddle, findOccurrences, type Occurrence } from './find-occurrences';
 import type { KnownBoss, Mechanic, MechanicArea } from './mechanic';
 
 const [MARK, POOL, BLIZZARD, RAGE, WEB, WINTER] = [901, 902, 903, 904, 905, 906];
@@ -243,6 +243,16 @@ describe('findOccurrences', () => {
     expect(channel).toMatchObject({ from: 10_000, to: 11_500, isStopped: false });
   });
 
+  it('knows at whom an enemy casts something that is about the enemy', () => {
+    const found = find(
+      at(102, castStart(boss, BLIZZARD_SPELL)),
+      at(104, cast(boss, {}, { spell: BLIZZARD_SPELL, target: mage })),
+      ...blizzard(120),
+    );
+    expect(found).toMatchObject([{ unit: guid(BOSS), target: guid(MAGE) }, { unit: guid(BOSS) }]);
+    expect(found[1]?.target).toBeUndefined();
+  });
+
   it('is about the player at whom an enemy casts something that is no aura', () => {
     const found = find(
       at(102, castStart(boss, WEB_SPELL)),
@@ -253,6 +263,7 @@ describe('findOccurrences', () => {
       { mechanic: { name: 'Ice Web' }, from: 2000, activeFrom: 4000, to: 7000, unit: guid(MAGE) },
       { mechanic: { name: 'Ice Web' }, from: 20_000 },
     ]);
+    expect(found.map(({ target }) => target)).toEqual([undefined, undefined]);
     expect(found[1]?.unit).toBeUndefined();
   });
 
@@ -404,6 +415,23 @@ describe('findOccurrences', () => {
     );
     expect(storm?.hits).toHaveLength(4);
     expect(storm && findAreaHits(storm, CIRCLE).map(({ time }) => time)).toEqual([11_000, 13_500]);
+  });
+
+  it('knows where the middle of an area is', () => {
+    const place = { x: 7, y: 8, facing: 1.5 };
+    const [storm] = find(at(110, cast(boss, place, { spell: BLIZZARD_SPELL, target: mage })));
+    const [mark] = find(at(110, aura('APPLIED', boss, mage, MARK)));
+    const areas: MechanicArea[] = [
+      CIRCLE,
+      { ...CIRCLE, around: 'target' },
+      { ...CIRCLE, around: 'caster' },
+      { kind: 'cone', angle: 30, reach: 10 },
+    ];
+    const middles = [storm, mark].map((one) => areas.map((area) => one && findMiddle(one, area)));
+    expect(middles).toEqual([
+      [{ place, unit: guid(BOSS) }, { unit: guid(MAGE) }, { place }, { place, unit: guid(BOSS) }],
+      [{ unit: guid(MAGE) }, {}, { unit: guid(BOSS) }, { unit: guid(MAGE) }],
+    ]);
   });
 
   it('knows which hits of a mark the area is about, also after the mark is gone', () => {

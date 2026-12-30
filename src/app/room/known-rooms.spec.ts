@@ -27,7 +27,7 @@ describe('KNOWN_ROOMS', () => {
     ["the Restoration of Ala'ro", 3342, 138, 92],
     ['Tracker Stillwind', 3343, 152, 110],
     ['the Wild King', 3349, 92, 82],
-    ['Onyxia', 1084, 130, 175],
+    ['Onyxia', 1084, 130, 177],
   ];
 
   function find(encounterId: number): Room {
@@ -76,6 +76,9 @@ describe('KNOWN_ROOMS', () => {
     ['a ruin of the Council of Thorns', 3347, { x: -5065, y: 4965 }, false],
     ['the way to Umbrinoth', 3488, { x: 1275, y: -447 }, true],
     ['the wall beside that way', 3488, { x: 1275, y: -480 }, false],
+    ['the northern edge of the cave of Onyxia', 1084, { x: 37, y: -212 }, true],
+    ['the rock behind it', 1084, { x: 40, y: -212 }, false],
+    ['the eastern tunnel of that cave', 1084, { x: -45, y: -270 }, true],
   ])('knows whether players can stand at %s', (_, encounterId, place, isFloor) => {
     expect(findFloor(find(encounterId))(place)).toBe(isFloor);
   });

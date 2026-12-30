@@ -123,6 +123,18 @@ describe('placeArea', () => {
     expect(findNorth(placeArea(BREATH, { x: 30, y: 5, facing }))).toEqual(north);
   });
 
+  it('turns a cone the other way if it is behind its enemy', () => {
+    const sweep: Cone = { ...BREATH, isBehind: true };
+    const places = [0, Math.PI / 2, Math.PI].map((facing) =>
+      findNorth(placeArea(sweep, { x: 30, y: 5, facing })),
+    );
+    expect(places).toEqual([
+      [-5, -29],
+      [-4, -30],
+      [-5, -31],
+    ]);
+  });
+
   it('does not turn a circle', () => {
     expect(placeArea(POOL, { x: 30, y: -5, facing: 2 })).toBe('translate(5.00 -30.00)');
   });

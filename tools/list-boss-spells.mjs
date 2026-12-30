@@ -30,8 +30,10 @@ const MIN_GAIN = 0.05;
 const MAX_SPREAD = 300;
 
 const CIRCLES = countUp(1, 120).map((step) => ({ kind: 'circle', radius: step / 2 }));
-const CONES = countUp(1, 60).flatMap((reach) =>
-  countUp(1, 35).map((step) => ({ kind: 'cone', reach, angle: step * 5 })),
+const CONES = [false, true].flatMap((isBehind) =>
+  countUp(1, 60).flatMap((reach) =>
+    countUp(1, 35).map((step) => ({ kind: 'cone', reach, angle: step * 5, isBehind })),
+  ),
 );
 
 /** What the list has about a spell. */
@@ -180,7 +182,7 @@ first:       when it came first in any try
 on players:  how often a player got it as an aura, and the same for enemies
 at once:     how many players it hit at most
 circle:      the best guess around who did it, in yards, with how much of the hits is inside and how much of
-             the other players outside. A cone also has how far it goes to each side.
+             the other players outside. A cone also has how far it goes to each side, and can be behind who did it.
 mechanic:    what it belongs to in src/app/mechanics`);
 }
 
@@ -237,7 +239,8 @@ function describeArea(found) {
     return '';
   }
   const { area, inside, outside } = found;
-  const size = area.kind === 'cone' ? `${area.reach}, ${area.angle}°` : area.radius.toString();
+  const cone = `${area.reach}, ${area.angle}°${area.isBehind ? ' behind' : ''}`;
+  const size = area.kind === 'cone' ? cone : area.radius.toString();
   return `${size} (${[inside, outside].map((part) => `${Math.floor(100 * part)}%`).join(' ')})`;
 }
 

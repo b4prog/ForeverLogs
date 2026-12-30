@@ -33,7 +33,7 @@ const [BOMB, FROST, CHILL, POOL, BREATH, HUNT, WEB, KNIVES] = [
   901, 902, 903, 904, 905, 906, 907, 908,
 ];
 const [BOMB_HIT, CHILL_HIT, POOL_HIT, BREATH_HIT, STORM_HIT] = [911, 913, 914, 915, 916];
-const [SLAM, SPRING, SLUSH_HIT] = [909, 910, 919];
+const [SLAM, SPRING, SLUSH_HIT, ORB] = [909, 910, 919, 920];
 /** The invented log gives this one with `debuff`. */
 const SUNDER = 11597;
 
@@ -80,6 +80,12 @@ const FROST_WARDEN: KnownBoss = {
       signal: { kind: 'cast', spells: [KNIVES] },
       hits: [KNIVES],
       areas: [{ kind: 'circle', radius: 10 }],
+    },
+    {
+      name: 'Frost Orb',
+      signal: { kind: 'cast', spells: [ORB], lasts: 1000 },
+      hits: [ORB],
+      areas: [{ kind: 'circle', radius: 12, around: 'target' }],
     },
     { name: 'Cold Rage', signal: { kind: 'aura', on: 'enemy', spells: [899] } },
     { name: 'Storm', hits: [STORM_HIT] },
@@ -338,6 +344,32 @@ describe('MechanicReplay', () => {
       shape: drawArea({ kind: 'cone', angle: 45, reach: 20 }),
     });
     expect(show(5).areas[0]?.spellId).toBeUndefined();
+  });
+
+  it('moves an area with the player at whom an enemy casts, until it is there', () => {
+    const spell = '920,"Frost Orb",16';
+    const { signs, areas, carried, hits } = read([
+      ...WALK,
+      at(105, castStart(boss, spell)),
+      at(108, cast(boss, { x: 10, y: 0 }, { spell, target: mage })),
+      ...[mage, warlock].map((target) => at(109, attack(ORB, target))),
+    ]);
+    expect(signs).toEqual(['area', 'comingArea', 'hit']);
+    expect(areas(5)).toEqual([['translate(0.00 -9.00)', false]]);
+    expect(areas(8)).toEqual([['translate(0.00 -18.00)', true]]);
+    expect(areas(8.99)[0]?.[1]).toBe(true);
+    expect(areas(9)).toEqual([]);
+    expect(carried(8)).toEqual([]);
+    // It hits its target anyway.
+    expect(hits(9)).toEqual([[WARLOCK, 'var(--frost)']]);
+  });
+
+  it('marks the target of a cast that hurts around the enemy', () => {
+    const { hits } = read([
+      at(105, cast(boss, {}, { spell: '908,"Knives",1', target: mage })),
+      at(105, attack(KNIVES, mage)),
+    ]);
+    expect(hits(5)).toEqual([[MAGE, 'var(--frost)']]);
   });
 
   it('shows a cast that the log misses where the enemy was, as soon as it hits somebody', () => {

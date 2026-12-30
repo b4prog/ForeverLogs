@@ -80,6 +80,8 @@ function findStarts(start: PhaseStart | undefined, { fight, auras, casts }: Find
       return findJoins(fight, start.creature);
     case 'dead':
       return findLastDeath(fight, start.creatures);
+    case 'health':
+      return findDrop(fight, start.creature, start.below);
     default:
       return assertNever(start);
   }
@@ -98,6 +100,17 @@ function findJoins(fight: Fight, creature: string): number[] {
     .filter((event) => namedUnits(event).some(({ guid }) => creatureId(guid) === creature))
     .map((event) => timeInFight(event, fight));
   return times.filter((time, index) => time - (times[index - 1] ?? -Infinity) > LONG_PAUSE);
+}
+
+/** Finds when the log first has the creature with less than this part of its health. */
+function findDrop(fight: Fight, creature: string, below: number): number[] {
+  const drop = fight.events.find(
+    (event) =>
+      'state' in event &&
+      creatureId(event.state.guid) === creature &&
+      event.state.health < below * event.state.maxHealth,
+  );
+  return drop ? [timeInFight(drop, fight)] : [];
 }
 
 /** Gives nothing as long as one of the creatures is alive. */

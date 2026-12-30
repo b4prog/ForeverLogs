@@ -54,26 +54,31 @@ export interface CastSignal {
 /** What a mechanic covers. */
 export type MechanicArea = Circle | Cone;
 
-/** Around the player who carries it, around the enemy that casts it, or on the ground. */
+/** Around the player who carries it, around the enemy that casts it or its target, or on the ground. */
 export interface Circle extends MeasuredArea {
   kind: 'circle';
   /** In yards. */
   radius: number;
-  /** Set if it is around the enemy that gave the aura, and not around the player who carries it. */
-  around?: 'caster';
+  /**
+   * Set to `caster` if it is around the enemy that gave the aura, and not around the player who carries it. Set to
+   * `target` if it is around the player at whom the enemy casts it, and not around the enemy.
+   */
+  around?: 'caster' | 'target';
   /** Whether it only hurts when the mechanic ends, such as a bomb. */
   isOnlyAtEnd?: boolean;
   /** Whether it helps whoever stands in it, instead of hurting them. */
   isHelpful?: boolean;
 }
 
-/** In front of the enemy that casts it. */
+/** In front of the enemy that casts it, or behind it. */
 export interface Cone extends MeasuredArea {
   kind: 'cone';
-  /** In degrees. How far it goes to each side from where the enemy looks. */
+  /** In degrees. How far it goes to each side from where the enemy looks, or from the other way if it is behind it. */
   angle: number;
   /** In yards. */
   reach: number;
+  /** Whether it is behind the enemy, such as the sweep of a tail. */
+  isBehind?: boolean;
 }
 
 interface MeasuredArea {
@@ -121,7 +126,9 @@ export type PhaseStart =
   /** The creature deals or takes damage for the first time, or again after it left the fight for a while. */
   | { kind: 'joins'; creature: string }
   /** The last of these creatures dies. */
-  | { kind: 'dead'; creatures: readonly string[] };
+  | { kind: 'dead'; creatures: readonly string[] }
+  /** The creature has less than this part of its health for the first time. The part is from 0 to 1. */
+  | { kind: 'health'; creature: string; below: number };
 
 /** A part of a fight in which a boss does other things than before. It goes on until another one starts. */
 export interface Phase {

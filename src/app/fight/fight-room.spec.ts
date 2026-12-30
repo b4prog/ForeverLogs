@@ -60,7 +60,7 @@ describe('FightRoom', () => {
     );
     const view = await render(readFight(at(10, start ?? ''), at(60, end ?? '')));
     expect(view.messageBefore).toBe('Drawing the room…');
-    expect(view.label).toBe('The room of Onyxia, 130 by 175 yards');
+    expect(view.label).toBe('The room of Onyxia, 130 by 177 yards');
     expect(view.time).toBe('0:00 / 0:50');
     expect(view.note).toBeUndefined();
     expect(view.message).toBe('');

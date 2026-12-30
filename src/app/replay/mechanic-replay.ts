@@ -3,7 +3,12 @@ import type { Step } from '../combat-log/find-auras';
 import type { Place } from '../combat-log/log-event';
 import type { Moment } from '../combat-log/track';
 import { isPlayer } from '../combat-log/unit';
-import { findAreaHits, type Occurrence } from '../mechanics/find-occurrences';
+import {
+  findAreaHits,
+  findMiddle,
+  type MechanicHit,
+  type Occurrence,
+} from '../mechanics/find-occurrences';
 import { findPlayerHits, isTold } from '../mechanics/find-player-hits';
 import type { KnownBoss, Mechanic, MechanicArea } from '../mechanics/mechanic';
 import { type AreaShape, drawArea, placeArea } from './draw-area';
@@ -225,17 +230,18 @@ function findAreas(occurrences: readonly Occurrence[], { mechanics }: KnownBoss)
   );
   const schools = findSchools(occurrences);
   return occurrences.flatMap((occurrence, index) => {
-    const { mechanic, spell, unit, source, place } = occurrence;
+    const { mechanic, spell } = occurrence;
     return [...(mechanic.areas ?? []).entries()].flatMap(([position, area]) => {
       const shape = shapes.get(area);
-      const middle = (area.kind === 'circle' && area.around === 'caster' ? source : unit)?.guid;
       if (!shape) {
         return [];
       }
+      const { place, unit } = findMiddle(occurrence, area);
       const id = `${index.toString()} ${position.toString()}`;
       const color = canHelp(area) ? HELP_COLOR : schoolColor(schools.get(area) ?? spell.school);
       const spellId = isOnGround(mechanic) ? spell.id : undefined;
-      return { id, color, shape, spellId, area, place, middle, ...findTimes(occurrence, area) };
+      const look = { id, color, shape, spellId };
+      return { ...look, area, place, middle: unit?.guid, ...findTimes(occurrence, area) };
     });
   });
 }
@@ -286,15 +292,13 @@ function findCarried(occurrences: readonly Occurrence[]): TimedCarried[] {
 
 /**
  * Finds the hits that the players could have avoided. Of a mechanic that they cannot avoid by themselves, these
- * are all the hits of its areas, except on the player who carries it.
+ * are all the hits of its areas, except on the player who carries it or at whom an enemy casts it.
  */
 function findHits(occurrences: readonly Occurrence[], fight: Fight, boss: KnownBoss): TimedHit[] {
   const ofAreas = occurrences
     .filter(({ mechanic }) => !mechanic.avoidableBy)
     .flatMap((occurrence) =>
-      (occurrence.mechanic.areas ?? [])
-        .flatMap((area) => findAreaHits(occurrence, area))
-        .filter((hit) => isTold(hit) && hit.player !== occurrence.unit?.guid),
+      (occurrence.mechanic.areas ?? []).flatMap((area) => findSplash(occurrence, area)),
     );
   const avoidable = findPlayerHits(fight, boss).filter(({ isAvoidable }) => isAvoidable);
   return [...avoidable, ...ofAreas]
@@ -302,6 +306,12 @@ function findHits(occurrences: readonly Occurrence[], fight: Fight, boss: KnownB
     .map(({ time, player, spell }) => {
       return { player, from: time, to: time + HIT_TIME, color: schoolColor(spell?.school) };
     });
+}
+
+/** Finds whom an area hit besides the player whom it hits anyway, wherever the others stand. */
+function findSplash(occurrence: Occurrence, area: MechanicArea): MechanicHit[] {
+  const meant = [occurrence.unit, findMiddle(occurrence, area).unit].map((unit) => unit?.guid);
+  return findAreaHits(occurrence, area).filter((hit) => isTold(hit) && !meant.includes(hit.player));
 }
 
 function countStacks(steps: readonly Step[], time: number): number {

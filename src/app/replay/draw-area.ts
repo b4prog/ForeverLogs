@@ -36,9 +36,13 @@ export function drawArea(area: MechanicArea): AreaShape {
 }
 
 /** Puts an area on the drawing of a room, as the `transform` of an SVG. Only a cone turns with its enemy. */
-export function placeArea({ kind }: MechanicArea, { x, y, facing }: Place): string {
+export function placeArea(area: MechanicArea, { x, y, facing }: Place): string {
   const move = `translate(${drawPoint(-y, -x)})`;
-  return kind === 'cone' ? `${move} rotate(${((-facing * 180) / Math.PI).toFixed(1)})` : move;
+  if (area.kind !== 'cone') {
+    return move;
+  }
+  const turn = (area.isBehind ? 180 : 0) - (facing * 180) / Math.PI;
+  return `${move} rotate(${turn.toFixed(1)})`;
 }
 
 function drawCircle({ radius, isHelpful }: Circle): AreaShape {
