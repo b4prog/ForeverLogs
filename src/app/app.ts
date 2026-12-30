@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { version } from '../../package.json';
 import { ThemePicker } from './theme/theme-picker';
 
 @Component({
@@ -25,7 +26,12 @@ import { ThemePicker } from './theme/theme-picker';
         >
         <a routerLink="/guide" routerLinkActive ariaCurrentWhenActive="page">Guide</a>
       </nav>
-      <app-theme-picker />
+      <div class="end">
+        <a class="version" [href]="release"
+          ><span class="visually-hidden">Release notes of </span>v{{ version }}</a
+        >
+        <app-theme-picker />
+      </div>
     </header>
     <main #main tabindex="-1">
       <router-outlet (activate)="focusNewPage(main)" />
@@ -67,8 +73,19 @@ import { ThemePicker } from './theme/theme-picker';
       font-size: 1.125rem;
       text-decoration: none;
     }
-    app-theme-picker {
+    .end {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
       margin-left: auto;
+    }
+    .version {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+    .version:hover {
+      color: var(--text);
     }
     main {
       padding-block: 2.5rem 4rem;
@@ -90,6 +107,10 @@ import { ThemePicker } from './theme/theme-picker';
 })
 export class App {
   private hasOpenedPage = false;
+
+  protected readonly version = version;
+  /** What is new in this version. CI publishes it together with the site. */
+  protected readonly release = `https://github.com/b4prog/ForeverLogs/releases/tag/v${version}`;
 
   /** Moves the focus to the page that a link opened. Without this, it would stay on the link. */
   protected focusNewPage(main: HTMLElement): void {

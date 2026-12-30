@@ -28,16 +28,20 @@ describe('LogList', () => {
   const BARROW_DEEPS = { instanceId: 1, instanceName: 'The Barrow Deeps' };
   const HYJAL_SUMMIT = { instanceId: 2, instanceName: 'Hyjal Summit' };
   const ONYXIAS_LAIR = { instanceId: 3, instanceName: 'Onyxia’s Lair' };
-  const barrowDeeps = storedLog(14, [{ ...BARROW_DEEPS, result: 'kill' }]);
+  const KATHRIS = { ...BARROW_DEEPS, encounterId: 11, name: 'Kathris' };
+  const WINTERCHILL = { ...HYJAL_SUMMIT, encounterId: 21, name: 'Rage Winterchill' };
+  const ANETHERON = { ...HYJAL_SUMMIT, encounterId: 22, name: 'Anetheron' };
+  const ONYXIA = { ...ONYXIAS_LAIR, encounterId: 31, name: 'Onyxia' };
+  const barrowDeeps = storedLog(14, [{ ...KATHRIS, result: 'kill' }]);
   const twoRaids = storedLog(17, [
-    { ...HYJAL_SUMMIT, result: 'wipe' },
-    { ...HYJAL_SUMMIT, result: 'kill' },
-    { ...BARROW_DEEPS, result: 'unfinished' },
+    { ...WINTERCHILL, result: 'wipe' },
+    { ...WINTERCHILL, result: 'kill' },
+    { ...KATHRIS, result: 'unfinished' },
   ]);
-  const hyjalSummit = storedLog(20, [{ ...HYJAL_SUMMIT, result: 'wipe' }]);
+  const hyjalSummit = storedLog(20, [{ ...ANETHERON, result: 'wipe' }]);
   const onyxiasLair = storedLog(22, [
-    { ...ONYXIAS_LAIR, result: 'kill' },
-    { ...ONYXIAS_LAIR, result: 'kill' },
+    { ...ONYXIA, result: 'kill' },
+    { ...ONYXIA, result: 'kill' },
   ]);
 
   async function render() {
@@ -141,7 +145,7 @@ describe('LogList', () => {
   });
 
   it('names a raid that the log does not name', async () => {
-    await saveLog(storedLog(14, [{ instanceId: 4, result: 'wipe' }]), []);
+    await saveLog(storedLog(14, [{ ...KATHRIS, instanceName: undefined, result: 'wipe' }]), []);
     const list = await render();
     expect(list.rows()).toEqual([['Unknown raid', 'December 14, 2026 at 20:59', '1 try, 0 kills']]);
   });
@@ -189,11 +193,69 @@ describe('LogList', () => {
     });
 
     it('offers a raid once, whatever the language of the game and even if a log does not name it', async () => {
-      await saveLog(storedLog(14, [{ ...HYJAL_SUMMIT, instanceName: 'Sommet d’Hyjal' }]), []);
-      await saveLog(storedLog(17, [HYJAL_SUMMIT]), []);
-      await saveLog(storedLog(20, [{ instanceId: HYJAL_SUMMIT.instanceId }, ONYXIAS_LAIR]), []);
+      await saveLog(storedLog(14, [{ ...ANETHERON, instanceName: 'Sommet d’Hyjal' }]), []);
+      await saveLog(storedLog(17, [ANETHERON]), []);
+      await saveLog(storedLog(20, [{ ...ANETHERON, instanceName: undefined }, ONYXIA]), []);
       const list = await render();
       expect(list.options('Raid')).toEqual(['All raids', 'Hyjal Summit', 'Onyxia’s Lair']);
+    });
+
+    it('only shows those with a try at the boss that the visitor chooses', async () => {
+      const list = await renderAll();
+      expect(list.choices()).toEqual(['Raid', 'Boss', 'Sort by']);
+      expect(list.options('Boss')).toEqual([
+        'All bosses',
+        'Anetheron',
+        'Kathris',
+        'Onyxia',
+        'Rage Winterchill',
+      ]);
+      await list.choose('Boss', 'Kathris');
+      // The raid killed the boss in one of them, and only tried in the other one.
+      expect(list.raids()).toEqual(['Hyjal Summit, The Barrow Deeps', 'The Barrow Deeps']);
+      await list.choose('Boss', 'All bosses');
+      expect(list.rows()).toHaveLength(4);
+    });
+
+    it('only offers the bosses of the chosen raid', async () => {
+      const list = await renderAll();
+      await list.choose('Raid', 'Hyjal Summit');
+      expect(list.options('Boss')).toEqual(['All bosses', 'Anetheron', 'Rage Winterchill']);
+      await list.choose('Boss', 'Anetheron');
+      expect(list.raids()).toEqual(['Hyjal Summit']);
+      await list.choose('Raid', 'Onyxia’s Lair');
+      expect(list.options('Boss')).toEqual(['All bosses', 'Onyxia']);
+    });
+
+    it('keeps the boss if the visitor chooses its raid, and forgets it for another raid', async () => {
+      const list = await renderAll();
+      await list.choose('Boss', 'Rage Winterchill');
+      await list.choose('Raid', 'Hyjal Summit');
+      expect(list.chosen('Boss')).toBe('Rage Winterchill');
+      expect(list.raids()).toEqual(['Hyjal Summit, The Barrow Deeps']);
+      await list.choose('Raid', 'The Barrow Deeps');
+      expect(list.chosen('Boss')).toBe('All bosses');
+      expect(list.raids()).toEqual(['Hyjal Summit, The Barrow Deeps', 'The Barrow Deeps']);
+      await list.choose('Raid', 'All raids');
+      expect(list.chosen('Boss')).toBe('All bosses');
+      expect(list.rows()).toHaveLength(4);
+    });
+
+    it('offers a boss once, with the name from the newest log', async () => {
+      await saveLog(storedLog(14, [{ ...ANETHERON, name: 'Anéthéron' }]), []);
+      await saveLog(storedLog(17, [ANETHERON, ONYXIA]), []);
+      const list = await render();
+      expect(list.options('Boss')).toEqual(['All bosses', 'Anetheron', 'Onyxia']);
+    });
+
+    it('shows all bosses again once the last log with the chosen one is gone', async () => {
+      const list = await renderAll();
+      await list.choose('Boss', 'Anetheron');
+      await list.askToDelete(hyjalSummit);
+      await list.answer('Delete', () => {
+        expect(list.rows()).toHaveLength(3);
+      });
+      expect(list.chosen('Boss')).toBe('All bosses');
     });
 
     it('only has a choice if there is something to choose', async () => {
@@ -202,26 +264,31 @@ describe('LogList', () => {
       expect(list.choices()).toEqual([]);
       await saveLog(hyjalSummit, []);
       await list.reload();
-      expect(list.choices()).toEqual(['Raid', 'Sort by']);
+      expect(list.choices()).toEqual(['Raid', 'Boss', 'Sort by']);
       await list.askToDelete(twoRaids);
       await list.answer('Delete', () => {
         expect(list.rows()).toHaveLength(1);
       });
-      await saveLog(storedLog(22, [HYJAL_SUMMIT]), []);
+      await saveLog(storedLog(22, [ANETHERON]), []);
       await list.reload();
       expect(list.choices()).toEqual(['Sort by']);
+      await saveLog(storedLog(23, [WINTERCHILL]), []);
+      await list.reload();
+      expect(list.choices()).toEqual(['Boss', 'Sort by']);
     });
 
     it('is still the same after the visitor opened one of them', async () => {
       const list = await renderAll();
-      await list.choose('Raid', 'Hyjal Summit');
+      await list.choose('Raid', 'The Barrow Deeps');
+      await list.choose('Boss', 'Kathris');
       await list.choose('Sort by', 'Oldest first');
       await list.reopen();
-      expect([list.chosen('Raid'), list.chosen('Sort by')]).toEqual([
-        'Hyjal Summit',
+      expect(['Raid', 'Boss', 'Sort by'].map((name) => list.chosen(name))).toEqual([
+        'The Barrow Deeps',
+        'Kathris',
         'Oldest first',
       ]);
-      expect(list.raids()).toEqual(['Hyjal Summit, The Barrow Deeps', 'Hyjal Summit']);
+      expect(list.raids()).toEqual(['The Barrow Deeps', 'Hyjal Summit, The Barrow Deeps']);
     });
 
     it('moves the focus to the next one that it shows', async () => {

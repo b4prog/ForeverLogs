@@ -25,6 +25,15 @@ import type { StoredLog } from './stored-log';
                 (chosen)="choices.chooseRaid($event)"
               />
             }
+            @if (choices.hasSeveralBosses()) {
+              <app-filter-select
+                label="Boss"
+                usual="All bosses"
+                [options]="choices.bosses()"
+                [selected]="choices.boss()?.id"
+                (chosen)="choices.chooseBoss($event)"
+              />
+            }
             <app-filter-select
               label="Sort by"
               usual="Newest first"

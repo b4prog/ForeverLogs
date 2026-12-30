@@ -4,6 +4,7 @@ import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+import { version } from '../../package.json';
 import { App } from './app';
 import { appConfig } from './app.config';
 
@@ -25,6 +26,7 @@ describe('App', () => {
     return {
       main: page.querySelector('main'),
       links,
+      release: page.querySelector<HTMLAnchorElement>('header a[href*="/releases/"]'),
       heading: () => page.querySelector('main h1')?.textContent,
       currentLinks: () =>
         links.filter((link) => link.ariaCurrent === 'page').map((link) => link.textContent),
@@ -54,6 +56,12 @@ describe('App', () => {
     expect(app.links.map((link) => link.getAttribute('href'))).toEqual(['#/', '#/guide']);
     await app.follow('Guide');
     expect(TestBed.inject(PlatformLocation).hash).toBe('#/guide');
+  });
+
+  it('has a link to the release notes of its version', async () => {
+    const { release } = await open('');
+    expect(release?.textContent).toBe(`Release notes of v${version}`);
+    expect(release?.href).toBe(`https://github.com/b4prog/ForeverLogs/releases/tag/v${version}`);
   });
 
   it('opens a log at the address that has the start of its recording', async () => {
