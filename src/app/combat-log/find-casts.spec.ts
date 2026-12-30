@@ -26,6 +26,8 @@ const FIREBALL = '133,"Fireball",4';
 const AUTO_SHOT = '75,"Auto Shot",1';
 const AIMED_SHOT = '20904,"Aimed Shot",1';
 const ARCANE_MISSILES = '10274,"Arcane Missiles",64';
+/** One of the few spells that take longer than 10 seconds. */
+const WILD_FORM = '1269150,"Wild Form",8';
 
 describe('findCasts', () => {
   const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
@@ -129,28 +131,28 @@ describe('findCasts', () => {
     ]);
   });
 
-  it('knows that an enemy can need much longer for a cast than a player', () => {
+  it('knows that a few spells take longer than all others', () => {
     const casts = find(
-      at(110, castStart(boss, FIREBALL)),
-      at(110, castStart(mage)),
-      at(135, finish(boss, FIREBALL)),
-      at(135, finish(mage)),
+      at(110, castStart(boss, WILD_FORM)),
+      at(125, finish(boss, WILD_FORM)),
+      at(130, castStart(boss, WILD_FORM)),
+      at(151, finish(boss, WILD_FORM)),
     );
     expect(summarize(casts)).toEqual([
-      ['Frostbolt', 10, 10, 'unfinished'],
-      ['Fireball', 10, 35, 'finished'],
-      ['Frostbolt', 35, 35, 'finished'],
+      ['Wild Form', 10, 25, 'finished'],
+      ['Wild Form', 30, 30, 'unfinished'],
+      ['Wild Form', 51, 51, 'finished'],
     ]);
   });
 
   it.each([
-    ['a player', mage, 21],
-    ['an enemy', boss, 41],
-  ])('does not finish a cast of %s that would have taken too long', (_, source, end) => {
-    const casts = find(at(110, castStart(source)), at(100 + end, finish(source)));
+    ['a player', mage],
+    ['an enemy', boss],
+  ])('does not finish a cast of %s that would have taken too long', (_, source) => {
+    const casts = find(at(110, castStart(source)), at(121, finish(source)));
     expect(summarize(casts)).toEqual([
       ['Frostbolt', 10, 10, 'unfinished'],
-      ['Frostbolt', end, end, 'finished'],
+      ['Frostbolt', 21, 21, 'finished'],
     ]);
   });
 
@@ -169,6 +171,14 @@ describe('findCasts', () => {
       ['Auto Shot', 56, 56, 'unfinished'],
       ['Frostbolt', 57, 57, 'unfinished'],
     ]);
+  });
+
+  it('leaves out a spell that takes longer, if it can still go on at the end', () => {
+    const casts = find(
+      at(139, castStart(boss, WILD_FORM)),
+      at(148, castStart(unit(OTHER_BOSS), WILD_FORM)),
+    );
+    expect(summarize(casts)).toEqual([['Wild Form', 39, 39, 'unfinished']]);
   });
 
   it('knows at the end that a unit stopped a cast to do something else', () => {

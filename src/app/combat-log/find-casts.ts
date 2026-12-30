@@ -75,8 +75,11 @@ const MAX_BOLT_GAP = 1200;
 /** In milliseconds. The slowest cast in the logs took 6.3 seconds. */
 const MAX_CAST_TIME = 10_000;
 
-/** In milliseconds. By the guides, Wild Form of the Wild King takes 15 seconds, and Crushing Embrace of Nythus 25. */
-const MAX_ENEMY_CAST_TIME = 30_000;
+/**
+ * As `MAX_CAST_TIME`, for the few spells that take longer, by their ID. Wild Form of the Wild King takes 15 seconds.
+ * Crushing Embrace of Nythus takes 25, but no log has told the ID of its cast yet.
+ */
+const MAX_LONG_CAST_TIMES: ReadonlyMap<number, number> = new Map([[1269150, 20_000]]);
 
 /** In milliseconds. The longest channels take a minute, such as Mind Control. */
 const MAX_CHANNEL_TIME = 60_000;
@@ -138,10 +141,10 @@ class CastFinder {
   }
 
   finish(): Cast[] {
-    const start = this.fight.endTime - this.fight.startTime - MAX_CAST_TIME;
+    const end = this.fight.endTime - this.fight.startTime;
     const goingOn = new Set(
       [...this.open].flatMap(([track, cast]) =>
-        cast.from >= start && !this.hasFinishedSince(track, cast.from) ? cast : [],
+        canGoOn(cast, end) && !this.hasFinishedSince(track, cast.from) ? cast : [],
       ),
     );
     return this.casts
@@ -209,8 +212,7 @@ class CastFinder {
   /** Finds the cast that the unit finishes now. There is none for a spell without a cast time. */
   private findStarted(track: string, spell: Spell, time: number): Cast | undefined {
     const cast = this.open.get(track);
-    const maxTime = cast?.isByEnemy ? MAX_ENEMY_CAST_TIME : MAX_CAST_TIME;
-    return cast?.spell.id === spell.id && time - cast.from <= maxTime ? cast : undefined;
+    return cast?.spell.id === spell.id && canGoOn(cast, time) ? cast : undefined;
   }
 
   /** Finds the cast that somebody interrupts now, or the channel, which the unit already finished. */
@@ -253,6 +255,11 @@ class CastFinder {
 /** Tells which casts of a unit come one after the other. */
 function trackOf(guid: string, { id }: Spell): string {
   return id === AUTO_SHOT ? `${guid} ${id.toString()}` : guid;
+}
+
+/** Whether a cast that was not finished yet can still go on now. If not, it took too long for its spell. */
+function canGoOn({ from, spell }: Cast, now: number): boolean {
+  return now - from <= (MAX_LONG_CAST_TIMES.get(spell.id) ?? MAX_CAST_TIME);
 }
 
 /** Whether a finished cast can be a channel that goes on now. The log does not tell, but it has no cast time. */
