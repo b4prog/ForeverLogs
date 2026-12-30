@@ -26,7 +26,8 @@ import { ONYXIA } from './onyxias-lair/onyxia';
 /**
  * What the site knows about each boss, by the ID of the encounter.
  *
- * The strategies come from guides that appeared after the raids opened, and most of the IDs from logs.
+ * The strategies come from guides that appeared after the raids opened, and most of the IDs from logs. No log has
+ * confirmed those of a boss with `isFromGuides` yet.
  */
 export const KNOWN_BOSSES: ReadonlyMap<number, KnownBoss> = new Map([
   [3491, CHILLHOWL],

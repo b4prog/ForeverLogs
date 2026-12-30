@@ -1,7 +1,12 @@
+import { KNOWN_ROOMS } from '../room/known-rooms';
 import { KNOWN_BOSSES } from './known-bosses';
 
 describe('KNOWN_BOSSES', () => {
   const BOSSES = [...KNOWN_BOSSES.values()].map((boss) => [boss.name, boss] as const);
+
+  it('has a boss for each room that the site has a drawing of', () => {
+    expect([...KNOWN_BOSSES.keys()]).toEqual(expect.arrayContaining([...KNOWN_ROOMS.keys()]));
+  });
 
   it.each(BOSSES)('has each spell of %s only once', (_, { mechanics }) => {
     const spells = mechanics.flatMap(({ hits = [] }) => hits);
@@ -19,9 +24,18 @@ describe('KNOWN_BOSSES', () => {
     expect(atPull).toHaveLength(Math.min(phases.length, 1));
   });
 
-  it('has the breath of Onyxia from its first to its last piece', () => {
+  it('has no areas and no phases of a boss that no log has confirmed', () => {
+    const unproven = [...KNOWN_BOSSES.values()].filter(({ isFromGuides }) => isFromGuides);
+    expect(unproven.flatMap(({ phases = [] }) => phases)).toEqual([]);
+    expect(
+      unproven.flatMap(({ mechanics }) => mechanics.flatMap(({ areas = [] }) => areas)),
+    ).toEqual([]);
+  });
+
+  it('has the breath of Onyxia from its first to its last piece, without other spells', () => {
     const breath = KNOWN_BOSSES.get(1084)?.mechanics.find(({ name }) => name === 'Breath');
-    expect(breath?.hits).toEqual(expect.arrayContaining([17086, 17097]));
+    expect(breath?.hits).toEqual(expect.arrayContaining([17086, 17095, 17097]));
+    expect(breath?.hits).not.toContain(17096);
     expect(breath?.hits).not.toContain(17098);
   });
 });

@@ -117,4 +117,9 @@ export interface KnownBoss {
   phases?: readonly Phase[];
   /** The creatures that nobody has to be hit by in melee, by their ID. */
   avoidableCreatures?: readonly string[];
+  /**
+   * Whether the site knows the boss only from guides. It then has neither areas nor phases, because only a log can
+   * confirm those, and the journal says that something can be missing.
+   */
+  isFromGuides?: boolean;
 }

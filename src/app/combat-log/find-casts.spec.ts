@@ -129,11 +129,28 @@ describe('findCasts', () => {
     ]);
   });
 
-  it('does not finish a cast that would have taken too long', () => {
-    const casts = find(at(110, castStart(mage)), at(121, finish(mage)));
+  it('knows that an enemy can need much longer for a cast than a player', () => {
+    const casts = find(
+      at(110, castStart(boss, FIREBALL)),
+      at(110, castStart(mage)),
+      at(135, finish(boss, FIREBALL)),
+      at(135, finish(mage)),
+    );
     expect(summarize(casts)).toEqual([
       ['Frostbolt', 10, 10, 'unfinished'],
-      ['Frostbolt', 21, 21, 'finished'],
+      ['Fireball', 10, 35, 'finished'],
+      ['Frostbolt', 35, 35, 'finished'],
+    ]);
+  });
+
+  it.each([
+    ['a player', mage, 21],
+    ['an enemy', boss, 41],
+  ])('does not finish a cast of %s that would have taken too long', (_, source, end) => {
+    const casts = find(at(110, castStart(source)), at(100 + end, finish(source)));
+    expect(summarize(casts)).toEqual([
+      ['Frostbolt', 10, 10, 'unfinished'],
+      ['Frostbolt', end, end, 'finished'],
     ]);
   });
 

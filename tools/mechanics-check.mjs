@@ -63,7 +63,7 @@ export class MechanicsCheck {
     return [
       'How often each mechanic happened, and how well its size tells whom it hit:',
       ...[...this.#findings].flatMap(([encounterId, findings]) => [
-        `  ${KNOWN_BOSSES.get(encounterId).name}${describeLanguage(findings)}`,
+        `  ${KNOWN_BOSSES.get(encounterId).name}${describeSource(encounterId)}${describeLanguage(findings)}`,
         ...findings.flatMap(({ mechanic, count, sizes }) => [
           `${count.toString().padStart(7)}  ${mechanic.name}`,
           ...sizes.map((size) => `         ${describeSize(size)}`),
@@ -111,6 +111,11 @@ function numberPhases(phases) {
     const before = phases.slice(0, index).filter(({ name }) => name === phase.name);
     return { ...phase, number: before.length + 1 };
   });
+}
+
+/** The logs now have what the guides could not tell. `AGENTS.md` says what to do then. */
+function describeSource(encounterId) {
+  return KNOWN_BOSSES.get(encounterId).isFromGuides ? ', known only from guides until now' : '';
 }
 
 /** Nobody should take a missing complaint about the names for a proof that they are right. */

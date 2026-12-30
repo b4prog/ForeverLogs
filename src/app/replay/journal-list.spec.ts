@@ -61,8 +61,8 @@ describe('JournalList', () => {
     );
     const clock = TestBed.runInInjectionContext(() => new ReplayClock(signal(60_000), signal(0)));
     const fixture = TestBed.createComponent(JournalList);
-    const occurrences = known && findOccurrences(fight, known);
-    const inputs = { fight, occurrences, phases: findPhases(fight, known), clock };
+    const occurrences = known ? findOccurrences(fight, known) : [];
+    const inputs = { fight, boss: known, occurrences, phases: findPhases(fight, known), clock };
     Object.entries(inputs).forEach(([name, value]) => {
       fixture.componentRef.setInput(name, value);
     });
@@ -329,6 +329,12 @@ describe('JournalList', () => {
     const { list, read } = await render();
     expect(read('p')).toEqual([expect.stringMatching(/does not know .* only has the deaths/)]);
     expect(list()).toEqual(['0:35 Blast from Frost Warden killed Ilvara']);
+  });
+
+  it('says that something can be missing if the boss is only known from guides', async () => {
+    const { list, read } = await render(EVENTS, { ...FROST_WARDEN, isFromGuides: true });
+    expect(read('p')).toEqual([expect.stringMatching(/only from guides, .* can be missing/)]);
+    expect(list()).toEqual([ICE, FIRST, SHIELD, SECOND, THIRD]);
   });
 
   it('says so if it has nothing to tell', async () => {

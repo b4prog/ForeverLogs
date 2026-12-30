@@ -75,6 +75,9 @@ const MAX_BOLT_GAP = 1200;
 /** In milliseconds. The slowest cast in the logs took 6.3 seconds. */
 const MAX_CAST_TIME = 10_000;
 
+/** In milliseconds. By the guides, Wild Form of the Wild King takes 15 seconds, and Crushing Embrace of Nythus 25. */
+const MAX_ENEMY_CAST_TIME = 30_000;
+
 /** In milliseconds. The longest channels take a minute, such as Mind Control. */
 const MAX_CHANNEL_TIME = 60_000;
 
@@ -206,7 +209,8 @@ class CastFinder {
   /** Finds the cast that the unit finishes now. There is none for a spell without a cast time. */
   private findStarted(track: string, spell: Spell, time: number): Cast | undefined {
     const cast = this.open.get(track);
-    return cast?.spell.id === spell.id && time - cast.from <= MAX_CAST_TIME ? cast : undefined;
+    const maxTime = cast?.isByEnemy ? MAX_ENEMY_CAST_TIME : MAX_CAST_TIME;
+    return cast?.spell.id === spell.id && time - cast.from <= maxTime ? cast : undefined;
   }
 
   /** Finds the cast that somebody interrupts now, or the channel, which the unit already finished. */

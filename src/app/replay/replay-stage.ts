@@ -159,6 +159,7 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       />
       <app-journal-list
         [fight]="fight()"
+        [boss]="knownBoss()"
         [occurrences]="occurrences()"
         [phases]="phases()"
         [clock]="clock"
@@ -391,21 +392,21 @@ export class ReplayStage {
   protected readonly hasAllNames = signal(false);
 
   /** Missing if the site does not know the boss. */
-  private readonly knownBoss = computed(() => KNOWN_BOSSES.get(this.fight().encounterId));
+  protected readonly knownBoss = computed(() => KNOWN_BOSSES.get(this.fight().encounterId));
   protected readonly phases = computed(() => findPhases(this.fight(), this.knownBoss()));
-  /** Each time that a mechanic happened. Missing if the site does not know the boss. */
+  /** Each time that a mechanic happened. There is none if the site does not know the boss. */
   protected readonly occurrences = computed(() => {
     const boss = this.knownBoss();
-    return boss && findOccurrences(this.fight(), boss);
+    return boss ? findOccurrences(this.fight(), boss) : [];
   });
 
   /** Missing if the drawing never has anything to show of them, such as for a boss that the site does not know. */
   protected readonly mechanics = computed(() => {
-    const [boss, occurrences] = [this.knownBoss(), this.occurrences()];
-    if (!boss || !occurrences) {
+    const boss = this.knownBoss();
+    if (!boss) {
       return undefined;
     }
-    const mechanics = new MechanicReplay(this.fight(), boss, occurrences, this.replay());
+    const mechanics = new MechanicReplay(this.fight(), boss, this.occurrences(), this.replay());
     return mechanics.signs.size > 0 ? mechanics : undefined;
   });
   protected readonly hasMechanics = signal(true);
