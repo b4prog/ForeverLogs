@@ -20,7 +20,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **See the casts of a try:** who cast what, when and on whom, what was not finished, and what the raid and its enemies interrupted or dispelled. If you recorded the log, it also tells why your own casts failed.
 - **See why players died:** the killing blow of each death, and everything that hurt or healed the player in the 10 seconds before it.
 - **Watch a try again:** the replay shows the raid and its enemies as they move through the room, with their health, their mana, rage or energy, what they cast and on whom, the deaths and the raid markers. Choose a player or a boss to see the damage or the healing that it has done so far, by ability. You can zoom into the room, and minimize the raid and the journal to make the drawing larger. ForeverLogs has a drawing of the room for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. For any other boss, it draws the ground that the raid covered in your log.
-- **See what a boss does in the replay:** the areas that hurt, will in a moment or help, such as pools on the ground, who carries something, such as a mark that leaves a pool, which enemy runs after whom, who is hit by what the raid can avoid, and the phases, if the fight has any. This works for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. ForeverLogs knows some of them only from guides so far. For these, the journal says so, and there are neither areas nor phases.
+- **See what a boss does in the replay:** the areas that hurt, will in a moment or help, such as pools on the ground, who carries something, such as a mark that leaves a pool, which enemy runs after whom, who is hit by what the raid can avoid, and the phases, if the fight has any. This works for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. ForeverLogs knows some of them only from guides so far. For these, the journal says so, and there are neither areas nor phases. [This list](docs/boss-mechanics.md) has what ForeverLogs knows about each boss.
 - **Read what happened in a try:** next to the replay, a journal tells phase by phase what the boss did, whom it hit and what killed each player. Click on a line to see that moment in the replay, or show only what cost a life. For a boss that the site does not know yet, the journal only has the deaths.
 - **See where players stood:** the heatmap colors the room from green to red, by how much time the whole raid, or the players that you choose, spent in each place.
 - **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid, open them again or delete them.
@@ -48,25 +48,28 @@ make start
 
 `make start` installs the dependencies the first time, then serves the site on <http://localhost:4200>.
 
-| Command             | What it does                                         |
-| ------------------- | ---------------------------------------------------- |
-| `make`              | List the available tasks                             |
-| `make install`      | Install the dependencies                             |
-| `make start`        | Serve the site and reload on changes                 |
-| `make build`        | Build the site into `dist/`                          |
-| `make test`         | Run the unit tests once                              |
-| `make test-watch`   | Run the unit tests again on every change             |
-| `make test-browser` | Test the built site in Google Chrome                 |
-| `make screenshots`  | Take the pictures of this README again               |
-| `make lint`         | Report code problems                                 |
-| `make lint-fix`     | Fix the code problems that ESLint can fix            |
-| `make format`       | Format every file                                    |
-| `make format-check` | Report files that are not formatted                  |
-| `make check`        | Run everything that CI runs                          |
-| `make check-logs`   | List the tries in your own logs and report problems  |
-| `make boss-spells`  | List the spells of a boss in your own logs           |
-| `make spell-icons`  | Add the spells of your own logs to the list of icons |
-| `make clean`        | Remove every generated file, dependencies included   |
+| Command                | What it does                                                     |
+| ---------------------- | ---------------------------------------------------------------- |
+| `make`                 | List the available tasks                                         |
+| `make install`         | Install the dependencies                                         |
+| `make start`           | Serve the site and reload on changes                             |
+| `make build`           | Build the site into `dist/`                                      |
+| `make test`            | Run the unit tests once                                          |
+| `make test-watch`      | Run the unit tests again on every change                         |
+| `make test-browser`    | Test the built site in Google Chrome                             |
+| `make screenshots`     | Take the pictures of this README again                           |
+| `make lint`            | Report code problems                                             |
+| `make lint-fix`        | Fix the code problems that ESLint can fix                        |
+| `make format`          | Format every file                                                |
+| `make format-check`    | Report files that are not formatted                              |
+| `make boss-list`       | Write the list of what the site knows about each boss            |
+| `make boss-list-check` | Report if the list of the bosses is out of date                  |
+| `make check`           | Run everything that CI runs                                      |
+| `make version`         | Raise the version of the app by `PART=patch`, `minor` or `major` |
+| `make check-logs`      | List the tries in your own logs and report problems              |
+| `make boss-spells`     | List the spells of a boss in your own logs                       |
+| `make spell-icons`     | Add the spells of your own logs to the list of icons             |
+| `make clean`           | Remove every generated file, dependencies included               |
 
 ### Combat logs
 
@@ -99,10 +102,11 @@ GitHub Pages only serves files, so the address of a page comes after a `#`, as i
 ## Contributing
 
 1. Create a branch and keep it to one topic.
-2. Run `make check` before you push.
-3. Start each commit message with its type, for example `[fix] Count absorbed hits once`.
-4. Open a pull request. CI runs the same checks.
-5. Comment `@coderabbitai review` on it to start the [CodeRabbit](https://docs.coderabbit.ai/) review, which is not automatic while the repository has fewer than 10 stars. CodeRabbit approves the pull request once it has reviewed the latest commit, its comments are resolved and its own checks pass. If you push again and no review starts, repeat the comment.
+2. If you change the app, raise its version with `make version`. [AGENTS.md](AGENTS.md) tells by how much.
+3. Run `make check` before you push.
+4. Start each commit message with its type, for example `[fix] Count absorbed hits once`.
+5. Open a pull request. CI runs the same checks.
+6. Comment `@coderabbitai review` on it to start the [CodeRabbit](https://docs.coderabbit.ai/) review, which is not automatic while the repository has fewer than 10 stars. CodeRabbit approves the pull request once it has reviewed the latest commit, its comments are resolved and its own checks pass. If you push again and no review starts, repeat the comment.
 
 The coding rules are in [AGENTS.md](AGENTS.md). They apply to people and coding agents alike.
 

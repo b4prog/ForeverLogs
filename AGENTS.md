@@ -51,6 +51,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log: `make boss-spells BOSS=3341` lists what the enemies of a boss did in the local logs.
 - Look at a clean kill. An attack that hits everybody there is not avoidable.
 - After a change to a boss, run `make check-logs`. It compares the names of its mechanics with the local logs, and the size of each area with where everybody stood when it hit somebody. It also lists when each phase started, to compare with the guide. Never add an area that it cannot confirm.
+- `docs/boss-mechanics.md` lists what the site knows about each boss. Never edit it by hand: run `make boss-list` after a change to a boss, and commit the list too. `make check` fails if it is out of date.
 - A boss that no log has confirmed yet has `isFromGuides`, and neither areas nor phases. As soon as a local log has the boss, `make check-logs` mentions that. Then correct the IDs that this log has. A short try is not enough for more. Only when the logs have most of its mechanics, remove `isFromGuides`, and add the areas and the phases that they confirm.
 - Test the logic with an invented boss, so that a corrected ID never breaks a test.
 
@@ -104,6 +105,8 @@ Every page must meet WCAG 2.2 AA: keyboard access, visible focus, sufficient con
 - Write commit subjects as `[type] Subject in the imperative`, for example `[feat] Split a log into encounters`.
 - Use exactly one type: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
 - Keep a pull request to one topic, and describe what it changes and why.
+- Every pull request that changes the app also raises the version in `package.json` and `package-lock.json`. The app is everything that `make build` puts into `dist/`, so documentation, tests and tools keep the version. Use `make version PART=patch` for a fix or another small change, `PART=minor` for a new feature, and `PART=major` if something breaks for visitors, such as the logs that they stored.
+- Raise the version of `main` only once for each pull request, by its largest change. If `main` gets a new one before the merge, raise that one instead, because two changes of the app never share a version.
 - After opening a pull request, comment `@coderabbitai review` on it. While the repository has fewer than 10 stars, CodeRabbit does not start by itself and allows about one review per hour. Push finished work before you comment, and comment again when later commits need a review.
 - Look for the review itself. The CodeRabbit check is also green when a review was skipped or rate limited.
 - Answer every CodeRabbit comment in its thread. Say what you changed and in which commit, or why you did not change anything.

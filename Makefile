@@ -11,9 +11,12 @@ LOGS ?= WoWCombatLog
 # The boss for `make boss-spells`, by the number that the logs have for it.
 BOSS ?=
 
+# How much `make version` raises the version: patch, minor or major.
+PART ?=
+
 .PHONY: help
 help: ## List the available tasks
-	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-13s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 $(MODULES): package.json package-lock.json
 	npm ci
@@ -63,8 +66,22 @@ format: $(MODULES) ## Format every file
 format-check: $(MODULES) ## Report files that are not formatted
 	npx prettier --check .
 
+.PHONY: boss-list
+boss-list: $(MODULES) ## Write the list of what the site knows about each boss
+	node tools/list-bosses.mjs
+
+.PHONY: boss-list-check
+boss-list-check: $(MODULES) ## Report if the list of the bosses is out of date
+	node tools/list-bosses.mjs --check
+
 .PHONY: check
-check: format-check lint test build test-browser ## Run everything that CI runs
+check: format-check boss-list-check lint test build test-browser ## Run everything that CI runs
+
+# Only the version changes, so nothing has to be installed again.
+.PHONY: version
+version: $(MODULES) ## Raise the version of the app by PART=patch, minor or major
+	npm version "$(PART)" --no-git-tag-version
+	@touch $(MODULES)
 
 .PHONY: check-logs
 check-logs: ## List the tries in your own logs and report problems
