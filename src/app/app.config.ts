@@ -26,7 +26,7 @@ export const appConfig: ApplicationConfig = {
       routes,
       // GitHub Pages only serves files. Browsers never send it what follows the `#`.
       withHashLocation(),
-      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
       withComponentInputBinding(),
       // A new version replaces the files. An open tab keeps working if it has loaded every page.
       withPreloading(PreloadAllModules),

@@ -96,6 +96,19 @@ describe('Analytics', () => {
     expect(site.findFrame()).toBeNull();
   });
 
+  it('names who gets the visits and why, and leads to the rest', async () => {
+    const site = await open();
+    expect(site.question()?.textContent).toContain('Google Analytics cookies to count visitors');
+    expect(site.question()?.querySelector('a')?.hash).toBe('#/guide#cookies');
+  });
+
+  it('counts the guide once, also if the visitor jumps to a part of it', async () => {
+    const site = await open({ answer: 'allowed', url: '/guide' });
+    site.loadFrame();
+    await site.goTo('/guide#cookies');
+    expect(site.counted()).toEqual(['guide']);
+  });
+
   it('counts nothing after a no, and does not ask again', async () => {
     const site = await open();
     await site.press('Decline');
