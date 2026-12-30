@@ -95,7 +95,7 @@ The site shows the icon of the class next to the name of a player. As with the s
 
 ### Deployment
 
-Every change merged into `main` is published to GitHub Pages as soon as its checks pass in CI. There is nothing to run by hand.
+Every change merged into `main` is published to GitHub Pages as soon as its checks pass in CI. If it raised the version, CI then also creates the [release](https://github.com/b4prog/ForeverLogs/releases) of that version, with a list of the merged pull requests. The top of the site links to it. There is nothing to run by hand.
 
 GitHub Pages only serves files, so the address of a page comes after a `#`, as in `/ForeverLogs/#/guide`. This is what makes refreshing or sharing any page work.
 

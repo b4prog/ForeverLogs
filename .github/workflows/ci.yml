@@ -48,3 +48,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  release:
+    name: Release
+    # The site links to the release of its version, so this follows each deployment.
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the version unless it has a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(jq --exit-status --raw-output .version package.json)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::notice::Version $version already has a release. This merge did not raise the version."
+          else
+            gh release create "v$version" --target "$GITHUB_SHA" --title "Version $version" --generate-notes
+          fi
