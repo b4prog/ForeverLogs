@@ -106,7 +106,7 @@ function findTimes(mechanic: Mechanic, findings: Findings): Occurrence[] {
   for (const hit of findings.hits.filter(({ spell }) => spells.includes(spell.id))) {
     (findCause(found, hit)?.hits ?? rest).push(hit);
   }
-  return [...found, ...findByHits(rest)].map((one) => ({ mechanic, ...one }));
+  return [...found, ...findByHits(rest, signal)].map((one) => ({ mechanic, ...one }));
 }
 
 function findBySignal(signal: Signal, { duration, auras, casts, places }: Findings): Found[] {
@@ -164,18 +164,19 @@ function findCause(
   return (source && findLastOf(source.guid)) ?? findLastOf(player) ?? possible.at(-1);
 }
 
-/** Finds the times that only the hits tell. */
-function findByHits(all: readonly MechanicHit[]): Found[] {
+/** Finds the times that only the hits tell. If the log misses a cast, they also tell who cast it. */
+function findByHits(all: readonly MechanicHit[], signal?: Signal): Found[] {
   const found: Found[] = [];
   for (const hit of all) {
-    const { time, spell } = hit;
-    const last = found.at(-1);
+    const { time, spell, source } = hit;
+    const unit = signal?.kind === 'cast' ? source : undefined;
+    const last = found.filter((one) => one.unit?.guid === unit?.guid).at(-1);
     if (last && time - last.to <= MAX_DELAY) {
       last.to = time;
       last.hits.push(hit);
     } else {
       const times = { from: time, activeFrom: time, to: time };
-      found.push({ spell, ...times, stacks: [], hits: [hit], isStopped: false });
+      found.push({ spell, ...times, unit, stacks: [], hits: [hit], isStopped: false });
     }
   }
   return found;

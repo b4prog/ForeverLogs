@@ -5,9 +5,13 @@ import { creatureId, isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
 import type { MechanicHit, Occurrence } from './find-occurrences';
 import type { PhaseSpan } from './find-phases';
+import { isTold } from './find-player-hits';
 import type { Mechanic } from './mechanic';
 
-/** In milliseconds. What a mechanic starts in this time has one line, such as a mark on three players. */
+/**
+ * In milliseconds. After a longer pause, what a mechanic starts has another line. So a mark on three players has only
+ * one, and so do many mushrooms that appear one after the other.
+ */
 const MAX_WAVE = 2000;
 
 /** In milliseconds. After a longer pause, the hits of something on the ground have another line. */
@@ -82,10 +86,11 @@ export function findJournal(
   occurrences: readonly Occurrence[],
   phases: readonly PhaseSpan[],
 ): Chapter[] {
-  const drafts = draftLines(occurrences);
+  const deaths = findDeaths(fight);
+  const drafts = draftLines(occurrences, deaths);
   /** No mechanic has to do with these. */
   const rest: Death[] = [];
-  for (const death of findDeaths(fight)) {
+  for (const death of deaths) {
     (findPlace(death, drafts) ?? rest).push(death);
   }
   const lines = [...drafts.map(describeMechanic), ...describeDeaths(rest)].sort(
@@ -113,7 +118,7 @@ function isInHeading(line: JournalLine, phase?: PhaseSpan): boolean {
 }
 
 /** Drafts the lines of all mechanics, in the order of time. There is none for a cast that ended by itself. */
-function draftLines(occurrences: readonly Occurrence[]): Draft[] {
+function draftLines(occurrences: readonly Occurrence[], deaths: readonly Death[]): Draft[] {
   const told = occurrences.filter(({ isStopped, interrupt }) => !isStopped || interrupt);
   const mechanics = new Set(told.map(({ mechanic }) => mechanic));
   return [...mechanics]
@@ -121,18 +126,25 @@ function draftLines(occurrences: readonly Occurrence[]): Draft[] {
       draftMechanic(
         mechanic,
         told.filter((occurrence) => occurrence.mechanic === mechanic),
+        deaths,
       ),
     )
     .sort((draft, other) => draft.time - other.time);
 }
 
-function draftMechanic(mechanic: Mechanic, occurrences: readonly Occurrence[]): Draft[] {
-  const { signal } = mechanic;
+function draftMechanic(
+  { signal }: Mechanic,
+  occurrences: readonly Occurrence[],
+  deaths: readonly Death[],
+): Draft[] {
   switch (signal?.kind) {
     case 'aura':
     case 'cast':
       return [false, true].flatMap((isStopped) =>
-        draftWaves(occurrences.filter((occurrence) => occurrence.isStopped === isStopped)),
+        draftWaves(
+          occurrences.filter((occurrence) => occurrence.isStopped === isStopped),
+          deaths,
+        ),
       );
     case 'ground':
     case undefined:
@@ -142,10 +154,15 @@ function draftMechanic(mechanic: Mechanic, occurrences: readonly Occurrence[]): 
   }
 }
 
-/** Each line has what starts at about the same time, with all the hits of that. */
-function draftWaves(occurrences: readonly Occurrence[]): Draft[] {
-  const starts = occurrences.map((occurrence) => ({ time: occurrence.from, occurrence }));
-  return splitByTime(starts, MAX_WAVE).map((wave) => {
+/**
+ * Each line has what starts at about the same time, with all the hits of that. What kills a player too late for this
+ * line starts another one, which then has the death.
+ */
+function draftWaves(occurrences: readonly Occurrence[], deaths: readonly Death[]): Draft[] {
+  const starts = occurrences.map((occurrence) => {
+    return { time: occurrence.from, end: findLastKill(occurrence, deaths), occurrence };
+  });
+  return splitByTime(starts, MAX_LENGTH, MAX_WAVE).map((wave) => {
     const { mechanic, spell } = wave[0].occurrence;
     return {
       time: wave[0].time,
@@ -157,6 +174,14 @@ function draftWaves(occurrences: readonly Occurrence[]): Draft[] {
       diedWithIt: [],
     };
   });
+}
+
+/** Finds when it last killed a player. This leaves out who died so late that no line about it can have the death. */
+function findLastKill({ from, hits }: Occurrence, deaths: readonly Death[]): number | undefined {
+  return hits
+    .filter(({ time }) => time - from <= MAX_LENGTH)
+    .filter((hit) => deaths.some((death) => isKilledBy(death, hit)))
+    .at(-1)?.time;
 }
 
 /** Each line has hits, because something on the ground can hit nobody for a long time, or never. */
@@ -178,17 +203,21 @@ function draftHits(occurrences: readonly Occurrence[]): Draft[] {
   });
 }
 
-/** Splits what is in the order of time into groups that take no longer than this, and that have no longer pause. */
-function splitByTime<Item extends { time: number }>(
+/**
+ * Splits what is in the order of time into groups that take no longer than this, and that have no longer pause. Only
+ * what takes a while has an end.
+ */
+function splitByTime<Item extends { time: number; end?: number }>(
   items: readonly Item[],
   maxLength: number,
   maxPause = maxLength,
 ): [Item, ...Item[]][] {
   const groups: [Item, ...Item[]][] = [];
   for (const item of items) {
+    const { time, end = time } = item;
     const group = groups.at(-1);
     const last = group?.at(-1) ?? item;
-    if (group && item.time - group[0].time <= maxLength && item.time - last.time <= maxPause) {
+    if (group && end - group[0].time <= maxLength && time - last.time <= maxPause) {
       group.push(item);
     } else {
       groups.push([item]);
@@ -198,22 +227,25 @@ function splitByTime<Item extends { time: number }>(
 }
 
 /** Finds where a death belongs: to the mechanic that killed the player, or else to the last one that they got. */
-function findPlace({ player, killingBlow }: Death, drafts: readonly Draft[]): Death[] | undefined {
-  const { time, spell, source } = killingBlow;
-  const killer = drafts.find(({ hits }) =>
-    hits.some(
-      (hit) =>
-        hit.player === player &&
-        hit.time === time &&
-        hit.spell.id === spell?.id &&
-        hit.source?.guid === source?.guid,
-    ),
-  );
-  const draft = killer ?? findCarried(player, time, drafts);
+function findPlace(death: Death, drafts: readonly Draft[]): Death[] | undefined {
+  const { time } = death.killingBlow;
+  const killer = drafts.find(({ hits }) => hits.some((hit) => isKilledBy(death, hit)));
+  const draft = killer ?? findCarried(death.player, time, drafts);
   if (!draft || time - draft.time > MAX_LENGTH) {
     return undefined;
   }
   return killer ? draft.killed : draft.diedWithIt;
+}
+
+/** Whether a hit was the killing blow. */
+function isKilledBy({ player, killingBlow }: Death, hit: MechanicHit): boolean {
+  const { time, spell, source } = killingBlow;
+  return (
+    hit.player === player &&
+    hit.time === time &&
+    hit.spell.id === spell?.id &&
+    hit.source?.guid === source?.guid
+  );
 }
 
 /**
@@ -231,13 +263,14 @@ function findCarried(player: string, time: number, drafts: readonly Draft[]): Dr
 function describeMechanic(draft: Draft): MechanicLine {
   const { time, mechanic, spell, starts, hits, killed, diedWithIt } = draft;
   const carriers = listOnce(starts.flatMap(({ unit }) => unit?.guid ?? []).filter(isPlayer));
+  const hit = listOnce(hits.filter(isTold).map(({ player }) => player));
   return {
     kind: 'mechanic',
     time,
     mechanic,
     spell,
     carriers,
-    hit: listOnce(hits.map(({ player }) => player)).filter((player) => !carriers.includes(player)),
+    hit: hit.filter((player) => !carriers.includes(player)),
     interruptedBy: listOnce(starts.flatMap(({ interrupt }) => interrupt?.player ?? [])),
     killed: killed.map(({ player }) => player),
     diedWithIt: diedWithIt.map(({ player }) => player),

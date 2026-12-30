@@ -286,11 +286,11 @@ describe('findOccurrences', () => {
       at(160.05, attack(HAIL_HIT, mage)),
     );
     const spell = { id: HAIL_HIT, name: 'Hail', school: 16 };
-    const same = { source: guid(BOSS), isAvoidable: false };
+    const same = { source: guid(BOSS), isAvoidable: false, isMissed: false };
     expect(hail?.hits).toEqual([
       { ...same, time: 58_000, player: MAGE, spell: { ...spell, name: 'Attack' } },
       { ...same, time: 59_000, player: WARLOCK, spell },
-      { ...same, time: 60_000, player: PRIEST, spell },
+      { ...same, time: 60_000, player: PRIEST, spell, isMissed: true },
     ]);
   });
 
@@ -324,6 +324,21 @@ describe('findOccurrences', () => {
       ['Blizzard', 8, 13, [11, 18, 23]],
       ['Blizzard', 28.1, 30, [28.1, 30]],
     ]);
+  });
+
+  it('knows from its hits who cast what the log misses, but not who carried it', () => {
+    const found = find(
+      at(105, attack(BLIZZARD_HIT, mage)),
+      at(106, attack(BLIZZARD_HIT, mage, queen)),
+      at(107, attack(BLIZZARD_HIT, warlock)),
+      at(108, attack(MARK_HIT, mage)),
+    );
+    expect(summarize(found)).toEqual([
+      ['Blizzard', 5, 7, [5, 7]],
+      ['Blizzard', 6, 6, [6]],
+      ['Frost Mark', 8, 8, [8]],
+    ]);
+    expect(found.map((one) => one.unit?.guid)).toEqual([BOSS, OTHER_BOSS, undefined]);
   });
 
   it('has everything in the order of time', () => {

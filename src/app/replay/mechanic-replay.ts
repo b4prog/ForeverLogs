@@ -3,7 +3,7 @@ import type { Step } from '../combat-log/find-auras';
 import type { Place } from '../combat-log/log-event';
 import type { Moment } from '../combat-log/track';
 import { isHitOf, type Occurrence } from '../mechanics/find-occurrences';
-import { findPlayerHits } from '../mechanics/find-player-hits';
+import { findPlayerHits, isTold } from '../mechanics/find-player-hits';
 import type { KnownBoss, MechanicArea } from '../mechanics/mechanic';
 import { type AreaShape, drawArea, placeArea } from './draw-area';
 import type { Replay } from './replay';
@@ -183,6 +183,7 @@ function findAreas(occurrences: readonly Occurrence[], { mechanics }: KnownBoss)
   const shapes = new Map(
     mechanics.flatMap(({ areas = [] }) => areas.map((area) => [area, drawArea(area)])),
   );
+  const schools = findSchools(occurrences);
   return occurrences.flatMap((occurrence, index) => {
     const { mechanic, spell, unit, source, place } = occurrence;
     return [...(mechanic.areas ?? []).entries()].flatMap(([position, area]) => {
@@ -192,11 +193,22 @@ function findAreas(occurrences: readonly Occurrence[], { mechanics }: KnownBoss)
         return [];
       }
       const id = `${index.toString()} ${position.toString()}`;
-      const color = schoolColor(spell.school);
+      const color = schoolColor(schools.get(area) ?? spell.school);
       const spellId = mechanic.signal?.kind === 'ground' ? spell.id : undefined;
       return { id, color, shape, spellId, area, place, middle, ...findTimes(occurrence, area) };
     });
   });
+}
+
+/** Finds the school of what hurts in each area, because the spell of the signal can have another one. */
+function findSchools(occurrences: readonly Occurrence[]): ReadonlyMap<MechanicArea, number> {
+  return new Map(
+    occurrences.flatMap(({ mechanic: { areas = [] }, hits }) =>
+      areas.flatMap((area) =>
+        hits.filter((hit) => isHitOf(area, hit)).map(({ spell }) => [area, spell.school] as const),
+      ),
+    ),
+  );
 }
 
 function findTimes(
@@ -229,7 +241,7 @@ function findHits(occurrences: readonly Occurrence[], fight: Fight, boss: KnownB
     .filter(({ mechanic }) => !mechanic.avoidableBy)
     .flatMap(({ mechanic: { areas = [] }, unit, hits }) =>
       hits
-        .filter(({ player }) => player !== unit?.guid)
+        .filter((hit) => isTold(hit) && hit.player !== unit?.guid)
         .filter((hit) => areas.some((area) => isHitOf(area, hit))),
     );
   const avoidable = findPlayerHits(fight, boss).filter(({ isAvoidable }) => isAvoidable);

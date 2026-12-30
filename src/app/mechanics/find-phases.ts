@@ -12,6 +12,9 @@ import type { KnownBoss, PhaseStart } from './mechanic';
  */
 const LAST_MOMENT = 100;
 
+/** In milliseconds. A creature that deals and takes no damage for longer than this has left the fight. */
+const LONG_PAUSE = 30_000;
+
 /** From when to when a phase went on, in milliseconds after the pull. */
 export interface PhaseSpan {
   /** As in `Phase`. */
@@ -65,7 +68,7 @@ function findStarts(start: PhaseStart | undefined, { fight, auras, casts }: Find
     case 'cast':
       return casts.filter(({ spell }) => spell.id === start.spell).map(({ from }) => from);
     case 'joins':
-      return findFirstDamage(fight, start.creature);
+      return findJoins(fight, start.creature);
     case 'dead':
       return findLastDeath(fight, start.creatures);
     default:
@@ -74,13 +77,12 @@ function findStarts(start: PhaseStart | undefined, { fight, auras, casts }: Find
 }
 
 /** The log can have something else about a creature long before it joins the fight, such as a spell that missed. */
-function findFirstDamage(fight: Fight, creature: string): number[] {
-  const first = fight.events.find(
-    (event) =>
-      (event.kind === 'damage' || event.kind === 'damageLanded') &&
-      namedUnits(event).some(({ guid }) => creatureId(guid) === creature),
-  );
-  return first ? [timeInFight(first, fight)] : [];
+function findJoins(fight: Fight, creature: string): number[] {
+  const times = fight.events
+    .filter((event) => event.kind === 'damage' || event.kind === 'damageLanded')
+    .filter((event) => namedUnits(event).some(({ guid }) => creatureId(guid) === creature))
+    .map((event) => timeInFight(event, fight));
+  return times.filter((time, index) => time - (times[index - 1] ?? -Infinity) > LONG_PAUSE);
 }
 
 /** Gives nothing as long as one of the creatures is alive. */

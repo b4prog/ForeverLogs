@@ -537,14 +537,14 @@ function findPool(): [encounter: number, aura: number, hit: number] {
 }
 
 /**
- * Finds a boss with a phase that starts with an aura: the IDs of the encounter and of the aura, and the names of
- * its phase at the pull and of this one.
+ * Finds a boss with a phase that starts with an aura, and that does not have the name of its phase at the pull: the
+ * IDs of the encounter and of the aura, and the names of both phases.
  */
 function findPhase(): [encounter: number, aura: number, first: string, second: string] {
   for (const [encounter, { phases = [] }] of KNOWN_BOSSES) {
     const first = phases.find(({ start }) => !start);
     for (const { name, start } of phases) {
-      if (first && start?.kind === 'auraStart') {
+      if (first && name !== first.name && start?.kind === 'auraStart') {
         return [encounter, start.spell, first.name, name];
       }
     }

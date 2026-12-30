@@ -37,7 +37,8 @@ export interface Fit {
  * between two hits. Nobody is one of the others soon before or after a hit.
  *
  * It leaves out the player in the middle and the one whom the enemy attacks with a frontal attack, because the
- * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time.
+ * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time. If the log
+ * misses a cast, such as that of an enemy in the fog, it finds nobody, because the log then also misses who dodged it.
  */
 export function findTargets(
   tracks: readonly Track[],
@@ -45,6 +46,9 @@ export function findTargets(
   area: MechanicArea,
 ): Target[] {
   const { mechanic, source, unit, place } = occurrence;
+  if (mechanic.signal?.kind === 'cast' && !place) {
+    return [];
+  }
   const middle = area.kind === 'circle' && area.around === 'caster' ? source : unit;
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);

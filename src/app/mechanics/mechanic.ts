@@ -83,7 +83,7 @@ export interface Mechanic {
 export type PhaseStart =
   /** An enemy gets the aura, loses it, or starts to cast the spell and finishes that. */
   | { kind: 'auraStart' | 'auraEnd' | 'cast'; spell: number }
-  /** The creature deals or takes damage for the first time. */
+  /** The creature deals or takes damage for the first time, or again after it left the fight for a while. */
   | { kind: 'joins'; creature: string }
   /** The last of these creatures dies. */
   | { kind: 'dead'; creatures: readonly string[] };

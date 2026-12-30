@@ -10,6 +10,7 @@ import { COUNCIL_OF_THORNS } from './hyjal-summit/council-of-thorns';
 import { GHARALIS } from './hyjal-summit/gharalis';
 import { KATHRIS } from './hyjal-summit/kathris';
 import { NYTHUS } from './hyjal-summit/nythus';
+import { OLD_GLOOMLURKER } from './hyjal-summit/old-gloomlurker';
 import { PRIESTESS_OF_THE_ECLIPSE } from './hyjal-summit/priestess-of-the-eclipse';
 import { RESTORATION_OF_ALARO } from './hyjal-summit/restoration-of-alaro';
 import { SYLVESTRIS_AND_STORMWRAITH } from './hyjal-summit/sylvestris-and-stormwraith';
@@ -20,8 +21,8 @@ import type { KnownBoss } from './mechanic';
 import { ONYXIA } from './onyxias-lair/onyxia';
 
 /**
- * What the site knows about each boss, by the ID of the encounter. A boss without an attack that players can
- * avoid is not here.
+ * What the site knows about each boss, by the ID of the encounter. Those that are not here yet have no attack that
+ * players can avoid.
  *
  * The strategies come from guides that appeared after the raids opened, and most of the IDs from logs.
  */
@@ -37,6 +38,7 @@ export const KNOWN_BOSSES: ReadonlyMap<number, KnownBoss> = new Map([
   [3348, NYTHUS],
   [3345, GHARALIS],
   [3346, KATHRIS],
+  [3338, OLD_GLOOMLURKER],
   [3344, ANCIENT_OF_DECAY],
   [3339, TIME_LOST_BATTALION],
   [3340, SYLVESTRIS_AND_STORMWRAITH],
