@@ -49,6 +49,7 @@ describe('JournalList', () => {
     '0:25 Blast hit Morthan',
     '0:35 Blast hit Ilvara, killed Ilvara',
   ];
+  const SUMMARY = 'This cost a life: Blast.';
 
   /** Opens the journal while the replay is at the pull. */
   async function render(events = EVENTS, known?: KnownBoss) {
@@ -82,9 +83,9 @@ describe('JournalList', () => {
         [...journal.querySelectorAll('.box button')].flatMap((button) =>
           read(`#${button.getAttribute('aria-describedby') ?? ''}`),
         ),
-      click: async (time: string) => {
+      click: async (text: string) => {
         const buttons = [...journal.querySelectorAll('button')];
-        buttons.find(({ textContent }) => textContent.trim() === time)?.click();
+        buttons.find(({ textContent }) => textContent.trim() === text)?.click();
         await fixture.whenStable();
       },
       goTo: async (time: number) => {
@@ -116,7 +117,7 @@ describe('JournalList', () => {
     expect(list()).toEqual([ICE, FIRST, SHIELD, SECOND, THIRD]);
     expect(read('h4')).toEqual([ICE, SHIELD]);
     expect(read('strong')).toEqual(['killed', 'Ilvara']);
-    expect(read('p')).toEqual([]);
+    expect(read('p')).toEqual([SUMMARY]);
   });
 
   it('has each player in the color of their class', async () => {
@@ -157,10 +158,11 @@ describe('JournalList', () => {
     ['a line', '0:25', 22],
     ['a phase', '0:20', 17],
     ['the first phase, but not before the pull', '0:00', 0],
-  ])('goes to 3 seconds before %s', async (_, time, second) => {
+    ['what cost a life', 'Blast.', 32],
+  ])('goes to 3 seconds before %s', async (_, text, second) => {
     const { click, clock } = await render(EVENTS, FROST_WARDEN);
     clock.goTo(50_000);
-    await click(time);
+    await click(text);
     expect([clock.time(), clock.isPlaying()]).toEqual([1000 * second, false]);
   });
 
@@ -180,14 +182,14 @@ describe('JournalList', () => {
   });
 
   it.each([
-    ['nobody died', EVENTS.slice(0, 3), [ICE, FIRST, SHIELD, SECOND]],
-    ['everything cost a life', EVENTS.slice(3), [ICE, THIRD]],
-  ])('has all lines and no filter if %s', async (_, events, lines) => {
+    ['nobody died', EVENTS.slice(0, 3), [ICE, FIRST, SHIELD, SECOND], []],
+    ['everything cost a life', EVENTS.slice(3), [ICE, THIRD], [SUMMARY]],
+  ])('has all lines and no filter if %s', async (_, events, lines, texts) => {
     TestBed.inject(ReplayLayout).hasOnlyDeaths.set(true);
     const { list, isFiltered, read } = await render(events, FROST_WARDEN);
     expect(isFiltered()).toBeUndefined();
     expect(list()).toEqual(lines);
-    expect(read('p')).toEqual([]);
+    expect(read('p')).toEqual(texts);
   });
 
   describe('with more lines than place', () => {
@@ -327,13 +329,19 @@ describe('JournalList', () => {
 
   it('only has the deaths of a boss that the site does not know', async () => {
     const { list, read } = await render();
-    expect(read('p')).toEqual([expect.stringMatching(/does not know .* only has the deaths/)]);
+    expect(read('p')).toEqual([
+      'This cost a life: Blast from Frost Warden.',
+      expect.stringMatching(/does not know .* only has the deaths/),
+    ]);
     expect(list()).toEqual(['0:35 Blast from Frost Warden killed Ilvara']);
   });
 
   it('says that something can be missing if the boss is only known from guides', async () => {
     const { list, read } = await render(EVENTS, { ...FROST_WARDEN, isFromGuides: true });
-    expect(read('p')).toEqual([expect.stringMatching(/only from guides, .* can be missing/)]);
+    expect(read('p')).toEqual([
+      SUMMARY,
+      expect.stringMatching(/only from guides, .* can be missing/),
+    ]);
     expect(list()).toEqual([ICE, FIRST, SHIELD, SECOND, THIRD]);
   });
 

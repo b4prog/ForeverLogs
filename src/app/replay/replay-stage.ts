@@ -290,7 +290,10 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
         --stage: max(42rem, var(--ratio) * min(38rem, 80vh) + 2.75rem);
         grid-template-columns: minmax(0, 1fr) clamp(28rem, 100% - var(--stage) - 1rem, 44rem);
       }
-      /* The journal can be long. It has the height that the raid leaves of the one of the drawing, and scrolls. */
+      /*
+       * The journal can be long. It has the height that the raid leaves of the one of the drawing, and scrolls.
+       * It only gets higher than that if the texts above its lines need it.
+       */
       :host(.journal) {
         grid-template-rows: 1fr auto;
       }
@@ -303,7 +306,6 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       :host(.journal) app-journal-list {
         box-sizing: border-box;
         flex: 1 0 20rem;
-        min-height: 0;
       }
       /* Only narrow strips are left of the panels, whose text goes from the top to the bottom. */
       :host(.minimized) {

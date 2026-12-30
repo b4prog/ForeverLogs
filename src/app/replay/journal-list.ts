@@ -15,12 +15,14 @@ import { findJournal } from '../mechanics/find-journal';
 import type { Occurrence } from '../mechanics/find-occurrences';
 import type { PhaseSpan } from '../mechanics/find-phases';
 import type { KnownBoss } from '../mechanics/mechanic';
+import { summarizeWipe } from '../mechanics/summarize-wipe';
 import { countUntil } from '../shared/count-until';
 import { SpellIcon } from '../spell-icon/spell-icon';
 import { describeLine } from './describe-line';
 import { PanelHeading } from './panel-heading';
 import type { ReplayClock } from './replay-clock';
 import { ReplayLayout } from './replay-layout';
+import { WipeText } from './wipe-text';
 
 /** In milliseconds. A click on a time goes to this long before it, to show how it came to that. */
 const LEAD = 3000;
@@ -31,7 +33,7 @@ const LEAD = 3000;
  */
 @Component({
   selector: 'app-journal-list',
-  imports: [PanelHeading, SpellIcon],
+  imports: [PanelHeading, SpellIcon, WipeText],
   host: { '[class.minimized]': 'isMinimized()' },
   template: `
     <app-panel-heading name="Journal" [(isMinimized)]="isMinimized">
@@ -48,6 +50,9 @@ const LEAD = 3000;
       }
     </app-panel-heading>
     @if (!isMinimized()) {
+      @if (wipe(); as summary) {
+        <app-wipe-text [summary]="summary" [players]="players()" (clicked)="goTo($event)" />
+      }
       @if (!boss()) {
         <p>ForeverLogs does not know what this boss does yet, so this only has the deaths.</p>
       } @else if (boss()?.isFromGuides) {
@@ -141,9 +146,10 @@ const LEAD = 3000;
       overflow-y: auto;
       overflow-wrap: anywhere;
     }
-    /* Next to the drawing, the panel already has a height, and the journal uses all of it. */
+    /* Next to the drawing, the panel already has a height, and this uses what the texts above leave of it. */
     @media (min-width: 64rem) {
       .box {
+        flex: 1 0 15rem;
         max-height: none;
       }
     }
@@ -229,10 +235,18 @@ export class JournalList {
 
   protected readonly formatTime = formatTime;
 
-  private readonly chapters = computed(() => {
-    const players = new Map(shortenNames(this.fight().players).map((one) => [one.guid, one]));
-    const chapters = findJournal(this.fight(), this.occurrences(), this.phases());
-    return chapters.map(({ phase, lines }, index) => {
+  /** By GUID. */
+  protected readonly players = computed(
+    () => new Map(shortenNames(this.fight().players).map((player) => [player.guid, player])),
+  );
+  private readonly journal = computed(() =>
+    findJournal(this.fight(), this.occurrences(), this.phases()),
+  );
+  /** Missing if this is no wipe, or if nobody died. */
+  protected readonly wipe = computed(() => summarizeWipe(this.fight(), this.journal()));
+
+  private readonly chapters = computed(() =>
+    this.journal().map(({ phase, lines }, index) => {
       const id = `chapter-${index.toString()}`;
       return {
         id,
@@ -240,11 +254,11 @@ export class JournalList {
         lines: lines.map((line, position) => ({
           id: `${id}-line-${position.toString()}`,
           time: line.time,
-          ...describeLine(line, players),
+          ...describeLine(line, this.players()),
         })),
       };
-    });
-  });
+    }),
+  );
   protected readonly lines = computed(() => this.chapters().flatMap(({ lines }) => lines));
 
   /** Whether some of the lines cost a life, and others did not. */
