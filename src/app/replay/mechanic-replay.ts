@@ -140,13 +140,16 @@ export class MechanicReplay {
 
   /**
    * Looks at the drawing whenever something can appear in it: when that starts, and when the replay starts to know
-   * another unit. It never knows some of them, such as a boss whom the raid did not hurt.
+   * another unit. It never knows some of them, such as a boss whom the raid did not hurt. A pool of the last seconds
+   * can also start to do something only after the end of the fight, which the drawing never has.
    */
   private findSigns(): ReadonlySet<MechanicSign> {
     const starts = [...this.areas, ...this.carried, ...this.hits].map(({ from }) => from);
     const activeStarts = this.areas.map(({ activeFrom }) => activeFrom);
     const times = new Set([...starts, ...activeStarts, ...this.replay.arrivals]);
-    const shown = [...times].map((time) => this.marksAt(time));
+    const shown = [...times]
+      .filter((time) => time <= this.replay.duration)
+      .map((time) => this.marksAt(time));
     const areas = shown.flatMap((marks) => marks.areas);
     const harmful = areas.filter(({ isHelpful }) => !isHelpful);
     const signs: [MechanicSign, boolean][] = [

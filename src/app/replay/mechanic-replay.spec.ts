@@ -237,6 +237,15 @@ describe('MechanicReplay', () => {
     expect([areas(20), carried(20)].map(({ length }) => length)).toEqual([0, 0]);
   });
 
+  it('has no sign of what a pool would only do after the end of the fight', () => {
+    const slamAt = (second: number) =>
+      read([at(second, cast(boss, { x: 40, y: -5 }, { spell: '909,"Slam",1' }))]).signs;
+    const springAt = (second: number) =>
+      read([at(second, cast(puddle, { x: 3, y: 0 }, { spell: '910,"Warm Spring",16' }))]).signs;
+    expect([slamAt(156), slamAt(156.1)]).toEqual([['area', 'comingArea'], ['comingArea']]);
+    expect([springAt(158), springAt(158.1)]).toEqual([['helpfulArea'], []]);
+  });
+
   it('does not show an area around a creature that the raid never hurt', () => {
     const { signs, areas } = read([
       at(105, aura('APPLIED', puddle, mage, CHILL)),
