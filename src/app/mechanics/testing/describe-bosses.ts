@@ -91,7 +91,7 @@ function describeBoss({ encounterId, boss, file }: ListedBoss): string {
 function describeMechanic(mechanic: Mechanic): string[] {
   const { name, signal, hits = [], avoidableBy } = mechanic;
   const spell = findNamesake(mechanic);
-  const avoidable = { all: 'Everybody', others: 'Everybody but the tank' };
+  const avoidable = { all: 'Everybody', others: "Everybody but the enemy's target" };
   return [
     spell === undefined ? name : `[${name}](${SPELL_PAGES}${spell.toString()})`,
     describeSignal(signal),

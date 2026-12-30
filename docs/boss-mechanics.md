@@ -104,13 +104,13 @@ Encounter 3483, from [well-of-sorrow.ts](../src/app/mechanics/barrow-deeps/well-
 
 Encounter 3484, from [amethrax.ts](../src/app/mechanics/barrow-deeps/amethrax.ts).
 
-| Mechanic                                                             | In the log    | Hits    | Who can avoid it       | In the replay                                                            |
-| -------------------------------------------------------------------- | ------------- | ------- | ---------------------- | ------------------------------------------------------------------------ |
-| [Geode Pulse](https://www.wowhead.com/forever/spell=1305867)         | Cast 1305867  | 1305867 |                        | Only in the journal                                                      |
-| [Amethyst Attunement](https://www.wowhead.com/forever/spell=1304518) | Cast 1304518  |         |                        | Only in the journal                                                      |
-| [Crystal Breaker](https://www.wowhead.com/forever/spell=1322304)     | Cast 1322304  | 1322304 | Everybody but the tank | Cone of 43 yards in front of the enemy, 30° to each side<br>Who gets hit |
-| [Amethyst Expulsion](https://www.wowhead.com/forever/spell=1305127)  | Cast 1305127  |         |                        | Only in the journal                                                      |
-| [Unstable Amethyst](https://www.wowhead.com/forever/spell=1306262)   | Only its hits | 1306262 | Everybody              | Who gets hit                                                             |
+| Mechanic                                                             | In the log    | Hits    | Who can avoid it                 | In the replay                                                            |
+| -------------------------------------------------------------------- | ------------- | ------- | -------------------------------- | ------------------------------------------------------------------------ |
+| [Geode Pulse](https://www.wowhead.com/forever/spell=1305867)         | Cast 1305867  | 1305867 |                                  | Only in the journal                                                      |
+| [Amethyst Attunement](https://www.wowhead.com/forever/spell=1304518) | Cast 1304518  |         |                                  | Only in the journal                                                      |
+| [Crystal Breaker](https://www.wowhead.com/forever/spell=1322304)     | Cast 1322304  | 1322304 | Everybody but the enemy's target | Cone of 43 yards in front of the enemy, 30° to each side<br>Who gets hit |
+| [Amethyst Expulsion](https://www.wowhead.com/forever/spell=1305127)  | Cast 1305127  |         |                                  | Only in the journal                                                      |
+| [Unstable Amethyst](https://www.wowhead.com/forever/spell=1306262)   | Only its hits | 1306262 | Everybody                        | Who gets hit                                                             |
 
 | Phase           | Starts when            |
 | --------------- | ---------------------- |
@@ -176,19 +176,19 @@ Encounter 3490, from [sonya-darkhallow.ts](../src/app/mechanics/barrow-deeps/son
 
 Encounter 3488, from [umbrinoth.ts](../src/app/mechanics/barrow-deeps/umbrinoth.ts).
 
-| Mechanic                                                             | In the log               | Hits             | Who can avoid it       | In the replay                                                            |
-| -------------------------------------------------------------------- | ------------------------ | ---------------- | ---------------------- | ------------------------------------------------------------------------ |
-| [Infernal Slash](https://www.wowhead.com/forever/spell=1295903)      | Cast 1295903             | 1295687          |                        | Cone of 32 yards in front of the enemy, 28° to each side<br>Who gets hit |
-| [Mark of Doom](https://www.wowhead.com/forever/spell=1295704)        | Debuff 1295704           | 1295713, 1296053 |                        | Who carries it                                                           |
-| [Mark of Chaos](https://www.wowhead.com/forever/spell=1295767)       | Debuff 1295767           | 1295809          | Everybody but the tank | Who carries it<br>Who gets hit                                           |
-| [Hellfire](https://www.wowhead.com/forever/spell=1295875)            | Only its hits            | 1295875          | Everybody              | Who gets hit                                                             |
-| [Rain of Chaos](https://www.wowhead.com/forever/spell=1295719)       | Aura 1295719 of an enemy | 1295722          |                        | Only in the journal                                                      |
-| [Nether Tear](https://www.wowhead.com/forever/spell=1295984)         | Cast 1295984             |                  |                        | Only in the journal                                                      |
-| [Phase Explosion](https://www.wowhead.com/forever/spell=1296425)     | Cast 1296425             | 1296425          | Everybody              | Circle with a radius of 10 yards around the enemy<br>Who gets hit        |
-| [Fel Infusion](https://www.wowhead.com/forever/spell=1296695)        | Cast 1296695             |                  |                        | Only in the journal                                                      |
-| [Might of the Legion](https://www.wowhead.com/forever/spell=1295981) | Aura 1295981 of an enemy |                  |                        | Only in the journal                                                      |
-| [Cave In](https://www.wowhead.com/forever/spell=1295983)             | Cast 1295983             |                  |                        | Only in the journal                                                      |
-| [Berserk](https://www.wowhead.com/forever/spell=1289125)             | Aura 1289125 of an enemy |                  |                        | Only in the journal                                                      |
+| Mechanic                                                             | In the log               | Hits             | Who can avoid it                 | In the replay                                                            |
+| -------------------------------------------------------------------- | ------------------------ | ---------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| [Infernal Slash](https://www.wowhead.com/forever/spell=1295903)      | Cast 1295903             | 1295687          |                                  | Cone of 32 yards in front of the enemy, 28° to each side<br>Who gets hit |
+| [Mark of Doom](https://www.wowhead.com/forever/spell=1295704)        | Debuff 1295704           | 1295713, 1296053 |                                  | Who carries it                                                           |
+| [Mark of Chaos](https://www.wowhead.com/forever/spell=1295767)       | Debuff 1295767           | 1295809          | Everybody but the enemy's target | Who carries it<br>Who gets hit                                           |
+| [Hellfire](https://www.wowhead.com/forever/spell=1295875)            | Only its hits            | 1295875          | Everybody                        | Who gets hit                                                             |
+| [Rain of Chaos](https://www.wowhead.com/forever/spell=1295719)       | Aura 1295719 of an enemy | 1295722          |                                  | Only in the journal                                                      |
+| [Nether Tear](https://www.wowhead.com/forever/spell=1295984)         | Cast 1295984             |                  |                                  | Only in the journal                                                      |
+| [Phase Explosion](https://www.wowhead.com/forever/spell=1296425)     | Cast 1296425             | 1296425          | Everybody                        | Circle with a radius of 10 yards around the enemy<br>Who gets hit        |
+| [Fel Infusion](https://www.wowhead.com/forever/spell=1296695)        | Cast 1296695             |                  |                                  | Only in the journal                                                      |
+| [Might of the Legion](https://www.wowhead.com/forever/spell=1295981) | Aura 1295981 of an enemy |                  |                                  | Only in the journal                                                      |
+| [Cave In](https://www.wowhead.com/forever/spell=1295983)             | Cast 1295983             |                  |                                  | Only in the journal                                                      |
+| [Berserk](https://www.wowhead.com/forever/spell=1289125)             | Aura 1289125 of an enemy |                  |                                  | Only in the journal                                                      |
 
 ## Hyjal Summit
 
@@ -196,12 +196,12 @@ Encounter 3488, from [umbrinoth.ts](../src/app/mechanics/barrow-deeps/umbrinoth.
 
 Encounter 3337, from [bandalar.ts](../src/app/mechanics/hyjal-summit/bandalar.ts). No log has confirmed it yet.
 
-| Mechanic                                                          | In the log     | Hits    | Who can avoid it       | In the replay       |
-| ----------------------------------------------------------------- | -------------- | ------- | ---------------------- | ------------------- |
-| [Wild Slash](https://www.wowhead.com/forever/spell=1250494)       | Cast 1250494   | 1250494 | Everybody but the tank | Who gets hit        |
-| [Force of Nature](https://www.wowhead.com/forever/spell=1250316)  | Cast 1250316   |         |                        | Only in the journal |
-| [Entangling Roots](https://www.wowhead.com/forever/spell=1250381) | Debuff 1250381 | 1250381 |                        | Who carries it      |
-| [Heaven's Wrath](https://www.wowhead.com/forever/spell=1250387)   | Debuff 1250387 | 1250396 |                        | Who carries it      |
+| Mechanic                                                          | In the log     | Hits    | Who can avoid it                 | In the replay       |
+| ----------------------------------------------------------------- | -------------- | ------- | -------------------------------- | ------------------- |
+| [Wild Slash](https://www.wowhead.com/forever/spell=1250494)       | Cast 1250494   | 1250494 | Everybody but the enemy's target | Who gets hit        |
+| [Force of Nature](https://www.wowhead.com/forever/spell=1250316)  | Cast 1250316   |         |                                  | Only in the journal |
+| [Entangling Roots](https://www.wowhead.com/forever/spell=1250381) | Debuff 1250381 | 1250381 |                                  | Who carries it      |
+| [Heaven's Wrath](https://www.wowhead.com/forever/spell=1250387)   | Debuff 1250387 | 1250396 |                                  | Who carries it      |
 
 ### Council of Thorns
 
@@ -228,15 +228,15 @@ Encounter 3347, from [council-of-thorns.ts](../src/app/mechanics/hyjal-summit/co
 
 Encounter 3348, from [nythus.ts](../src/app/mechanics/hyjal-summit/nythus.ts). No log has confirmed it yet.
 
-| Mechanic                                                            | In the log               | Hits    | Who can avoid it       | In the replay       |
-| ------------------------------------------------------------------- | ------------------------ | ------- | ---------------------- | ------------------- |
-| [Breath of Decay](https://www.wowhead.com/forever/spell=1315237)    | Cast 1315237             | 1315237 | Everybody but the tank | Who gets hit        |
-| [Emerald Lightning](https://www.wowhead.com/forever/spell=1296416)  | Cast 1296416             | 1270262 |                        | Only in the journal |
-| [Crushing Brambles](https://www.wowhead.com/forever/spell=1271000)  | Debuff 1271000           | 1271000 |                        | Who carries it      |
-| [Crushing Embrace](https://www.wowhead.com/forever/spell=1334278)   | Debuff 1334278           |         |                        | Who carries it      |
-| [Anguished Outburst](https://www.wowhead.com/forever/spell=1271091) | Only its hits            | 1271091 |                        | Only in the journal |
-| [Unstable Dream](https://www.wowhead.com/forever/spell=1270643)     | Cast 1270643             |         |                        | Only in the journal |
-| [Dreamless Waking](https://www.wowhead.com/forever/spell=1270648)   | Aura 1270648 of an enemy |         |                        | Only in the journal |
+| Mechanic                                                            | In the log               | Hits    | Who can avoid it                 | In the replay       |
+| ------------------------------------------------------------------- | ------------------------ | ------- | -------------------------------- | ------------------- |
+| [Breath of Decay](https://www.wowhead.com/forever/spell=1315237)    | Cast 1315237             | 1315237 | Everybody but the enemy's target | Who gets hit        |
+| [Emerald Lightning](https://www.wowhead.com/forever/spell=1296416)  | Cast 1296416             | 1270262 |                                  | Only in the journal |
+| [Crushing Brambles](https://www.wowhead.com/forever/spell=1271000)  | Debuff 1271000           | 1271000 |                                  | Who carries it      |
+| [Crushing Embrace](https://www.wowhead.com/forever/spell=1334278)   | Debuff 1334278           |         |                                  | Who carries it      |
+| [Anguished Outburst](https://www.wowhead.com/forever/spell=1271091) | Only its hits            | 1271091 |                                  | Only in the journal |
+| [Unstable Dream](https://www.wowhead.com/forever/spell=1270643)     | Cast 1270643             |         |                                  | Only in the journal |
+| [Dreamless Waking](https://www.wowhead.com/forever/spell=1270648)   | Aura 1270648 of an enemy |         |                                  | Only in the journal |
 
 ### Gharalis the Abyssal
 
@@ -295,13 +295,13 @@ Encounter 3338, from [old-gloomlurker.ts](../src/app/mechanics/hyjal-summit/old-
 
 Encounter 3344, from [ancient-of-decay.ts](../src/app/mechanics/hyjal-summit/ancient-of-decay.ts).
 
-| Mechanic                                                         | In the log               | Hits    | Who can avoid it       | In the replay                                                    |
-| ---------------------------------------------------------------- | ------------------------ | ------- | ---------------------- | ---------------------------------------------------------------- |
-| [Mycosis](https://www.wowhead.com/forever/spell=1258971)         | Debuff 1258971           | 1258971 |                        | Who carries it                                                   |
-| [Putrefaction](https://www.wowhead.com/forever/spell=1258974)    | Aura 1258974 of an enemy |         |                        | Only in the journal                                              |
-| [Spore Explosion](https://www.wowhead.com/forever/spell=1315458) | Cast 1315458             | 1315458 | Everybody              | Circle with a radius of 5 yards around the enemy<br>Who gets hit |
-| [Rotting Breath](https://www.wowhead.com/forever/spell=1258572)  | Cast 1258572             | 1258572 | Everybody but the tank | Who gets hit                                                     |
-| [Putrid Strike](https://www.wowhead.com/forever/spell=1258277)   | Cast 1258277             | 1258277 |                        | Only in the journal                                              |
+| Mechanic                                                         | In the log               | Hits    | Who can avoid it                 | In the replay                                                    |
+| ---------------------------------------------------------------- | ------------------------ | ------- | -------------------------------- | ---------------------------------------------------------------- |
+| [Mycosis](https://www.wowhead.com/forever/spell=1258971)         | Debuff 1258971           | 1258971 |                                  | Who carries it                                                   |
+| [Putrefaction](https://www.wowhead.com/forever/spell=1258974)    | Aura 1258974 of an enemy |         |                                  | Only in the journal                                              |
+| [Spore Explosion](https://www.wowhead.com/forever/spell=1315458) | Cast 1315458             | 1315458 | Everybody                        | Circle with a radius of 5 yards around the enemy<br>Who gets hit |
+| [Rotting Breath](https://www.wowhead.com/forever/spell=1258572)  | Cast 1258572             | 1258572 | Everybody but the enemy's target | Who gets hit                                                     |
+| [Putrid Strike](https://www.wowhead.com/forever/spell=1258277)   | Cast 1258277             | 1258277 |                                  | Only in the journal                                              |
 
 | Phase        | Starts when                          |
 | ------------ | ------------------------------------ |
@@ -409,18 +409,18 @@ Everybody can also avoid the melee attacks of any creature 270765, 264135 or 256
 
 Encounter 3343, from [tracker-stillwind.ts](../src/app/mechanics/hyjal-summit/tracker-stillwind.ts).
 
-| Mechanic                                                        | In the log                    | Hits    | Who can avoid it       | In the replay                                                            |
-| --------------------------------------------------------------- | ----------------------------- | ------- | ---------------------- | ------------------------------------------------------------------------ |
-| [Multi-Shot](https://www.wowhead.com/forever/spell=1288961)     | Cast 1288961, goes on for 4 s | 1289053 | Everybody              | Cone of 37 yards in front of the enemy, 30° to each side<br>Who gets hit |
-| [Burning Blade](https://www.wowhead.com/forever/spell=1294269)  | Only its hits                 | 1294269 | Everybody but the tank | Who gets hit                                                             |
-| [Serrated Barb](https://www.wowhead.com/forever/spell=1287976)  | Debuff 1287976                | 1287976 |                        | Who carries it                                                           |
-| [Freezing Arrow](https://www.wowhead.com/forever/spell=1288850) | Cast 1288850                  | 1288847 |                        | Only in the journal                                                      |
-| [Freezing Trap](https://www.wowhead.com/forever/spell=1294353)  | Only its hits                 | 1294353 | Everybody              | Who gets hit                                                             |
-| [Howling Wind](https://www.wowhead.com/forever/spell=1285990)   | Cast 1285990                  |         |                        | Only in the journal                                                      |
-| [Chilling Blade](https://www.wowhead.com/forever/spell=1294273) | Debuff 1294273                | 1294273 |                        | Who carries it                                                           |
-| [Pierce Armor](https://www.wowhead.com/forever/spell=1288908)   | Debuff 1288908                | 1288908 |                        | Who carries it                                                           |
-| [Enrage](https://www.wowhead.com/forever/spell=1288972)         | Aura 1288972 of an enemy      |         |                        | Only in the journal                                                      |
-| [Berserk](https://www.wowhead.com/forever/spell=1289125)        | Aura 1289125 of an enemy      |         |                        | Only in the journal                                                      |
+| Mechanic                                                        | In the log                    | Hits    | Who can avoid it                 | In the replay                                                            |
+| --------------------------------------------------------------- | ----------------------------- | ------- | -------------------------------- | ------------------------------------------------------------------------ |
+| [Multi-Shot](https://www.wowhead.com/forever/spell=1288961)     | Cast 1288961, goes on for 4 s | 1289053 | Everybody                        | Cone of 37 yards in front of the enemy, 30° to each side<br>Who gets hit |
+| [Burning Blade](https://www.wowhead.com/forever/spell=1294269)  | Only its hits                 | 1294269 | Everybody but the enemy's target | Who gets hit                                                             |
+| [Serrated Barb](https://www.wowhead.com/forever/spell=1287976)  | Debuff 1287976                | 1287976 |                                  | Who carries it                                                           |
+| [Freezing Arrow](https://www.wowhead.com/forever/spell=1288850) | Cast 1288850                  | 1288847 |                                  | Only in the journal                                                      |
+| [Freezing Trap](https://www.wowhead.com/forever/spell=1294353)  | Only its hits                 | 1294353 | Everybody                        | Who gets hit                                                             |
+| [Howling Wind](https://www.wowhead.com/forever/spell=1285990)   | Cast 1285990                  |         |                                  | Only in the journal                                                      |
+| [Chilling Blade](https://www.wowhead.com/forever/spell=1294273) | Debuff 1294273                | 1294273 |                                  | Who carries it                                                           |
+| [Pierce Armor](https://www.wowhead.com/forever/spell=1288908)   | Debuff 1288908                | 1288908 |                                  | Who carries it                                                           |
+| [Enrage](https://www.wowhead.com/forever/spell=1288972)         | Aura 1288972 of an enemy      |         |                                  | Only in the journal                                                      |
+| [Berserk](https://www.wowhead.com/forever/spell=1289125)        | Aura 1289125 of an enemy      |         |                                  | Only in the journal                                                      |
 
 | Phase | Starts when                |
 | ----- | -------------------------- |
@@ -453,17 +453,17 @@ Encounter 3349, from [wild-king.ts](../src/app/mechanics/hyjal-summit/wild-king.
 
 Encounter 1084, from [onyxia.ts](../src/app/mechanics/onyxias-lair/onyxia.ts). No log has confirmed it yet.
 
-| Mechanic                                                          | In the log                     | Hits                                                                                                                                                | Who can avoid it       | In the replay                  |
-| ----------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ |
-| [Flame Breath](https://www.wowhead.com/forever/spell=18435)       | Cast 18435                     | 18435                                                                                                                                               | Everybody but the tank | Who gets hit                   |
-| [Wing Buffet](https://www.wowhead.com/forever/spell=18500)        | Cast 18500                     | 18500                                                                                                                                               | Everybody but the tank | Who gets hit                   |
-| [Cleave](https://www.wowhead.com/forever/spell=19983)             | Only its hits                  | 19983                                                                                                                                               | Everybody but the tank | Who gets hit                   |
-| [Tail Sweep](https://www.wowhead.com/forever/spell=15847)         | Only its hits                  | 15847                                                                                                                                               | Everybody              | Who gets hit                   |
-| [Fireball](https://www.wowhead.com/forever/spell=18392)           | Cast 18392                     | 18392                                                                                                                                               |                        | Only in the journal            |
-| [Breath](https://www.wowhead.com/forever/spell=1297517)           | Cast 1297517                   | 17086 to 17095, 17097, 18351 to 18361, 18564 to 18576, 18578 to 18607, 18609, 18611 to 18628, 21131 to 21133, 21135 to 21139, 22267, 22268, 1297588 | Everybody              | Who gets hit                   |
-| [Engulfing Flames](https://www.wowhead.com/forever/spell=1297589) | Debuff 1297589                 | 1297589                                                                                                                                             | Everybody              | Who carries it<br>Who gets hit |
-| [Heated Ground](https://www.wowhead.com/forever/spell=22191)      | Only its hits                  | 22191 to 22202                                                                                                                                      | Everybody              | Who gets hit                   |
-| [Bellowing Roar](https://www.wowhead.com/forever/spell=22686)     | Cast 22686                     |                                                                                                                                                     |                        | Only in the journal            |
-| [Lava Eruption](https://www.wowhead.com/forever/spell=1297431)    | Only its hits                  | 1297431                                                                                                                                             | Everybody              | Who gets hit                   |
-| [Blast Nova](https://www.wowhead.com/forever/spell=1298428)       | Cast 1298428                   | 1298428                                                                                                                                             | Everybody              | Who gets hit                   |
-| [Ignite Weapon](https://www.wowhead.com/forever/spell=1298437)    | Cast 1298437, goes on for 10 s | 1298438                                                                                                                                             |                        | Only in the journal            |
+| Mechanic                                                          | In the log                     | Hits                                                                                                                                                | Who can avoid it                 | In the replay                  |
+| ----------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------ |
+| [Flame Breath](https://www.wowhead.com/forever/spell=18435)       | Cast 18435                     | 18435                                                                                                                                               | Everybody but the enemy's target | Who gets hit                   |
+| [Wing Buffet](https://www.wowhead.com/forever/spell=18500)        | Cast 18500                     | 18500                                                                                                                                               | Everybody but the enemy's target | Who gets hit                   |
+| [Cleave](https://www.wowhead.com/forever/spell=19983)             | Only its hits                  | 19983                                                                                                                                               | Everybody but the enemy's target | Who gets hit                   |
+| [Tail Sweep](https://www.wowhead.com/forever/spell=15847)         | Only its hits                  | 15847                                                                                                                                               | Everybody                        | Who gets hit                   |
+| [Fireball](https://www.wowhead.com/forever/spell=18392)           | Cast 18392                     | 18392                                                                                                                                               |                                  | Only in the journal            |
+| [Breath](https://www.wowhead.com/forever/spell=1297517)           | Cast 1297517                   | 17086 to 17095, 17097, 18351 to 18361, 18564 to 18576, 18578 to 18607, 18609, 18611 to 18628, 21131 to 21133, 21135 to 21139, 22267, 22268, 1297588 | Everybody                        | Who gets hit                   |
+| [Engulfing Flames](https://www.wowhead.com/forever/spell=1297589) | Debuff 1297589                 | 1297589                                                                                                                                             | Everybody                        | Who carries it<br>Who gets hit |
+| [Heated Ground](https://www.wowhead.com/forever/spell=22191)      | Only its hits                  | 22191 to 22202                                                                                                                                      | Everybody                        | Who gets hit                   |
+| [Bellowing Roar](https://www.wowhead.com/forever/spell=22686)     | Cast 22686                     |                                                                                                                                                     |                                  | Only in the journal            |
+| [Lava Eruption](https://www.wowhead.com/forever/spell=1297431)    | Only its hits                  | 1297431                                                                                                                                             | Everybody                        | Who gets hit                   |
+| [Blast Nova](https://www.wowhead.com/forever/spell=1298428)       | Cast 1298428                   | 1298428                                                                                                                                             | Everybody                        | Who gets hit                   |
+| [Ignite Weapon](https://www.wowhead.com/forever/spell=1298437)    | Cast 1298437, goes on for 10 s | 1298438                                                                                                                                             |                                  | Only in the journal            |

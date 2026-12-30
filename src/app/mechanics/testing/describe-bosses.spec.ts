@@ -122,7 +122,9 @@ describe('describeBosses', () => {
 
   it('tells who can avoid the hits', () => {
     expect(describeMechanic({ avoidableBy: 'all' }).avoidableBy).toBe('Everybody');
-    expect(describeMechanic({ avoidableBy: 'others' }).avoidableBy).toBe('Everybody but the tank');
+    expect(describeMechanic({ avoidableBy: 'others' }).avoidableBy).toBe(
+      "Everybody but the enemy's target",
+    );
     expect(describeMechanic({ hits: [911] }).avoidableBy).toBe('');
   });
 
