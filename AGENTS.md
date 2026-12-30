@@ -6,7 +6,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
 - Test data must be invented or anonymized.
-- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exceptions are the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon, and the name of the icon of a spell or a class, which loads its picture from there. Never send anything else with them, such as a cookie or the address of the page.
+- Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exceptions are the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon, and the name of the icon of a spell or a class, which loads its picture from there. Never send anything else with them, such as a cookie or the address of the page. Google Analytics gets no log content at all: see [Analytics](#analytics).
 - Never add Blizzard artwork or other game files to the repository. The icons of spells and classes come from Wowhead when a visitor needs them. The only exception is the pictures of the README in `docs/`, which show the site with these icons.
 
 ## Workflow
@@ -65,6 +65,14 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 - `src/app/class-icon/` shows the icon of the game from Wowhead, and our own drawing of each class until it is there or without Wowhead.
 - Show an icon with `<app-class-icon>`, next to the name of the player. The icon is hidden from screen readers, so the name of the class has to be there as text.
+
+## Analytics
+
+- `src/app/analytics/` counts visits with Google Analytics, but only after the visitor allowed it. Before that, or after a no, the browser must not contact Google.
+- Of a page, Google only gets the fixed name that its route has as `countedAs`. It also gets the site that the visitor came from, without the page there, and what its script tells about the browser. Never send the address or the title of a page, because they have the start of a log, the GUIDs of players and the names of bosses.
+- The script of Google can report the address of its page on its own, whatever the site tells it. So it runs in the hidden frame `public/analytics.html`, whose address never changes. Never load it in the page itself. The frame is no barrier, because it has to belong to the site to have cookies.
+- The tests only have a stand-in for the script of Google. After a change to what the site tells it, also try the real script with the real ID: it must report each page once, name its cookies `foreverlogs_ga`, and leave none after a no. Catch its reports, so that they do not count.
+- To say no must stay as easy as to say yes, and the guide must let the visitor change the answer. If Google gets anything new, the guide has to tell that.
 
 ## Rooms
 

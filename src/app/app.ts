@@ -1,11 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { version } from '../../package.json';
+import { ConsentQuestion } from './analytics/consent-question';
+import { PageCounter } from './analytics/page-counter';
 import { ThemePicker } from './theme/theme-picker';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemePicker],
+  imports: [ConsentQuestion, RouterLink, RouterLinkActive, RouterOutlet, ThemePicker],
   template: `
     <!-- A button, because the router would open a link to #main as a page. -->
     <button type="button" class="skip visually-hidden" (click)="main.focus()">
@@ -33,6 +35,7 @@ import { ThemePicker } from './theme/theme-picker';
         <app-theme-picker />
       </div>
     </header>
+    <app-consent-question (answered)="main.focus()" />
     <main #main tabindex="-1">
       <router-outlet (activate)="focusNewPage(main)" />
     </main>
@@ -41,7 +44,7 @@ import { ThemePicker } from './theme/theme-picker';
     :host {
       display: grid;
       /* Without the 0, wide content in a page would make the whole site wider than the screen. */
-      grid-template: auto 1fr / minmax(0, 1fr);
+      grid-template: auto auto 1fr / minmax(0, 1fr);
       min-height: 100dvh;
     }
     .skip {
@@ -111,6 +114,11 @@ export class App {
   protected readonly version = version;
   /** What is new in this version. CI publishes it together with the site. */
   protected readonly release = `https://github.com/b4prog/ForeverLogs/releases/tag/v${version}`;
+
+  constructor() {
+    // It follows the router from the start, and nothing else needs it.
+    inject(PageCounter);
+  }
 
   /** Moves the focus to the page that a link opened. Without this, it would stay on the link. */
   protected focusNewPage(main: HTMLElement): void {
