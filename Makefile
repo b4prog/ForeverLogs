@@ -11,6 +11,9 @@ LOGS ?= WoWCombatLog
 # The boss for `make boss-spells`, by the number that the logs have for it.
 BOSS ?=
 
+# How much `make version` raises the version: patch, minor or major.
+PART ?=
+
 .PHONY: help
 help: ## List the available tasks
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -73,6 +76,12 @@ boss-list-check: $(MODULES) ## Report if the list of the bosses is out of date
 
 .PHONY: check
 check: format-check boss-list-check lint test build test-browser ## Run everything that CI runs
+
+# Only the version changes, so nothing has to be installed again.
+.PHONY: version
+version: $(MODULES) ## Raise the version of the app by PART=patch, minor or major
+	npm version "$(PART)" --no-git-tag-version
+	@touch $(MODULES)
 
 .PHONY: check-logs
 check-logs: ## List the tries in your own logs and report problems
