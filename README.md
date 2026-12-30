@@ -95,7 +95,7 @@ The site shows the icon of the class next to the name of a player. As with the s
 
 ### Visitor count
 
-The site asks each visitor whether it may count their visits with Google Analytics. Until they allow it, their browser does not contact Google. After that, Google gets the kind of each page that they open, such as `fight`, and never its address, because that can have the start of a log and the IDs of players. The script of Google runs in a hidden frame, where it cannot see that address either. Visitors can change their answer in the guide.
+The site asks each visitor whether it may count their visits with Google Analytics. Until they allow it, their browser does not contact Google. After that, Google gets the kind of each page that they open, such as `fight`, and never its address, because that can have the start of a log and the IDs of players. The script of Google runs in a hidden frame with an address of its own, so that it does not report that of the page by itself. Google also gets the site that the visitor came from, and what its script tells about the browser. Visitors can change their answer in the guide.
 
 `src/app/analytics/google-analytics-id.ts` has the measurement ID of the site. If you publish a copy of the site, put your own there, or leave it empty: then the site neither counts nor asks. `make start` never counts.
 

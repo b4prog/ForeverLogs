@@ -69,3 +69,22 @@ test('counts visits only with permission, and tells Google nothing about a log',
     expect(requests).toHaveLength(1);
   });
 });
+
+test('forgets the visitor after a no, also if the frame did not load', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', ({ message }) => errors.push(message));
+  const { hostname: domain, pathname: path } = new URL(baseURL ?? '');
+  await context.addCookies([{ name: 'foreverlogs_ga', value: '1', domain, path }]);
+  await page.route('**/analytics.html', (route) => route.abort());
+  await page.goto('#/guide');
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect.poll(() => page.frames().length).toBe(2);
+  await page.getByRole('button', { name: 'Stop counting my visits' }).click();
+  await expect.poll(() => page.frames().length).toBe(1);
+  expect(await context.cookies()).toEqual([]);
+  expect(errors).toEqual([]);
+});

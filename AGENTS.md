@@ -69,8 +69,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 ## Analytics
 
 - `src/app/analytics/` counts visits with Google Analytics, but only after the visitor allowed it. Before that, or after a no, the browser must not contact Google.
-- Google only gets the fixed name that each route has as `countedAs`. Never send the address or the title of a page, because they have the start of a log, the GUIDs of players and the names of bosses.
-- The script of Google can report the address of its page on its own, whatever the site tells it. So it runs in the hidden frame `public/analytics.html`. Never load it in the page itself.
+- Of a page, Google only gets the fixed name that its route has as `countedAs`. It also gets the site that the visitor came from, without the page there, and what its script tells about the browser. Never send the address or the title of a page, because they have the start of a log, the GUIDs of players and the names of bosses.
+- The script of Google can report the address of its page on its own, whatever the site tells it. So it runs in the hidden frame `public/analytics.html`, whose address never changes. Never load it in the page itself. The frame is no barrier, because it has to belong to the site to have cookies.
 - The tests only have a stand-in for the script of Google. After a change to what the site tells it, also try the real script with the real ID: it must report each page once, name its cookies `foreverlogs_ga`, and leave none after a no. Catch its reports, so that they do not count.
 - To say no must stay as easy as to say yes, and the guide must let the visitor change the answer. If Google gets anything new, the guide has to tell that.
 

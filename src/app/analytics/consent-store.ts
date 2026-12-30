@@ -14,9 +14,11 @@ export class ConsentStore {
 
   constructor() {
     const view = inject(DOCUMENT).defaultView;
-    // The visitor changed the answer in another tab.
-    const follow = () => {
-      this.answered.set(read());
+    // The visitor changed the answer in another tab, or deleted everything there, which has no key.
+    const follow = ({ key }: StorageEvent) => {
+      if (key === STORAGE_KEY || key === null) {
+        this.answered.set(read());
+      }
     };
     view?.addEventListener('storage', follow);
     inject(DestroyRef).onDestroy(() => view?.removeEventListener('storage', follow));
@@ -42,6 +44,15 @@ function save(consent: Consent): void {
   try {
     localStorage.setItem(STORAGE_KEY, consent);
   } catch {
-    // The browser blocks storage: the answer lasts until the page is closed.
+    // The answer lasts until the page is closed. An older one must not come back then, such as a yes after a no.
+    forget();
+  }
+}
+
+function forget(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // The browser blocks storage, so there is no older answer either.
   }
 }

@@ -18,6 +18,7 @@ describe('Analytics', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     document.querySelectorAll('iframe').forEach((frame) => {
       frame.remove();
     });
@@ -56,15 +57,18 @@ describe('Analytics', () => {
         commands
           .filter(([command, name]) => command === 'event' && name === 'page_view')
           .map(([, , view]) => (view as { page_title: string }).page_title),
-      /** Does what the browser does once it has `analytics.html`. jsdom leaves the frame empty. */
-      loadFrame() {
+      /** Does what the browser does once it has read `analytics.html`. jsdom leaves the frame empty. */
+      readFrame() {
         const frame = findFrame();
         frame?.contentDocument?.replaceChildren(document.createElement('html'));
         frame?.contentDocument?.documentElement.append(document.createElement('head'));
         Object.assign(frame?.contentWindow ?? {}, {
           gtag: (...command: unknown[]) => commands.push(command),
         });
-        frame?.dispatchEvent(new Event('load'));
+      },
+      loadFrame() {
+        this.readFrame();
+        findFrame()?.dispatchEvent(new Event('load'));
       },
       async press(name: string) {
         const buttons = [...page.querySelectorAll('button')];
@@ -158,6 +162,29 @@ describe('Analytics', () => {
     expect(site.counted()).toEqual(['home', 'guide', 'fight', 'fight', 'log']);
   });
 
+  it('sends no page before the settings, also if the visitor is faster than the frame', async () => {
+    const site = await open({ answer: 'allowed' });
+    site.readFrame();
+    await site.goTo('/guide');
+    expect(site.commands).toEqual([]);
+    site.loadFrame();
+    const names = site.commands.map(([command]) => command);
+    expect(names).toEqual(['consent', 'set', 'js', 'event', 'event']);
+    expect(site.counted()).toEqual(['home', 'guide']);
+  });
+
+  it.each([
+    ['https://www.example.com/raids/42?player=Ilvara#deaths', 'https://www.example.com/'],
+    ['android-app://com.example.chat/', 'android-app://com.example.chat/'],
+    ['', ''],
+    ['no address', ''],
+  ])('tells Google only the site that the visitor came from: %s', async (referrer, sent) => {
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+    const site = await open({ answer: 'allowed' });
+    site.loadFrame();
+    expect(site.commands.at(-1)?.at(-1)).toHaveProperty('page_referrer', sent);
+  });
+
   it('tells Google nothing about a log', async () => {
     const site = await open({ answer: 'allowed', url: FIGHT });
     site.loadFrame();
@@ -191,6 +218,19 @@ describe('Analytics', () => {
     expect(site.findFrame()).toBeNull();
     await site.goTo('/guide');
     expect(site.counted()).toEqual(['home']);
+  });
+
+  it('keeps a no that the browser cannot store, also when another tab stores something else', async () => {
+    const site = await open({ answer: 'allowed', url: '/guide' });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('The storage is full', 'QuotaExceededError');
+    });
+    await site.press('Stop counting my visits');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue('allowed');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'foreverlogs.theme' }));
+    await site.goTo('/');
+    expect(site.findFrame()).toBeNull();
   });
 
   it('keeps working if the frame did not load', async () => {
