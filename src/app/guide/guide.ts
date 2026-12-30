@@ -1,9 +1,10 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ConsentSetting } from '../analytics/consent-setting';
 
 @Component({
   selector: 'app-guide',
-  imports: [RouterLink],
+  imports: [ConsentSetting, RouterLink],
   template: `
     <h1>Record a combat log</h1>
     <p class="lead">
@@ -118,15 +119,16 @@ import { RouterLink } from '@angular/router';
       browser can delete them if you do not visit this site for a while, so keep the files too.
     </p>
     <p>
-      Only the icons of the spells and the classes come from another site, Wowhead. As with any
-      picture on the web, Wowhead sees your internet address and which icons your browser loads. For
-      a new spell, it also gets the number that the game gave to that spell. It never gets your log,
-      a character name or the page that you look at.
+      The icons of the spells and the classes come from another site, Wowhead. As with any picture
+      on the web, Wowhead sees your internet address and which icons your browser loads. For a new
+      spell, it also gets the number that the game gave to that spell. It never gets your log, a
+      character name or the page that you look at.
     </p>
     <p>
       A combat log contains the character names of everyone in the raid. Keep that in mind if you
       share the file.
     </p>
+    <app-consent-setting />
   `,
   styles: `
     p {
