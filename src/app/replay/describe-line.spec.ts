@@ -1,5 +1,5 @@
 import type { Player } from '../combat-log/fight';
-import type { HealthChange } from '../combat-log/find-deaths';
+import type { Death, HealthChange } from '../combat-log/find-deaths';
 import { BOSS } from '../combat-log/testing/invented-log';
 import { inventSpell } from '../combat-log/testing/invented-spell';
 import type { MechanicLine } from '../mechanics/find-journal';
@@ -30,6 +30,10 @@ describe('describeLine', () => {
     return { kind: 'damage', time: 0, amount: 1000, ...fields } as HealthChange;
   }
 
+  function die(...players: string[]): Death[] {
+    return players.map((player) => ({ time: 0, player, killingBlow: change({}), recap: [] }));
+  }
+
   it('has only the name of a mechanic that did nothing to anybody', () => {
     expect(tell({})).toEqual(['', '']);
   });
@@ -50,7 +54,7 @@ describe('describeLine', () => {
       '',
     ]);
     // One of them came back and died again.
-    expect(tell({ killed: [...NAMES, 'Bram'] })).toEqual([
+    expect(tell({ killed: die(...NAMES, 'Bram') })).toEqual([
       '',
       'killed 4 players (Arvendel, Bram (2 times), Corwin and Dorian)',
     ]);
@@ -63,7 +67,7 @@ describe('describeLine', () => {
       kind: 'death' as const,
       time: 0,
       killingBlow: change({}),
-      killed: [...duo.keys()],
+      killed: die(...duo.keys()),
     };
     expect(write(describeLine(line, duo).cost)).toBe('killed Arvendel and Bram');
   });
@@ -73,7 +77,7 @@ describe('describeLine', () => {
     const { cost } = describeLine(
       {
         ...{ kind: 'death', time: 0, killingBlow: change({}) },
-        killed: ['Bram', 'Ilvara', 'Ilvara'],
+        killed: die('Bram', 'Ilvara', 'Ilvara'),
       },
       new Map([...PLAYERS, ['Ilvara', mage]]),
     );
@@ -87,16 +91,19 @@ describe('describeLine', () => {
   });
 
   it('tells whom it killed, and who only died with it', () => {
-    expect(tell({ killed: ['Bram'] })).toEqual(['', 'killed Bram']);
-    expect(tell({ diedWithIt: ['Bram', 'Corwin'] })).toEqual(['', 'Bram and Corwin died with it']);
-    expect(tell({ killed: ['Bram', 'Dorian'], diedWithIt: ['Corwin'] })).toEqual([
+    expect(tell({ killed: die('Bram') })).toEqual(['', 'killed Bram']);
+    expect(tell({ diedWithIt: die('Bram', 'Corwin') })).toEqual([
+      '',
+      'Bram and Corwin died with it',
+    ]);
+    expect(tell({ killed: die('Bram', 'Dorian'), diedWithIt: die('Corwin') })).toEqual([
       '',
       'killed Bram and Dorian, and Corwin died with it',
     ]);
   });
 
   it('tells how often somebody died who came back', () => {
-    expect(tell({ killed: ['Bram', 'Corwin', 'Bram'] })).toEqual([
+    expect(tell({ killed: die('Bram', 'Corwin', 'Bram') })).toEqual([
       '',
       'killed Bram (2 times) and Corwin',
     ]);
@@ -110,7 +117,7 @@ describe('describeLine', () => {
     const source = { guid: BOSS, name: 'Frost Warden', flags: 0xa48, raidFlags: 0 };
     const tellDeath = (fields: Partial<HealthChange>) =>
       describeLine(
-        { kind: 'death', time: 0, killingBlow: change(fields), killed: ['Bram', 'Corwin'] },
+        { kind: 'death', time: 0, killingBlow: change(fields), killed: die('Bram', 'Corwin') },
         PLAYERS,
       );
     expect(tellDeath({ source, spell: BOMB })).toEqual({

@@ -1,5 +1,46 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import {
+  at,
+  BOSS,
+  combatantInfo,
+  death,
+  hit,
+  START,
+  unit,
+  WIPE,
+} from '../src/app/combat-log/testing/invented-log';
+import {
+  DRUID,
+  FIRE_MAGE,
+  FROST_MAGE,
+  guidOf,
+  HUNTER,
+  PALADIN,
+  PRIEST,
+  ROGUE,
+  SHAMAN,
+  TANK,
+  WARLOCK,
+  writeFile,
+} from './invented-raid';
 import { openReplay } from './open-replay';
+
+const RAID = [TANK, ROGUE, FIRE_MAGE, PALADIN, PRIEST, FROST_MAGE, WARLOCK, HUNTER, DRUID, SHAMAN];
+
+/** Each player dies of another spell: the first five from time to time, and the others one soon after the other. */
+const WIPE_FILE = writeFile('WoWCombatLog-122426_220000.txt', 'ZONE_CHANGE,3052,"The Deeps",243', [
+  at(60, START),
+  ...RAID.map((player) => at(60, combatantInfo(guidOf(player.unit), player.specializationId))),
+  ...RAID.flatMap((player, index) => {
+    const second = index < 5 ? 80 + 20 * index : 180 + index;
+    const attack = { spell: `${(990 + index).toString()},"Endless Winter",16` };
+    return [
+      at(second, hit(unit(BOSS), player.unit, { health: 0 }, attack)),
+      at(second, death(player.unit)),
+    ];
+  }),
+  at(200, WIPE),
+]);
 
 /** The time of the marked line, and whether the visitor sees all of it. */
 function readMark(page: Page): Promise<string> {
@@ -9,6 +50,16 @@ function readMark(page: Page): Promise<string> {
     const isSeen = seen && place && place.top > seen.top - 1 && place.bottom < seen.bottom + 1;
     return [line?.querySelector('button')?.textContent.trim(), isSeen ? 'seen' : 'gone'].join(' ');
   });
+}
+
+/** The edges of something on the page. */
+async function measure(locator: Locator) {
+  const { x, y, width, height } = await locator.evaluate((element) => {
+    const { width, height, x, y } = element.getBoundingClientRect();
+    return { x: x + window.scrollX, y: y + window.scrollY, width, height };
+  });
+  const [left, right, top, bottom] = [x, x + width, y, y + height].map(Math.round);
+  return { left, right, top, bottom };
 }
 
 test('keeps what just happened in sight, unless somebody scrolls the journal while the replay plays', async ({
@@ -83,15 +134,6 @@ test('has a place for the raid and the journal in every window', async ({ page }
     ...['.stage', 'app-raid-list', 'app-journal-list', 'app-output-list'],
   ].map((selector) => page.locator(selector)) as [Locator, Locator, Locator, Locator];
   const box = page.locator('app-journal-list .box');
-  /** The edges of something on the page. */
-  const measure = async (locator: Locator) => {
-    const { x, y, width, height } = await locator.evaluate((element) => {
-      const { width, height, x, y } = element.getBoundingClientRect();
-      return { x: x + window.scrollX, y: y + window.scrollY, width, height };
-    });
-    const [left, right, top, bottom] = [x, x + width, y, y + height].map(Math.round);
-    return { left, right, top, bottom };
-  };
   const isScrollable = () =>
     box.evaluate(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight);
   await page.setViewportSize({ width: 1100, height: 700 });
@@ -139,4 +181,21 @@ test('has a place for the raid and the journal in every window', async ({ page }
     expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
+});
+
+test('tells what cost lives above the journal, without taking the place of its lines', async ({
+  page,
+}) => {
+  const journal = page.locator('app-journal-list');
+  const [text, box] = [journal.locator('app-wipe-text'), journal.locator('.box')];
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await openReplay(page, 0, WIPE_FILE);
+  await expect(text).toContainText('these cost 5 lives');
+  const lines = await measure(box);
+  expect(lines.bottom).toBe((lines.top ?? NaN) + 240);
+  // Below the lines, there is only the padding of the panel.
+  expect((await measure(journal)).bottom).toBe((lines.bottom ?? NaN) + 17);
+  await page.setViewportSize({ width: 320, height: 800 });
+  // All names together are longer than a line.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

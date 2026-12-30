@@ -1,4 +1,5 @@
 import type { Player } from '../combat-log/fight';
+import type { Death } from '../combat-log/find-deaths';
 import { nameCause, spellOf } from '../fight/describe-change';
 import { classColor, namePlayer } from '../fight/name-player';
 import type { JournalLine } from '../mechanics/find-journal';
@@ -10,7 +11,7 @@ const MAX_UNCOUNTED = 3;
 const NAME_LIST = new Intl.ListFormat('en-GB');
 
 /** By GUID. */
-type Players = ReadonlyMap<string, Player>;
+export type Players = ReadonlyMap<string, Player>;
 
 /** A part of a text: the name of a player, or the words between names. */
 export interface TextPart {
@@ -32,11 +33,11 @@ export interface LineTexts {
 }
 
 export function describeLine(line: JournalLine, players: Players): LineTexts {
-  const killed = tellAbout({ killed: line.killed }, players);
+  const killed = tellAbout({ killed: line.killed.map(playerOf) }, players);
   switch (line.kind) {
     case 'mechanic': {
       const { spell, carriers, hit, interruptedBy, diedWithIt } = line;
-      const others = nameAll(diedWithIt, players);
+      const others = nameAll(diedWithIt.map(playerOf), players);
       return {
         spellId: spell.id,
         title: spell.name,
@@ -54,6 +55,10 @@ export function describeLine(line: JournalLine, players: Players): LineTexts {
     default:
       return assertNever(line);
   }
+}
+
+function playerOf({ player }: Death): string {
+  return player;
 }
 
 /** Puts words before the names of players. Leaves out the words that are about nobody. */

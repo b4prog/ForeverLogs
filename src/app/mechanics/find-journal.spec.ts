@@ -19,7 +19,7 @@ import {
   WARLOCK,
   WIPE,
 } from '../combat-log/testing/invented-log';
-import type { HealthChange } from '../combat-log/find-deaths';
+import type { Death, HealthChange } from '../combat-log/find-deaths';
 import { readFight } from '../combat-log/testing/read-fight';
 import { findJournal, type JournalLine } from './find-journal';
 import { findOccurrences } from './find-occurrences';
@@ -108,13 +108,17 @@ describe('findJournal', () => {
       on: isMechanic ? line.carriers : [],
       hit: isMechanic ? line.hit : [],
       stopped: isMechanic ? line.interruptedBy : [],
-      killed,
-      with: isMechanic ? line.diedWithIt : [],
+      killed: killed.map(playerOf),
+      with: isMechanic ? line.diedWithIt.map(playerOf) : [],
     };
     const texts = Object.entries(parts)
       .filter(([, players]) => players.length > 0)
       .map(([name, players]) => [name, ...players.map((guid) => NAMES.get(guid))].join(' '));
     return [time / 1000, `${cause}${isMechanic ? '' : '!'}`, ...texts].join(', ');
+  }
+
+  function playerOf({ player }: Death): string {
+    return player;
   }
 
   function nameBlow({ kind, spell, environment }: HealthChange): string {
@@ -350,6 +354,19 @@ describe('findJournal', () => {
       '10, Mark, on mage',
       '22.12, Attack!, killed mage',
     ]);
+  });
+
+  it('knows which mechanic killed somebody so late, but not if they only carried it', () => {
+    const name = (lines: string[]) =>
+      tell(lines).flatMap((chapter) =>
+        chapter.lines
+          .filter((line) => line.kind === 'death')
+          .map(({ killer }) => [killer?.mechanic.name, killer?.spell.name]),
+      );
+    const marked = mark(110);
+    // The log calls the mark Arcane Intellect, and what kills has another name.
+    expect(name([marked, ...kill(122.1, MARK_HIT)])).toEqual([['Mark', 'Arcane Intellect']]);
+    expect(name([marked, ...kill(122.1, 990)])).toEqual([[undefined, undefined]]);
   });
 
   it('puts deaths of the same into one line if they are close to each other', () => {

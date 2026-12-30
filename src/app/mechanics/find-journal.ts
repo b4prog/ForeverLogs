@@ -31,7 +31,7 @@ export interface Chapter {
   lines: readonly JournalLine[];
 }
 
-/** Something that the journal tells. All players are GUIDs. */
+/** Something that the journal tells. All players are GUIDs, except those who died. */
 export type JournalLine = MechanicLine | DeathLine;
 
 /** A mechanic happened. */
@@ -48,10 +48,10 @@ export interface MechanicLine {
   hit: readonly string[];
   /** Who stopped the cast or the channel. */
   interruptedBy: readonly string[];
-  /** Whom it killed. Has a player twice who came back and died again. */
-  killed: readonly string[];
-  /** Who still carried it when something else killed them. */
-  diedWithIt: readonly string[];
+  /** Those whom it killed. Has a player twice who came back and died again. */
+  killed: readonly Death[];
+  /** Those who still carried it when something else killed them. */
+  diedWithIt: readonly Death[];
 }
 
 /** Players died, but of no mechanic, or so long after its start that it had to be another line. */
@@ -61,8 +61,10 @@ export interface DeathLine {
   time: number;
   /** What killed the first of them. The others died of the same. */
   killingBlow: HealthChange;
+  /** The mechanic that killed them so long after its start. Missing if they died of no mechanic. */
+  killer?: Pick<MechanicLine, 'mechanic' | 'spell'>;
   /** As in `MechanicLine`. */
-  killed: readonly string[];
+  killed: readonly Death[];
 }
 
 /** A line about a mechanic that still gets the deaths. */
@@ -93,7 +95,7 @@ export function findJournal(
   for (const death of deaths) {
     (findPlace(death, drafts) ?? rest).push(death);
   }
-  const lines = [...drafts.map(describeMechanic), ...describeDeaths(rest)].sort(
+  const lines = [...drafts.map(describeMechanic), ...describeDeaths(rest, drafts)].sort(
     (line, other) => line.time - other.time,
   );
   const parts = phases[0]?.from === 0 ? phases : [undefined, ...phases];
@@ -232,12 +234,17 @@ function splitByTime<Item extends { time: number; end?: number }>(
 /** Finds where a death belongs: to the mechanic that killed the player, or else to the last one that they got. */
 function findPlace(death: Death, drafts: readonly Draft[]): Death[] | undefined {
   const { time } = death.killingBlow;
-  const killer = drafts.find(({ hits }) => hits.some((hit) => isKilledBy(death, hit)));
+  const killer = findKiller(death, drafts);
   const draft = killer ?? findCarried(death.player, time, drafts);
   if (!draft || time - draft.time > MAX_LENGTH) {
     return undefined;
   }
   return killer ? draft.killed : draft.diedWithIt;
+}
+
+/** Finds the mechanic that killed a player, however long after its start. */
+function findKiller(death: Death, drafts: readonly Draft[]): Draft | undefined {
+  return drafts.find(({ hits }) => hits.some((hit) => isKilledBy(death, hit)));
 }
 
 /** Whether a hit was the killing blow. */
@@ -275,27 +282,34 @@ function describeMechanic(draft: Draft): MechanicLine {
     carriers,
     hit: hit.filter((player) => !carriers.includes(player)),
     interruptedBy: listOnce(starts.flatMap(({ interrupt }) => interrupt?.player ?? [])),
-    killed: killed.map(({ player }) => player),
-    diedWithIt: diedWithIt.map(({ player }) => player),
+    killed,
+    diedWithIt,
   };
 }
 
 /** Those who die of the same at about the same time share a line. */
-function describeDeaths(deaths: readonly Death[]): DeathLine[] {
+function describeDeaths(deaths: readonly Death[], drafts: readonly Draft[]): DeathLine[] {
   const blows = listOnce(deaths.map(identifyBlow));
   return blows
     .map((blow) => deaths.filter((death) => identifyBlow(death) === blow))
     .flatMap((others) => splitByTime(others, MAX_LENGTH))
-    .map((group) => ({
-      kind: 'death',
-      time: group[0].time,
-      killingBlow: group[0].killingBlow,
-      killed: group.map(({ player }) => player),
-    }));
+    .map((group) => {
+      const [first] = group;
+      const killer = findKiller(first, drafts);
+      return {
+        kind: 'death',
+        time: first.time,
+        killingBlow: first.killingBlow,
+        killer: killer && { mechanic: killer.mechanic, spell: killer.spell },
+        killed: group,
+      };
+    });
 }
 
 /** This is the same for two deaths by the same spell of the same player, or of creatures with the same name. */
-function identifyBlow({ killingBlow: { kind, spell, environment, source } }: Death): string {
+export function identifyBlow({
+  killingBlow: { kind, spell, environment, source },
+}: Pick<Death, 'killingBlow'>): string {
   const guid = source?.guid ?? '';
   const author = isPlayer(guid) ? guid : creatureId(guid);
   return [kind === 'unknown', spell?.id, environment, author].join(' ');

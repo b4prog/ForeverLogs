@@ -96,6 +96,13 @@ import { RouterLink } from '@angular/router';
           rest. If ForeverLogs does not know the boss yet, the journal only has the deaths.
         </p>
         <p>
+          For a wipe, the journal first sums up what cost lives, and how many. When a try is lost,
+          the raid often falls apart: at least half of it dies, each player within 15 seconds of the
+          one before. These deaths tell less about the wipe. So the journal only tells when that was
+          and what it started with, and then counts what cost lives before. Click on a name to go to
+          the first time that it cost a life.
+        </p>
+        <p>
           The button at the top of the raid or the journal minimizes it, which leaves more room for
           the other one. If you minimize both on a wide screen, the drawing becomes larger.
         </p>
