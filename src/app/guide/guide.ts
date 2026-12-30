@@ -80,11 +80,12 @@ import { RouterLink } from '@angular/router';
         </p>
         <p>
           The replay also shows what a boss does: the areas that hurt, who carries something, such
-          as a mark that leaves a pool on the ground, and who is hit by what the raid can avoid. The
-          signs are explained below the room, and each color stands for a kind of damage. Untick
-          <b>Show mechanics</b> to see only the raid. If the fight has phases, they are in the band
-          below the time slider, and the name of the current one is below the time. So far, all of
-          this works for nine bosses of Hyjal Summit, and most of the others only have the hits.
+          as a mark that leaves a pool on the ground, which enemy runs after whom, and who is hit by
+          what the raid can avoid. The signs are explained below the room, and each color stands for
+          a kind of damage. Untick <b>Show mechanics</b> to see only the raid. If the fight has
+          phases, they are in the band below the time slider, and the name of the current one is
+          below the time. So far, all of this works for every boss of Barrow Deeps and for nine
+          bosses of Hyjal Summit. The others only have the hits.
         </p>
         <p>
           The <b>Journal</b> of a replay tells what happened in the fight: what the boss did, whom

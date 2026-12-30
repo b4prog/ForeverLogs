@@ -2,7 +2,8 @@ import type { Fight } from '../combat-log/fight';
 import type { Step } from '../combat-log/find-auras';
 import type { Place } from '../combat-log/log-event';
 import type { Moment } from '../combat-log/track';
-import { isHitOf, type Occurrence } from '../mechanics/find-occurrences';
+import { isPlayer } from '../combat-log/unit';
+import { findAreaHits, type Occurrence } from '../mechanics/find-occurrences';
 import { findPlayerHits, isTold } from '../mechanics/find-player-hits';
 import type { KnownBoss, MechanicArea } from '../mechanics/mechanic';
 import { type AreaShape, drawArea, placeArea } from './draw-area';
@@ -17,9 +18,10 @@ const HIT_TIME = 1000;
 
 /**
  * A sign of the drawing: for an area that hurts whoever stands in it, for one that will do so in a moment, for
- * something that a player carries, and for a player whom something just hit.
+ * something that a player carries, for the enemy that it links the player with, and for a player whom something just
+ * hit.
  */
-export type MechanicSign = 'area' | 'comingArea' | 'carried' | 'hit';
+export type MechanicSign = 'area' | 'comingArea' | 'carried' | 'link' | 'hit';
 
 interface Mark {
   /** Always the same for the same thing. */
@@ -50,12 +52,19 @@ export interface CarriedMark extends Mark {
   position: number;
 }
 
+/** A line to the player who carries something. */
+export interface LinkMark extends Mark {
+  /** Where the enemy is that gave it. */
+  start: Mark['now'];
+}
+
 /** A player whom something just hit. There is only one for each player. */
 export type HitMark = Mark;
 
 /** What the drawing shows of the mechanics at one time. */
 export interface ShownMechanics {
   areas: readonly AreaMark[];
+  links: readonly LinkMark[];
   carried: readonly CarriedMark[];
   hits: readonly HitMark[];
 }
@@ -81,6 +90,8 @@ interface TimedArea extends Timed, Pick<AreaMark, 'id' | 'color' | 'shape' | 'sp
 
 interface TimedCarried extends Timed, Pick<CarriedMark, 'id' | 'color' | 'player' | 'spellId'> {
   steps: readonly Step[];
+  /** The enemy that the player is linked with. Missing if there is no line. */
+  linkedWith?: { guid: string; firstPlace?: Place };
 }
 
 interface TimedHit extends Timed, Pick<HitMark, 'color'> {
@@ -113,9 +124,13 @@ export class MechanicReplay {
 
   marksAt(time: number): ShownMechanics {
     const isThere = ({ from, to }: Timed) => from <= time && time < to;
+    const isAlive = (guid: string) => (this.replay.momentOf(guid, time)?.health ?? 0) > 0;
+    /** The log does not tell when a web disappears, for example, but nobody carries it after their death. */
+    const carried = this.carried.filter(isThere).filter(({ player }) => isAlive(player));
     return {
       areas: this.areas.filter(isThere).flatMap((area) => this.markArea(area, time)),
-      carried: this.markCarried(this.carried.filter(isThere), time),
+      links: carried.flatMap((one) => this.markLink(one, time)),
+      carried: this.markCarried(carried, time),
       hits: this.markHits(this.hits.filter(isThere), time),
     };
   }
@@ -134,6 +149,7 @@ export class MechanicReplay {
       ['area', areas.some(({ isActive }) => isActive)],
       ['comingArea', areas.some(({ isActive }) => !isActive)],
       ['carried', shown.some(({ carried }) => carried.length > 0)],
+      ['link', shown.some(({ links }) => links.length > 0)],
       ['hit', shown.some(({ hits }) => hits.length > 0)],
     ];
     return new Set(signs.flatMap(([sign, isThere]) => (isThere ? [sign] : [])));
@@ -149,6 +165,19 @@ export class MechanicReplay {
     }
     const isActive = time >= activeFrom;
     return [{ id, color, now, shape, transform: placeArea(area, now), isActive, spellId }];
+  }
+
+  /** Gives nothing without a line, or as long as the log does not tell where one of its ends is. */
+  private markLink({ id, color, player, linkedWith }: TimedCarried, time: number): LinkMark[] {
+    if (!linkedWith) {
+      return [];
+    }
+    const { guid, firstPlace } = linkedWith;
+    // The replay does not have a statue, for example, because nobody can hurt it.
+    const start =
+      this.replay.momentOf(guid, time) ?? (firstPlace && { ...firstPlace, isGuess: false });
+    const now = this.replay.momentOf(player, time);
+    return start && now ? [{ id, color, start, now }] : [];
   }
 
   private markCarried(carried: readonly TimedCarried[], time: number): CarriedMark[] {
@@ -203,9 +232,9 @@ function findAreas(occurrences: readonly Occurrence[], { mechanics }: KnownBoss)
 /** Finds the school of what hurts in each area, because the spell of the signal can have another one. */
 function findSchools(occurrences: readonly Occurrence[]): ReadonlyMap<MechanicArea, number> {
   return new Map(
-    occurrences.flatMap(({ mechanic: { areas = [] }, hits }) =>
-      areas.flatMap((area) =>
-        hits.filter((hit) => isHitOf(area, hit)).map(({ spell }) => [area, spell.school] as const),
+    occurrences.flatMap((occurrence) =>
+      (occurrence.mechanic.areas ?? []).flatMap((area) =>
+        findAreaHits(occurrence, area).map(({ spell }) => [area, spell.school] as const),
       ),
     ),
   );
@@ -220,15 +249,16 @@ function findTimes(
     : { from, activeFrom, to: Math.max(to, activeFrom + MIN_AREA_TIME), movesUntil: Infinity };
 }
 
-/** Finds the debuffs that a mechanic gives to players. */
+/** Finds the debuffs that a mechanic gives to players, and what else they carry. */
 function findCarried(occurrences: readonly Occurrence[]): TimedCarried[] {
-  return occurrences.flatMap(({ mechanic, spell, unit, from, to, stacks: steps }, index) => {
-    const { signal } = mechanic;
-    if (!unit || signal?.kind !== 'aura' || signal.on !== 'player') {
+  return occurrences.flatMap((occurrence, index) => {
+    const { mechanic, spell, unit, source, sourcePlace: firstPlace, from, to } = occurrence;
+    if (!unit || !isPlayer(unit.guid)) {
       return [];
     }
-    const color = schoolColor(spell.school);
-    return { id: index.toString(), color, spellId: spell.id, player: unit.guid, steps, from, to };
+    const mark = { id: index.toString(), color: schoolColor(spell.school), spellId: spell.id };
+    const linkedWith = mechanic.hasLink && source ? { guid: source.guid, firstPlace } : undefined;
+    return { ...mark, player: unit.guid, steps: occurrence.stacks, linkedWith, from, to };
   });
 }
 
@@ -239,10 +269,10 @@ function findCarried(occurrences: readonly Occurrence[]): TimedCarried[] {
 function findHits(occurrences: readonly Occurrence[], fight: Fight, boss: KnownBoss): TimedHit[] {
   const ofAreas = occurrences
     .filter(({ mechanic }) => !mechanic.avoidableBy)
-    .flatMap(({ mechanic: { areas = [] }, unit, hits }) =>
-      hits
-        .filter((hit) => isTold(hit) && hit.player !== unit?.guid)
-        .filter((hit) => areas.some((area) => isHitOf(area, hit))),
+    .flatMap((occurrence) =>
+      (occurrence.mechanic.areas ?? [])
+        .flatMap((area) => findAreaHits(occurrence, area))
+        .filter((hit) => isTold(hit) && hit.player !== occurrence.unit?.guid),
     );
   const avoidable = findPlayerHits(fight, boss).filter(({ isAvoidable }) => isAvoidable);
   return [...avoidable, ...ofAreas]

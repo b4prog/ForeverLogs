@@ -85,17 +85,19 @@ function findFrontalAttacks(boss: KnownBoss, hits: readonly TakenHit[]): Frontal
   return attacks;
 }
 
-/** If the enemy attacked none of them in melee before, this is the first one whom the attack hit. */
+/**
+ * If the enemy attacked none of them in melee before, as right after the death of a tank, this is the one whom it
+ * attacks next, or else the first one whom the attack hit.
+ */
 function findTanked(
   { time, source, hits }: FrontalAttack,
   all: readonly TakenHit[],
 ): TakenHit | undefined {
   const players = new Set(hits.map(({ player }) => player));
   const melee = all.filter(
-    (hit) =>
-      hit.time <= time && isMelee(hit) && hit.source?.guid === source && players.has(hit.player),
+    (hit) => isMelee(hit) && hit.source?.guid === source && players.has(hit.player),
   );
-  return melee.at(-1) ?? hits[0];
+  return melee.filter((hit) => hit.time <= time).at(-1) ?? melee[0] ?? hits[0];
 }
 
 function isMelee({ spell, environment }: TakenHit): boolean {

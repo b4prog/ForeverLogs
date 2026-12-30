@@ -15,6 +15,7 @@ import {
   OTHER_BOSS,
   START,
   unit,
+  WARLOCK,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { creatureId } from '../combat-log/unit';
@@ -37,7 +38,8 @@ const FROST_WARDEN: KnownBoss = {
 };
 
 describe('findPhases', () => {
-  const [mage, boss, queen, imp] = [unit(MAGE), unit(BOSS), unit(OTHER_BOSS), unit(IMP)];
+  const [mage, warlock] = [unit(MAGE), unit(WARLOCK)];
+  const [boss, queen, imp] = [unit(BOSS), unit(OTHER_BOSS), unit(IMP)];
 
   /** Finds the phases of a fight that takes 60 seconds and starts at second 100, in seconds after the pull. */
   function find(...lines: string[]) {
@@ -49,11 +51,11 @@ describe('findPhases', () => {
     return findPhases(fight, knownBoss).map(({ name, from, to }) => [name, from / 1000, to / 1000]);
   }
 
-  /** The boss has its shell from one second to the other. */
-  function shell(from: number, to: number): string[] {
+  /** The boss, or somebody else, has the shell from one second to the other. */
+  function shell(from: number, to: number, target = boss): string[] {
     return [
-      at(from, aura('APPLIED', boss, boss, SHELL)),
-      at(to, aura('REMOVED', boss, boss, SHELL)),
+      at(from, aura('APPLIED', boss, target, SHELL)),
+      at(to, aura('REMOVED', boss, target, SHELL)),
     ];
   }
 
@@ -82,6 +84,21 @@ describe('findPhases', () => {
       ['Shell', 20, 25],
       ['Water', 25, 28],
       ['Ice', 28, 60],
+    ]);
+  });
+
+  it('waits until the last of several enemies loses an aura', () => {
+    const lines = [...shell(110, 120), ...shell(115, 125, queen), ...shell(125, 130, imp)];
+    expect(find(...lines).at(-1)).toEqual(['Water', 30, 60]);
+  });
+
+  it('waits until the last player loses an aura, whatever the enemies have', () => {
+    const start = { kind: 'auraEnd', on: 'player', spell: SHELL } as const;
+    const known = { ...FROST_WARDEN, phases: [{ name: 'Fog' }, { name: 'Sun', start }] };
+    const lines = [...shell(110, 120, mage), ...shell(111, 121, warlock), ...shell(112, 130)];
+    expect(summarize(known, at(100, START), ...lines)).toEqual([
+      ['Fog', 0, 21],
+      ['Sun', 21, 60],
     ]);
   });
 
@@ -135,12 +152,14 @@ describe('findPhases', () => {
   });
 
   it('only looks at what the enemies do', () => {
-    const lines = [
-      at(110, aura('APPLIED', mage, mage, SHELL)),
-      at(120, aura('REMOVED', mage, mage, SHELL)),
-    ];
-    const phases = find(...shell(105, 107), ...lines, ...freeze(130, mage));
-    expect(phases.at(-1)).toEqual(['Water', 7, 60]);
+    const ofPlayer = [...freeze(112, mage), ...shell(115, 120, mage)];
+    const later = [...freeze(130), ...shell(140, 150, mage)];
+    expect(find(...shell(105, 107), ...ofPlayer, ...later)).toEqual([
+      ['Ice', 0, 5],
+      ['Shell', 5, 7],
+      ['Water', 7, 28],
+      ['Ice', 28, 60],
+    ]);
   });
 
   it.each([

@@ -18,7 +18,7 @@ const AREA: AreaMark = {
   transform: '',
   isActive: true,
 };
-const NOTHING: ShownMechanics = { areas: [], carried: [], hits: [] };
+const NOTHING: ShownMechanics = { areas: [], links: [], carried: [], hits: [] };
 
 const EXAMPLES: readonly {
   sign: MechanicSign;
@@ -46,6 +46,12 @@ const EXAMPLES: readonly {
       ...NOTHING,
       carried: [{ ...MARK, player: '', spellId: NO_SPELL, stacks: 1, position: 0 }],
     },
+  },
+  {
+    sign: 'link',
+    name: 'Linked to an enemy',
+    hasPlayer: true,
+    shown: { ...NOTHING, links: [{ ...MARK, start: { x: 4.5, y: 4.5, isGuess: false } }] },
   },
   {
     sign: 'hit',

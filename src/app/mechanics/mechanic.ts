@@ -20,6 +20,11 @@ export interface GroundSignal {
 /** An enemy casts it. */
 export interface CastSignal {
   kind: 'cast';
+  /**
+   * Set if this is about the player at whom the enemy casts it, and not about the enemy. That player then carries
+   * something that is no aura in the log, such as a web.
+   */
+  on?: 'player';
   spells: readonly number[];
   /** In milliseconds. How long it goes on once the cast is finished. */
   lasts?: number;
@@ -77,12 +82,19 @@ export interface Mechanic {
   avoidableBy?: 'all' | 'others';
   /** Only with a size that `make check-logs` confirms. */
   areas?: readonly MechanicArea[];
+  /**
+   * Whether the replay links the player who carries the aura with the enemy that gave it, such as one that runs after
+   * the player.
+   */
+  hasLink?: boolean;
 }
 
 /** What starts a phase, each time that it happens. A spell and a creature have their ID here. */
 export type PhaseStart =
-  /** An enemy gets the aura, loses it, or starts to cast the spell and finishes that. */
-  | { kind: 'auraStart' | 'auraEnd' | 'cast'; spell: number }
+  /** An enemy gets the aura, or starts to cast the spell and finishes that. */
+  | { kind: 'auraStart' | 'cast'; spell: number }
+  /** No enemy has the aura any longer, or no player if this is about them. */
+  | { kind: 'auraEnd'; on?: 'player'; spell: number }
   /** The creature deals or takes damage for the first time, or again after it left the fight for a while. */
   | { kind: 'joins'; creature: string }
   /** The last of these creatures dies. */

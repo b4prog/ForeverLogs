@@ -26,9 +26,10 @@ import { findOccurrences } from './find-occurrences';
 import { findPhases } from './find-phases';
 import type { KnownBoss, Phase } from './mechanic';
 
-const [MARK, POOL, STORM, SHELL, CURSE] = [901, 902, 903, 904, 905];
+const [MARK, POOL, STORM, SHELL, CURSE, WEB] = [901, 902, 903, 904, 905, 906];
 const [MARK_HIT, POOL_HIT, STORM_HIT, SHELL_HIT, HAIL_HIT] = [911, 912, 913, 914, 916];
 const STORM_SPELL = '903,"Storm",16';
+const WEB_SPELL = '906,"Web",8';
 const FROST_WARDEN: KnownBoss = {
   name: 'Frost Warden',
   mechanics: [
@@ -55,6 +56,7 @@ const FROST_WARDEN: KnownBoss = {
       hits: [SHELL_HIT],
     },
     { name: 'Curse', signal: { kind: 'aura', on: 'player', spells: [CURSE] } },
+    { name: 'Web', signal: { kind: 'cast', on: 'player', spells: [WEB], lasts: 10_000 } },
   ],
 };
 const PHASES: readonly Phase[] = [
@@ -242,6 +244,16 @@ describe('findJournal', () => {
       '10, Mark, on mage warlock priest, killed mage, with warlock',
       '15.12, Attack!, killed priest',
     ]);
+  });
+
+  it('tells at whom an enemy cast something that is no aura, and who died with it', () => {
+    const lines = [
+      at(110, castStart(boss, WEB_SPELL)),
+      at(112, cast(boss, {}, { spell: WEB_SPELL, target: mage })),
+      ...kill(116, 999),
+      ...kill(116, 999, warlock),
+    ];
+    expect(list(lines)).toEqual(['10, Web, on mage, with mage', '16.02, Attack!, killed warlock']);
   });
 
   it('knows which hit of a mechanic killed a player', () => {

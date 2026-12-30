@@ -5,6 +5,7 @@ import {
   cast,
   castStart,
   combatantInfo,
+  death,
   debuff,
   hit,
   IMP,
@@ -28,7 +29,9 @@ import { drawArea } from './draw-area';
 import { MechanicReplay } from './mechanic-replay';
 import { Replay } from './replay';
 
-const [BOMB, FROST, CHILL, POOL, BREATH] = [901, 902, 903, 904, 905];
+const [BOMB, FROST, CHILL, POOL, BREATH, HUNT, WEB, KNIVES] = [
+  901, 902, 903, 904, 905, 906, 907, 908,
+];
 const [BOMB_HIT, CHILL_HIT, POOL_HIT, BREATH_HIT, STORM_HIT] = [911, 913, 914, 915, 916];
 /** The invented log gives this one with `debuff`. */
 const SUNDER = 11597;
@@ -69,6 +72,14 @@ const FROST_WARDEN: KnownBoss = {
       areas: [{ kind: 'cone', angle: 45, reach: 20 }],
     },
     { name: 'Sunder', signal: { kind: 'aura', on: 'player', spells: [SUNDER] } },
+    { name: 'Hunt', signal: { kind: 'aura', on: 'player', spells: [HUNT] }, hasLink: true },
+    { name: 'Web', signal: { kind: 'cast', on: 'player', spells: [WEB], lasts: 10_000 } },
+    {
+      name: 'Knives',
+      signal: { kind: 'cast', spells: [KNIVES] },
+      hits: [KNIVES],
+      areas: [{ kind: 'circle', radius: 10 }],
+    },
     { name: 'Cold Rage', signal: { kind: 'aura', on: 'enemy', spells: [899] } },
     { name: 'Storm', hits: [STORM_HIT] },
   ],
@@ -125,7 +136,7 @@ describe('MechanicReplay', () => {
   it('has nothing to show of a fight without any mechanic', () => {
     const { signs, show } = read([at(101, hit(boss, mage))]);
     expect(signs).toEqual([]);
-    expect(show(1)).toEqual({ areas: [], carried: [], hits: [] });
+    expect(show(1)).toEqual({ areas: [], links: [], carried: [], hits: [] });
   });
 
   it('has nothing to show of a cast that somebody stopped', () => {
@@ -319,6 +330,58 @@ describe('MechanicReplay', () => {
     ]);
   });
 
+  it('links a player with the enemy that gave the debuff, wherever both go', () => {
+    const { signs, show } = read([
+      ...WALK,
+      at(105, aura('APPLIED', boss, mage, HUNT)),
+      at(106, hit(mage, boss, { x: 10, y: 5 })),
+      at(110, aura('REMOVED', boss, mage, HUNT)),
+    ]);
+    expect(signs).toEqual(['carried', 'link']);
+    expect(show(4.99).links).toEqual([]);
+    expect(show(6).links).toMatchObject([
+      { id: '0', color: 'var(--arcane)', start: { x: 10, y: 5 }, now: { x: 12, y: 0 } },
+    ]);
+    expect(show(9).links).toMatchObject([{ start: { x: 10, y: 5 }, now: { x: 21, y: 0 } }]);
+    expect(show(10).links).toEqual([]);
+  });
+
+  it('links a player with a statue that nobody can hurt', () => {
+    const { signs, show } = read([
+      at(105, aura('APPLIED', puddle, mage, HUNT)),
+      at(106, cast(puddle, { x: 40, y: -5 })),
+    ]);
+    expect(signs).toEqual(['carried', 'link']);
+    expect(show(5).links).toMatchObject([
+      { start: { x: 40, y: -5, isGuess: false }, now: { x: 0, y: 0 } },
+    ]);
+  });
+
+  it('only has a line where the log tells both ends, and only for a mechanic with one', () => {
+    const { signs, show } = read([
+      at(105, aura('APPLIED', puddle, mage, HUNT)),
+      at(105, aura('APPLIED', boss, warlock, FROST)),
+    ]);
+    expect(signs).toEqual(['area', 'carried']);
+    expect(show(5).carried).toHaveLength(2);
+    expect(show(5).links).toEqual([]);
+  });
+
+  it.each([
+    ['until it is over', [], 17],
+    ['until that player dies', [at(112, death(mage))], 12],
+  ])('marks the player at whom an enemy casts something that is no aura %s', (_, lines, end) => {
+    const spell = '907,"Web",8';
+    const { signs, carried } = read([
+      at(105, castStart(boss, spell)),
+      at(107, cast(boss, {}, { spell, target: mage })),
+      ...lines,
+    ]);
+    expect(signs).toEqual(['carried']);
+    const web = [[MAGE, WEB, 1, 0]];
+    expect([4.99, 5, end - 0.01, end].map(carried)).toEqual([[], web, web, []]);
+  });
+
   it('does not show what only an enemy has', () => {
     const { signs } = read([at(105, aura('APPLIED', boss, boss, 899))]);
     expect(signs).toEqual([]);
@@ -369,6 +432,16 @@ describe('MechanicReplay', () => {
     ]);
     expect(hits(7)).toEqual([]);
     expect(hits(10)).toEqual([[WARLOCK, 'var(--frost)']]);
+  });
+
+  it('marks who is near a cast, but not whom the debuff hurts that it left', () => {
+    const { hits } = read([
+      at(105, cast(boss, {}, { spell: '908,"Knives",1' })),
+      at(105, attack(KNIVES, mage)),
+      at(108, attack(KNIVES, mage)),
+    ]);
+    expect(hits(5)).toEqual([[MAGE, 'var(--frost)']]);
+    expect(hits(8)).toEqual([]);
   });
 
   it('does not mark a player whom the bomb of another player missed', () => {
@@ -439,7 +512,7 @@ describe('MechanicReplay', () => {
       at(110, aura('REMOVED', boss, hidden, BOMB)),
     ]);
     expect(signs).toEqual([]);
-    expect(show(5)).toEqual({ areas: [], carried: [], hits: [] });
+    expect(show(5)).toEqual({ areas: [], links: [], carried: [], hits: [] });
   });
 
   it('shows the same at a time, whatever it showed before', () => {
