@@ -23,7 +23,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **See what a boss does in the replay:** the areas that hurt, will in a moment or help, such as pools on the ground, who carries something, such as a mark that leaves a pool, which enemy runs after whom, who is hit by what the raid can avoid, and the phases, if the fight has any. This works for every boss of Barrow Deeps, Hyjal Summit and Onyxia's Lair. ForeverLogs knows some of them only from guides so far. For these, the journal says so, and there are neither areas nor phases. [This list](docs/boss-mechanics.md) has what ForeverLogs knows about each boss.
 - **Read what happened in a try:** next to the replay, a journal tells phase by phase what the boss did, whom it hit and what killed each player. For a wipe, it first sums up what cost lives, and tells when the raid fell apart. Click on a line to see that moment in the replay, or show only what cost a life. For a boss that the site does not know yet, the journal only has the deaths.
 - **See where players stood:** the heatmap colors the room from green to red, by how much time the whole raid, or the players that you choose, spent in each place.
-- **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid, open them again or delete them.
+- **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid and by boss, open them again or delete them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/damage-done-dark.png">

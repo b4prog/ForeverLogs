@@ -41,9 +41,9 @@ describe('ImportPanel', () => {
   const log = {
     startTime: 1000,
     fights: [
-      { instanceId: 1, result: 'wipe' },
-      { instanceId: 1, result: 'wipe' },
-      { instanceId: 1, result: 'kill' },
+      { instanceId: 1, encounterId: 2, name: 'Kathris', result: 'wipe' },
+      { instanceId: 1, encounterId: 2, name: 'Kathris', result: 'wipe' },
+      { instanceId: 1, encounterId: 2, name: 'Kathris', result: 'kill' },
     ],
   } as StoredLog;
 
@@ -247,14 +247,15 @@ describe('ImportPanel', () => {
     expect(workers).toMatchObject([{ files: [monday] }]);
   });
 
-  it('shows the logs of all raids again, because the new one can be from any raid', async () => {
+  it('shows the logs of all raids and bosses again, because the new one can have any of them', async () => {
     await saveLog(log, []);
     const panel = await render();
     const choices = TestBed.inject(LogChoices);
     choices.chooseRaid('1');
-    expect(choices.raid()?.id).toBe('1');
+    choices.chooseBoss('2');
+    expect([choices.raid()?.id, choices.boss()?.id]).toEqual(['1', '2']);
     await panel.choose(monday);
-    expect(choices.raid()).toBeUndefined();
+    expect([choices.raid(), choices.boss()]).toEqual([undefined, undefined]);
   });
 
   it('leaves the rest of what the visitor drags to the browser', async () => {

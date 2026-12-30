@@ -30,6 +30,7 @@ export class LogImporter {
     this.queue.update((imports) => [...imports.filter(({ state }) => !isOver(state)), ...added]);
     // The list of logs could leave out the new ones.
     this.choices.chooseRaid(undefined);
+    this.choices.chooseBoss(undefined);
     this.askToKeepLogs();
     this.startNext();
   }
