@@ -42,6 +42,8 @@ const { readLines } = await import('../src/app/combat-log/read-lines');
 const { findMoment, isDeadAt } = await import('../src/app/combat-log/track');
 const { isControlledByPlayer, isCreature, isPet, isPlayer } =
   await import('../src/app/combat-log/unit');
+const { findSlowSpells } = await import('../src/app/mechanics/find-slow-spells');
+const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
 const { KNOWN_ROOMS } = await import('../src/app/room/known-rooms');
 const { findFloor } = await import('../src/app/room/testing/find-floor');
 
@@ -240,7 +242,8 @@ function findLostCasts(fight) {
       .filter(({ kind }) => kind === 'castStart' || kind === 'cast')
       .map((event) => keyOf(event.source, event.spell, timeInFight(event, fight))),
   );
-  return findCasts(fight).filter(
+  const slowSpells = findSlowSpells(KNOWN_BOSSES.get(fight.encounterId));
+  return findCasts(fight, slowSpells).filter(
     ({ source, spell, from, interrupt }) =>
       from === interrupt?.time && !starts.has(keyOf(source, spell, from)),
   );
@@ -268,8 +271,9 @@ function findReplayProblems(fight) {
 
 /** Finds the casts whose bar the replay does not show from their start until their end. */
 function findBrokenBars(fight) {
-  const tracks = findCastTracks(fight);
-  const casts = findCasts(fight).filter(
+  const slowSpells = findSlowSpells(KNOWN_BOSSES.get(fight.encounterId));
+  const tracks = findCastTracks(fight, slowSpells);
+  const casts = findCasts(fight, slowSpells).filter(
     ({ source, spell, from, time }) => source && spell.id !== AUTO_SHOT && time > from,
   );
   return casts.filter(({ source, spell, from, time }) => {

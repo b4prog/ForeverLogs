@@ -2,6 +2,8 @@ import type { Fight } from '../combat-log/fight';
 import { type Cast, findCasts } from '../combat-log/find-casts';
 import { findDispels } from '../combat-log/find-dispels';
 import type { Spell, Unit } from '../combat-log/log-event';
+import { findSlowSpells } from '../mechanics/find-slow-spells';
+import { KNOWN_BOSSES } from '../mechanics/known-bosses';
 
 /** A cast, an interrupt or a dispel. */
 export interface Action {
@@ -28,7 +30,7 @@ export interface Action {
 
 /** Lists what the raid cast, or what its enemies did. */
 export function listCasts(fight: Fight, isByEnemy: boolean): Action[] {
-  return findCasts(fight)
+  return findAllCasts(fight)
     .filter((cast) => cast.isByEnemy === isByEnemy)
     .map(({ time, from, isFinished: isDone, source, target, spell }) => {
       const author = isByEnemy ? { source } : { player: source?.guid };
@@ -42,7 +44,7 @@ export function listCasts(fight: Fight, isByEnemy: boolean): Action[] {
  * interrupted.
  */
 export function listInterrupts(fight: Fight, isByEnemy: boolean): Action[] {
-  const casts = findCasts(fight).filter((cast) => cast.isByEnemy !== isByEnemy);
+  const casts = findAllCasts(fight).filter((cast) => cast.isByEnemy !== isByEnemy);
   const interrupted = casts.flatMap((cast) => describeInterrupt(cast, isByEnemy) ?? []);
   const spells = new Set(interrupted.map(({ spell }) => spell.id));
   const missed = casts
@@ -51,6 +53,10 @@ export function listInterrupts(fight: Fight, isByEnemy: boolean): Action[] {
   return [...interrupted, ...(isByEnemy ? [] : missed)].sort(
     (action, other) => action.time - other.time,
   );
+}
+
+function findAllCasts(fight: Fight): Cast[] {
+  return findCasts(fight, findSlowSpells(KNOWN_BOSSES.get(fight.encounterId)));
 }
 
 function describeInterrupt(

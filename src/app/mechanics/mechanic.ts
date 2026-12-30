@@ -42,6 +42,11 @@ export interface CastSignal {
    */
   on?: 'player';
   spells: readonly number[];
+  /**
+   * In milliseconds. How long it takes to cast, but only if that is more than 10 seconds. Without this, the site takes a
+   * cast that is not finished by then for one that the enemy stopped.
+   */
+  castTime?: number;
   /** In milliseconds. How long it goes on once the cast is finished. */
   lasts?: number;
 }

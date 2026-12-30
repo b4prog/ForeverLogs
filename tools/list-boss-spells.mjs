@@ -10,6 +10,7 @@ const { findCasts } = await import('../src/app/combat-log/find-casts');
 const { findTracks } = await import('../src/app/combat-log/find-tracks');
 const { timeInFight } = await import('../src/app/combat-log/hit');
 const { isControlledByPlayer, isFriendly, isPlayer } = await import('../src/app/combat-log/unit');
+const { findSlowSpells } = await import('../src/app/mechanics/find-slow-spells');
 const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
 const { findTargets, measureFit } = await import('../src/app/mechanics/testing/measure-area');
 
@@ -75,7 +76,7 @@ if (spells.size > 0) {
 }
 
 function addFight(fight) {
-  const casts = findCasts(fight);
+  const casts = findCasts(fight, findSlowSpells(KNOWN_BOSSES.get(fight.encounterId)));
   const ofRaid = new Set(casts.filter(({ isByEnemy }) => !isByEnemy).map(({ spell }) => spell.id));
   const isOfEnemy = ({ spell, source }) => !ofRaid.has(spell.id) && !(source && isHelper(source));
   for (const { spell, from } of casts.filter(({ isByEnemy }) => isByEnemy)) {

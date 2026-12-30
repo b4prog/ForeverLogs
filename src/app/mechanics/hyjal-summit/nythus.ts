@@ -18,7 +18,8 @@ export const NYTHUS: KnownBoss = {
       signal: { kind: 'aura', on: 'player', spells: [1271000] },
       hits: [1271000],
     },
-    // Of the brambles, on whom they still hold after 25 seconds. These players die.
+    // Of the brambles, on whom they still hold at the end of a cast of 25 seconds. These players die. No log has told
+    // the ID of that cast yet.
     { name: 'Crushing Embrace', signal: { kind: 'aura', on: 'player', spells: [1334278] } },
     // On the whole raid. No guide tells when it comes.
     { name: 'Anguished Outburst', hits: [1271091] },

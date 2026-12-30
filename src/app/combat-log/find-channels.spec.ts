@@ -29,7 +29,7 @@ describe('findChannelEnds', () => {
    */
   function find(...lines: string[]): number[][] {
     const { fight } = readFight(at(100, START), ...lines, at(160, KILL));
-    const ends = findChannelEnds(fight, findCasts(fight));
+    const ends = findChannelEnds(fight, findCasts(fight, new Map()));
     return [...ends].map(([{ time }, end]) => [time / 1000, end / 1000]);
   }
 

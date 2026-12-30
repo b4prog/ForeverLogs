@@ -102,6 +102,21 @@ describe('findPhases', () => {
     ]);
   });
 
+  it('starts a phase with the start of a slow cast', () => {
+    const signal = { kind: 'cast', spells: [FREEZE], castTime: 15_000 } as const;
+    const known = { ...FROST_WARDEN, mechanics: [{ name: 'Freeze', signal }] };
+    const slowCast = [
+      at(120, castStart(boss, FREEZE_SPELL)),
+      at(135, cast(boss, {}, { spell: FREEZE_SPELL })),
+    ];
+    expect(summarize(known, at(100, START), ...shell(105, 110), ...slowCast)).toEqual([
+      ['Ice', 0, 5],
+      ['Shell', 5, 10],
+      ['Water', 10, 20],
+      ['Ice', 20, 60],
+    ]);
+  });
+
   it('leaves out the phases that never start', () => {
     expect(find()).toEqual([['Ice', 0, 60]]);
   });

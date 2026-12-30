@@ -8,6 +8,7 @@ import { isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
 import { findPlayerHits, type PlayerHit } from './find-player-hits';
 import { findNearest, findPlaceAt, findPools, type Traces } from './find-pools';
+import { findSlowSpells } from './find-slow-spells';
 import type { CastSignal, KnownBoss, Mechanic, MechanicArea, PoolSignal, Signal } from './mechanic';
 
 /** In milliseconds. How long after its end, or after its last hit, a mechanic can still hit somebody. */
@@ -93,7 +94,7 @@ export function findOccurrences(fight: Fight, boss: KnownBoss): Occurrence[] {
   const findings = {
     duration: fight.endTime - fight.startTime,
     auras: findAuras(fight),
-    casts: findCasts(fight),
+    casts: findCasts(fight, findSlowSpells(boss)),
     deaths: findDeaths(fight),
     hits: findPlayerHits(fight, boss).filter(isOfSpell),
     places: findFirstPlaces(fight),

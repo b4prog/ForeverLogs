@@ -19,6 +19,7 @@ import {
   WOLF,
 } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
+import { SLOW_CASTS } from '../mechanics/testing/slow-casts';
 import { Replay } from './replay';
 
 describe('Replay', () => {
@@ -101,6 +102,16 @@ describe('Replay', () => {
       [WARLOCK, 'finished', undefined],
     ]);
     expect(read(13_000)[2]).toEqual([WARLOCK, undefined, undefined]);
+  });
+
+  it.each(SLOW_CASTS)('has the whole cast of spell %i of encounter %i', (id, encounterId, time) => {
+    const spell = `${id.toString()},"Long Winter",16`;
+    const { fight } = readFight(
+      ...[at(100, START), at(101, hit(mage, boss)), at(110, castStart(boss, spell))],
+      ...[at(110 + time, cast(boss, {}, { spell })), at(160.5, KILL)],
+    );
+    const units = new Replay({ ...fight, encounterId }).unitsAt(1000 * (10 + time) - 1);
+    expect(units.find(({ role }) => role === 'boss')?.cast?.state).toBe('casting');
   });
 
   it('names the target of a cast, with the color that it has in the replay', () => {

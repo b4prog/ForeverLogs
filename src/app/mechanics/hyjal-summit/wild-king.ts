@@ -51,7 +51,7 @@ export const WILD_KING: KnownBoss = {
     // Of a Wild Spirit that reached its player.
     { name: 'Detonate', hits: [1269508], avoidableBy: 'all' },
     // At 45% health. From then on, he does what all three animals do.
-    { name: 'Wild Form', signal: { kind: 'cast', spells: [1269150] } },
+    { name: 'Wild Form', signal: { kind: 'cast', spells: [1269150], castTime: 15_000 } },
     // After the Wild Form, on whoever stands in one of his pools. It also heals him.
     {
       name: 'Assimilation',

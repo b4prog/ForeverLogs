@@ -1,6 +1,6 @@
 import type { CastPhase, CastState } from './cast-track';
 import type { Fight } from './fight';
-import { AUTO_SHOT, type Cast, findCasts } from './find-casts';
+import { AUTO_SHOT, type Cast, findCasts, type SlowSpells } from './find-casts';
 import { findChannelEnds } from './find-channels';
 import type { Spell, Unit } from './log-event';
 
@@ -26,8 +26,8 @@ interface Entry {
  * Finds what the players and the enemies cast at any time of a fight, by GUID. It leaves out Auto Shot,
  * because a hunter goes on with it during everything else.
  */
-export function findCastTracks(fight: Fight): Map<string, CastPhase[]> {
-  const casts = findCasts(fight);
+export function findCastTracks(fight: Fight, slowSpells: SlowSpells): Map<string, CastPhase[]> {
+  const casts = findCasts(fight, slowSpells);
   const channelEnds = findChannelEnds(fight, casts);
   const castTimes = new Map(
     casts.filter(isTimed).map(({ spell, from, time }) => [spell.id, time - from]),
