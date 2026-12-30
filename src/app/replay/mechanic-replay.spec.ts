@@ -369,7 +369,7 @@ describe('MechanicReplay', () => {
 
   it.each([
     ['until it is over', [], 17],
-    ['until that player dies', [at(112, death(mage))], 12],
+    ['until that player dies', [at(112, death(mage)), at(113, cast(mage))], 12],
   ])('marks the player at whom an enemy casts something that is no aura %s', (_, lines, end) => {
     const spell = '907,"Web",8';
     const { signs, carried } = read([
@@ -379,7 +379,7 @@ describe('MechanicReplay', () => {
     ]);
     expect(signs).toEqual(['carried']);
     const web = [[MAGE, WEB, 1, 0]];
-    expect([4.99, 5, end - 0.01, end].map(carried)).toEqual([[], web, web, []]);
+    expect([4.99, 5, end - 0.01, end, end + 2].map(carried)).toEqual([[], web, web, [], []]);
   });
 
   it('does not show what only an enemy has', () => {

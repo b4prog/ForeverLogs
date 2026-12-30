@@ -5,6 +5,7 @@ import {
   cast,
   castStart,
   combatantInfo,
+  death,
   hit,
   interrupt,
   KILL,
@@ -243,6 +244,18 @@ describe('findOccurrences', () => {
       { mechanic: { name: 'Ice Web' }, from: 20_000 },
     ]);
     expect(found[1]?.unit).toBeUndefined();
+  });
+
+  it('is over with the first death of that player, also if somebody resurrects them', () => {
+    const [web] = find(
+      ...[at(101, death(mage)), at(101.5, cast(mage))],
+      at(102, castStart(boss, WEB_SPELL)),
+      at(104, cast(boss, {}, { spell: WEB_SPELL, target: mage })),
+      at(104.5, death(mage, { feigned: true })),
+      at(105, death(warlock)),
+      ...[at(106, death(mage)), at(106.2, cast(mage)), at(106.5, death(mage))],
+    );
+    expect(web).toMatchObject({ from: 2000, activeFrom: 4000, to: 6000 });
   });
 
   it('tells two enemies apart that cast the same at once', () => {

@@ -124,9 +124,7 @@ export class MechanicReplay {
 
   marksAt(time: number): ShownMechanics {
     const isThere = ({ from, to }: Timed) => from <= time && time < to;
-    const isAlive = (guid: string) => (this.replay.momentOf(guid, time)?.health ?? 0) > 0;
-    /** The log does not tell when a web disappears, for example, but nobody carries it after their death. */
-    const carried = this.carried.filter(isThere).filter(({ player }) => isAlive(player));
+    const carried = this.carried.filter(isThere);
     return {
       areas: this.areas.filter(isThere).flatMap((area) => this.markArea(area, time)),
       links: carried.flatMap((one) => this.markLink(one, time)),

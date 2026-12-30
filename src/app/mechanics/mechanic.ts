@@ -22,7 +22,7 @@ export interface CastSignal {
   kind: 'cast';
   /**
    * Set if this is about the player at whom the enemy casts it, and not about the enemy. That player then carries
-   * something that is no aura in the log, such as a web.
+   * something that is no aura in the log, such as a web, until it is over or the player dies.
    */
   on?: 'player';
   spells: readonly number[];

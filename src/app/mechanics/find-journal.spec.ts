@@ -254,6 +254,12 @@ describe('findJournal', () => {
       ...kill(116, 999, warlock),
     ];
     expect(list(lines)).toEqual(['10, Web, on mage, with mage', '16.02, Attack!, killed warlock']);
+    // Somebody resurrects the mage, who dies again before the web would be over.
+    expect(list([...lines, at(118, cast(mage)), ...kill(119, 998)])).toEqual([
+      '10, Web, on mage, with mage',
+      '16.02, Attack!, killed warlock',
+      '19.02, Attack!, killed mage',
+    ]);
   });
 
   it('knows which hit of a mechanic killed a player', () => {

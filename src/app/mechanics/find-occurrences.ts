@@ -1,6 +1,7 @@
 import type { Fight } from '../combat-log/fight';
 import { type AuraSpan, findAuras, type Step } from '../combat-log/find-auras';
 import { type Cast, findCasts, type Interrupt } from '../combat-log/find-casts';
+import { type Death, findDeaths } from '../combat-log/find-deaths';
 import type { Place, Spell, Unit } from '../combat-log/log-event';
 import { isPlayer } from '../combat-log/unit';
 import { assertNever } from '../shared/assert-never';
@@ -74,6 +75,8 @@ interface Findings {
   duration: number;
   auras: readonly AuraSpan[];
   casts: readonly Cast[];
+  /** Those of the players, in the order of time. */
+  deaths: readonly Death[];
   /** All the hits of a spell on a player. */
   hits: readonly MechanicHit[];
   /** Where each unit was first, by its GUID. */
@@ -86,6 +89,7 @@ export function findOccurrences(fight: Fight, boss: KnownBoss): Occurrence[] {
     duration: fight.endTime - fight.startTime,
     auras: findAuras(fight),
     casts: findCasts(fight),
+    deaths: findDeaths(fight),
     hits: findPlayerHits(fight, boss).filter(isOfSpell),
     places: findFirstPlaces(fight),
   };
@@ -121,7 +125,8 @@ function findTimes(mechanic: Mechanic, findings: Findings): Occurrence[] {
   return [...found, ...findByHits(rest, signal)].map((one) => ({ mechanic, ...one }));
 }
 
-function findBySignal(signal: Signal, { duration, auras, casts, places }: Findings): Found[] {
+function findBySignal(signal: Signal, findings: Findings): Found[] {
+  const { auras, casts, places } = findings;
   const isSignal = ({ spell }: AuraSpan | Cast) => signal.spells.includes(spell.id);
   switch (signal.kind) {
     case 'aura':
@@ -143,7 +148,7 @@ function findBySignal(signal: Signal, { duration, auras, casts, places }: Findin
       return casts
         .filter(isSignal)
         .filter(({ isByEnemy }) => isByEnemy)
-        .map((cast) => readCast(cast, duration, signal));
+        .map((cast) => readCast(cast, signal, findings));
     default:
       return assertNever(signal);
   }
@@ -153,11 +158,19 @@ function readAura({ spell, from, to, target: unit, source, stacks }: AuraSpan): 
   return { spell, from, activeFrom: from, to, unit, source, stacks, hits: [], isStopped: false };
 }
 
-/** An interrupt ends a cast, and also a channel that was already finished. */
-function readCast(cast: Cast, duration: number, { on, lasts = 0 }: CastSignal): Found {
+/**
+ * An interrupt ends a cast, and also a channel that was already finished. The death of a player ends what that player
+ * carries, which does not come back if somebody resurrects them.
+ */
+function readCast(
+  cast: Cast,
+  { on, lasts = 0 }: CastSignal,
+  { duration, deaths }: Findings,
+): Found {
   const { spell, from, time: activeFrom, source, target, place, isFinished, interrupt } = cast;
   const unit = on === 'player' ? target : source;
-  const end = isFinished ? Math.min(activeFrom + lasts, duration) : from;
+  const death = deaths.find(({ player, time }) => player === unit?.guid && time >= from);
+  const end = isFinished ? Math.min(activeFrom + lasts, death?.time ?? duration) : from;
   const to = interrupt?.time ?? end;
   const isStopped = !isFinished;
   return { spell, from, activeFrom, to, unit, place, stacks: [], hits: [], isStopped, interrupt };
