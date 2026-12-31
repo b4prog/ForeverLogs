@@ -1,7 +1,8 @@
 import type { Life, Track } from '../../combat-log/track';
 import type { MechanicHit, Occurrence } from '../find-occurrences';
+import type { PlayerHit } from '../find-player-hits';
 import type { MechanicArea, Signal } from '../mechanic';
-import { findTargets, measureEdge, measureFit, type Target } from './measure-area';
+import { findTargets, hasOldDirection, measureEdge, measureFit, type Target } from './measure-area';
 
 const [FROST_NOVA, ICE_BURST] = [901, 902];
 const [BOSS, MAGE, WARLOCK, PRIEST] = ['Creature-1', 'Player-1', 'Player-2', 'Player-3'];
@@ -112,15 +113,26 @@ describe('findTargets', () => {
     ]);
   });
 
-  it('looks around the player at whom an enemy casts, wherever that player goes', () => {
+  it('looks at where everybody was when an enemy had cast something at a player', () => {
+    /** Walks from one place to the other between the end of the cast and the hit. */
+    const walk = (guid: string, x: number, y: number, later: { x: number; y: number }): Track => {
+      const track = stand(guid);
+      const look = { facing: 0, health: 1, maxHealth: 1 };
+      const samples = [
+        { time: 0, x, y, ...look },
+        { time: 10_000, x, y, ...look },
+        { time: 11_000, ...later, ...look },
+      ];
+      return { ...track, lives: [{ start: 0, end: 12_000, hasDied: false, samples }] };
+    };
     const tracks = [
       stand(BOSS, { x: 0, y: 0 }),
-      stand(MAGE, { x: 40, y: 0 }),
-      stand(WARLOCK, { x: 43, y: 4 }),
-      stand(PRIEST, { x: 60, y: 0 }),
+      walk(MAGE, 40, 0, { x: 47, y: 0 }),
+      walk(WARLOCK, 43, 4, { x: 30, y: 0 }),
+      walk(PRIEST, 60, 0, { x: 47, y: 1 }),
     ];
     const signal: Signal = { kind: 'cast', spells: [FROST_NOVA] };
-    const orb = occur([hit(20_000, MAGE), hit(20_000, WARLOCK)], {
+    const orb = occur([hit(11_000, MAGE), hit(11_000, WARLOCK)], {
       ...{ mechanic: { name: 'Frost Orb', signal }, target: unit(MAGE) },
       place: { x: 0, y: 0, facing: 0 },
     });
@@ -234,6 +246,41 @@ describe('findTargets', () => {
     // From 16.1 to 19.1 seconds.
     const targets = findTargets([stand(MAGE, { x: 0, y: 3 })], slush, CIRCLE);
     expect(summarize(targets)).toEqual(Array.from({ length: 4 }, () => [3, false]));
+  });
+
+  describe('for the direction of an enemy', () => {
+    /** The enemy looks to the north from here when it casts something, at second 10. */
+    const SWEEP = occur([], { place: { x: 0, y: 0, facing: 0 } });
+
+    function attack(time: number, player: string, source = BOSS): PlayerHit {
+      return { time, player, source: unit(source), isAvoidable: false, isMissed: false };
+    }
+
+    it.each([
+      ['in front of it', 10, 0, false],
+      ['a bit to its side', 10, 2, false],
+      ['to its left', 10, 4, true],
+      ['to its right', 10, -4, true],
+      ['behind it', -10, 0, true],
+    ])('knows whether it is old if the enemy attacks a player %s', (_, x, y, isOld) => {
+      const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x, y })];
+      expect(hasOldDirection(tracks, SWEEP, [attack(9000, MAGE)])).toBe(isOld);
+    });
+
+    it('only looks at the last player whom this enemy attacked in melee before', () => {
+      const tracks = [stand(MAGE, { x: 10, y: 0 }), stand(WARLOCK, { x: 0, y: 10 })];
+      const others = [attack(9500, WARLOCK, 'Creature-2'), hit(9500, WARLOCK)];
+      const hits = [attack(8000, WARLOCK), attack(9000, MAGE), ...others, attack(10_001, WARLOCK)];
+      expect(hasOldDirection(tracks, SWEEP, hits)).toBe(false);
+      expect(hasOldDirection(tracks, SWEEP, hits.slice(0, 1))).toBe(true);
+    });
+
+    it('does not doubt it if the log does not tell whom the enemy attacks, or where it is', () => {
+      const tracks = [stand(MAGE, { x: -10, y: 0 }), stand(WARLOCK)];
+      expect(hasOldDirection(tracks, SWEEP, [])).toBe(false);
+      expect(hasOldDirection(tracks, SWEEP, [attack(9000, WARLOCK)])).toBe(false);
+      expect(hasOldDirection(tracks, occur([]), [attack(9000, MAGE)])).toBe(false);
+    });
   });
 
   describe('for a pool that takes a debuff away', () => {

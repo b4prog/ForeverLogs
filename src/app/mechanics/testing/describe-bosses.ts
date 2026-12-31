@@ -181,7 +181,7 @@ function describeMiddle({ around }: Circle, signal: Signal | undefined): string 
     return 'on the ground';
   }
   if (around === 'target') {
-    return 'around its target';
+    return 'around where its target is when the cast ends';
   }
   return isCarried(signal) && !around ? 'around the player' : 'around the enemy';
 }

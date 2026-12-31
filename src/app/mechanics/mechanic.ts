@@ -61,7 +61,8 @@ export interface Circle extends MeasuredArea {
   radius: number;
   /**
    * Set to `caster` if it is around the enemy that gave the aura, and not around the player who carries it. Set to
-   * `target` if it is around the player at whom the enemy casts it, and not around the enemy.
+   * `target` if it is around the player at whom the enemy casts it, and not around the enemy. It then moves with that
+   * player until the cast is finished. The game decides right then whom it hits, however long it takes to get there.
    */
   around?: 'caster' | 'target';
   /** Whether it only hurts when the mechanic ends, such as a bomb. */

@@ -5,8 +5,9 @@ const { findTracks } = await import('../src/app/combat-log/find-tracks');
 const { formatTime } = await import('../src/app/fight/time-range');
 const { findOccurrences } = await import('../src/app/mechanics/find-occurrences');
 const { findPhases } = await import('../src/app/mechanics/find-phases');
+const { findPlayerHits } = await import('../src/app/mechanics/find-player-hits');
 const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
-const { findTargets, measureEdge, measureFit } =
+const { findTargets, hasOldDirection, measureEdge, measureFit } =
   await import('../src/app/mechanics/testing/measure-area');
 
 /** The size of an area is wrong if less of the hits are inside, or less of the other players outside. */
@@ -39,6 +40,7 @@ export class MechanicsCheck {
     }
     const tracks = findTracks(fight);
     const occurrences = findOccurrences(fight, boss);
+    const hits = findPlayerHits(fight, boss);
     for (const finding of findings) {
       const found = occurrences.filter(({ mechanic }) => mechanic === finding.mechanic);
       finding.count += found.filter(({ isStopped }) => !isStopped).length;
@@ -47,7 +49,10 @@ export class MechanicsCheck {
         finding.names.push(...found.flatMap(findNames));
       }
       for (const { area, targets } of finding.sizes) {
-        found.forEach((occurrence) => {
+        const known = found.filter(
+          (occurrence) => !(area.isBehind && hasOldDirection(tracks, occurrence, hits)),
+        );
+        known.forEach((occurrence) => {
           targets.push(...findTargets(tracks, occurrence, area, occurrences));
         });
       }

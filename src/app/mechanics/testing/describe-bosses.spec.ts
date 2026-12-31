@@ -146,7 +146,7 @@ describe('describeBosses', () => {
       },
     ],
     [
-      'Circle with a radius of 12 yards around its target<br>Who gets hit',
+      'Circle with a radius of 12 yards around where its target is when the cast ends<br>Who gets hit',
       { signal: CAST, hits: [911], areas: [{ kind: 'circle', radius: 12, around: 'target' }] },
     ],
     [
