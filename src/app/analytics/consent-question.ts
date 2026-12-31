@@ -15,7 +15,7 @@ import { GoogleAnalytics } from './google-analytics';
     @if (isOpen()) {
       <section aria-label="Cookies">
         <p>
-          Please allow Google Analytics cookies to count visitors.
+          This site would like to use cookies for analytics reasons (Google Analytics).
           <a routerLink="/guide" fragment="cookies">Learn more</a>
         </p>
         <div class="answers">

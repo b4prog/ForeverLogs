@@ -98,7 +98,9 @@ describe('Analytics', () => {
 
   it('names who gets the visits and why, and leads to the rest', async () => {
     const site = await open();
-    expect(site.question()?.textContent).toContain('Google Analytics cookies to count visitors');
+    expect(site.question()?.textContent).toContain(
+      'cookies for analytics reasons (Google Analytics)',
+    );
     expect(site.question()?.querySelector('a')?.hash).toBe('#/guide#cookies');
   });
 
