@@ -186,9 +186,14 @@ export interface FoodCheck extends AnyCheck {
   kind: 'food';
 }
 
-/** Whether the player had a flask or an elixir. */
+/** Whether the player had a flask. */
 export interface FlaskCheck extends AnyCheck {
   kind: 'flask';
+}
+
+/** Which elixirs the player had. Several work at once, and which ones help depends on the buffs of the raid. */
+export interface ElixirsCheck extends AnyCheck {
+  kind: 'elixirs';
 }
 
 /** Which potions the player drank. */
@@ -219,6 +224,7 @@ interface Checks {
   avoidable: AvoidableCheck;
   food: FoodCheck;
   flask: FlaskCheck;
+  elixirs: ElixirsCheck;
   potions: PotionsCheck;
   enchants: EnchantsCheck;
 }

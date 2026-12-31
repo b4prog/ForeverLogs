@@ -132,11 +132,12 @@ const WORDS: { readonly [Kind in CheckKind]: Words<Kind> } = {
     result: ({ value }) => (value > 0 ? 'Well fed at the pull' : 'Not well fed at the pull'),
   },
   flask: {
-    title: () => 'Flask and elixirs',
-    result: ({ spells = [], isUncertain }) =>
-      isUncertain
-        ? `The log shows ${listNames(spells) || 'none'} at the pull, but it can miss some`
-        : listNames(spells) || 'Neither a flask nor an elixir at the pull',
+    title: () => 'Flask',
+    result: describeDrinks,
+  },
+  elixirs: {
+    title: () => 'Elixirs',
+    result: describeDrinks,
   },
   potions: {
     title: () => 'Potions',
@@ -194,6 +195,11 @@ function countOf(done = 0, possible = 0): string {
 /** Such as `1 death` or `2 deaths`. */
 function nameCount(count: number, one: string): string {
   return `${formatWhole(count)} ${count === 1 ? one : `${one}s`}`;
+}
+
+/** The log can miss a flask or an elixir from before the recording. */
+function describeDrinks({ spells = [] }: Finding): string {
+  return listNames(spells) || 'The log shows none at the pull';
 }
 
 /** Several ranks of a spell have the same name. */

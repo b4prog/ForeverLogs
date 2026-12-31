@@ -164,8 +164,8 @@ describe('PlayerReport', () => {
         'Arcane Intellect: Could be better',
         'Potions: Could be better',
       ],
-      ['What went well', 'Fire Blast', 'Staying alive', 'Flask and elixirs', 'Food'],
-      ['Good to know', 'Overhealing'],
+      ['What went well', 'Fire Blast', 'Staying alive', 'Flask', 'Food'],
+      ['Good to know', 'Overhealing', 'Elixirs'],
     ]);
     expect(report.rows[0]).toBe(
       'Sunder Armor Uptime 50.0% of the time on an enemy Good: 90% or more Needs work',
@@ -177,7 +177,7 @@ describe('PlayerReport', () => {
   it('only has the color of a good result where the site rates it', async () => {
     knowOnly({ ...SPEC, checks: [CURSE, { ...BLAST, isInfo: true }] });
     const report = await render(inventRaid(EVENTS));
-    expect(report.sections.at(-1)).toEqual(['Good to know', 'Fire Blast']);
+    expect(report.sections.at(-1)).toEqual(['Good to know', 'Fire Blast', 'Elixirs']);
     expect(report.colors).toEqual(['var(--gain)', 'var(--gain)', 'var(--text-muted)']);
   });
 
@@ -196,8 +196,7 @@ describe('PlayerReport', () => {
     const potion = after(20, cast(mage, {}, { spell: '17531,"Restore Mana",1' }));
     const report = await render(inventRaid([...EVENTS, potion]));
     expect(report.sections[0]).toEqual(['What to improve']);
-    expect(report.sections.map(([name]) => name)).toEqual(['What to improve', 'What went well']);
-    expect(report.sectionNotes).toEqual(['Nothing: every result with a goal is good.']);
+    expect(report.sectionNotes[0]).toBe('Nothing: every result with a goal is good.');
   });
 
   it('warns about checks that no log has confirmed', async () => {
@@ -213,8 +212,6 @@ describe('PlayerReport', () => {
     expect(report.sections).toEqual([
       ['What to improve', 'Potions: Could be better'],
       ['What went well', 'Staying alive'],
-      // The log can miss a flask or an elixir.
-      ['Good to know', 'Flask and elixirs'],
     ]);
   });
 

@@ -8,7 +8,13 @@ import {
   checkUses,
 } from './check-casts';
 import type { Ability, Check, CheckKind, Goal } from './check';
-import { checkEnchants, checkFlask, checkFood, checkPotions } from './check-preparation';
+import {
+  checkElixirs,
+  checkEnchants,
+  checkFlask,
+  checkFood,
+  checkPotions,
+} from './check-preparation';
 import { checkComboPoints, checkFull, checkMana, checkOverhealing } from './check-resources';
 import { checkAvoidable, checkDead } from './check-survival';
 import { COMMON_CHECKS } from './common-checks';
@@ -43,7 +49,9 @@ const METHODS: { readonly [Kind in CheckKind]: Method<Kind> } = {
   // The value is the part of what the average player gets.
   avoidable: { find: checkAvoidable, goal: { good: 0.75, fair: 1.5 } },
   food: { find: checkFood, goal: { good: 1, fair: 1 } },
-  flask: { find: checkFlask, goal: { good: 1, fair: 0.5 } },
+  flask: { find: checkFlask, goal: { good: 1, fair: 0 } },
+  // Any number of them is fine.
+  elixirs: { find: checkElixirs, goal: { good: 0, fair: 0 } },
   potions: { find: checkPotions, goal: { good: 1, fair: 0 } },
   enchants: { find: checkEnchants, goal: { good: 1, fair: 0.75 } },
 };
@@ -62,7 +70,7 @@ export function analyzePlayer(raid: FightRecord, guid: string, spec?: Spec): Fin
             ...result,
             check,
             spell: ability && findSpell(record, ability),
-            rating: check.isInfo || result.isUncertain ? undefined : judge(check, result),
+            rating: check.isInfo ? undefined : judge(check, result),
           }
         : [];
     });

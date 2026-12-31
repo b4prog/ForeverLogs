@@ -19,29 +19,27 @@ export function checkFood({ raid, guid }: PlayerRecord): Result | undefined {
   return info && { value: info.auras.some(({ spellId }) => spellId === WELL_FED) ? 1 : 0 };
 }
 
-/**
- * A flask is worth as much as two elixirs. The log can miss some of them from before the recording: see
- * `CombatantInfoEvent`. But when a player dies, it has the end of every elixir. Only then is it nearly sure that there
- * were no others.
- */
-export function checkFlask(record: PlayerRecord): Result {
-  const [flasks, elixirs] = [findDrinks(record, FLASKS), findDrinks(record, ELIXIRS)];
-  const value = Math.min(1, flasks.length + elixirs.length / 2);
-  const hasDied = record.lives.some((life) => life.hasDied);
-  return { value, spells: [...flasks, ...elixirs], isUncertain: value < 1 && !hasDied };
+export function checkFlask(record: PlayerRecord): Result | undefined {
+  return checkDrinks(record, FLASKS);
 }
 
-/** Finds the flasks or the elixirs that the player had at the pull, or drank right after it. */
-function findDrinks(
-  { raid, guid, auras }: PlayerRecord,
-  drinks: Drinks,
-): Pick<Spell, 'id' | 'name'>[] {
+export function checkElixirs(record: PlayerRecord): Result | undefined {
+  return checkDrinks(record, ELIXIRS);
+}
+
+/**
+ * Finds the flasks or the elixirs that the player had at the pull, or drank right after it. The log can miss some of
+ * them from before the recording: see `CombatantInfoEvent`. If it does not even list what the player had at the pull, it
+ * can miss any of them.
+ */
+function checkDrinks({ raid, guid, auras }: PlayerRecord, drinks: Drinks): Result | undefined {
   const seen = auras.filter(({ from }) => from <= MAX_DRINK_DELAY).map(({ spell }) => spell);
   const listed = raid.infos.get(guid)?.auras.map(({ spellId }) => spellId);
-  return [...drinks].flatMap(([id, name]) => {
+  const spells = [...drinks].flatMap(([id, name]) => {
     const spell = seen.find((other) => other.id === id);
     return spell ?? (listed?.includes(id) ? { id, name } : []);
   });
+  return listed || spells.length > 0 ? { value: Math.min(1, spells.length), spells } : undefined;
 }
 
 export function checkPotions({ casts }: PlayerRecord): Result {

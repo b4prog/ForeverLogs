@@ -38,8 +38,6 @@ export interface Result {
   damage?: number;
   /** What the average player of the raid has, in the unit of `done`. */
   average?: number;
-  /** Whether the log can miss something that would make it better. Then the site shows the result, but does not rate it. */
-  isUncertain?: boolean;
 }
 
 /** A check with its result. */
@@ -47,7 +45,7 @@ export interface Finding extends Result {
   check: Check;
   /** The spell that the check is about, as the log has it. Missing if the log does not have it. */
   spell?: Spell;
-  /** Missing if the site only informs about it, or if the log cannot tell it for sure. */
+  /** Missing if the site only informs about it. */
   rating?: Rating;
 }
 

@@ -37,9 +37,9 @@ describe('analyzePlayer', () => {
       checks: [CURSE, CASTING],
     };
     const kinds = analyzePlayer(raid, MAGE, spec).map(({ check }) => check.kind);
-    expect(kinds).toEqual(['uptime', 'casting', 'dead', 'flask', 'food', 'potions']);
+    expect(kinds).toEqual(['uptime', 'casting', 'dead', 'flask', 'elixirs', 'food', 'potions']);
     const others = analyzePlayer(raid, MAGE).map(({ check }) => check.kind);
-    expect(others).toEqual(['dead', 'flask', 'food', 'potions']);
+    expect(others).toEqual(['dead', 'flask', 'elixirs', 'food', 'potions']);
   });
 
   it('only runs the checks for the talents of the player', () => {
@@ -55,11 +55,6 @@ describe('analyzePlayer', () => {
     const info = runCheck({ ...CURSE, isInfo: true }, raid);
     expect(info?.value).toBe(0.5);
     expect(info?.rating).toBeUndefined();
-  });
-
-  it('does not rate what the log cannot tell for sure', () => {
-    const flask: Check = { kind: 'flask', advice: 'Drink it.' };
-    expect(runCheck(flask, raid)).toMatchObject({ value: 0, isUncertain: true, rating: undefined });
   });
 
   it('only counts the time next to an enemy for a check that needs one', () => {

@@ -63,7 +63,7 @@ import { ConsentSetting } from '../analytics/consent-setting';
           what matters for each specialization of every class: to keep attacking, casting or
           healing, to use the strong abilities often enough, to keep the right buffs and debuffs
           active, and to lose no energy or free cast. For everybody, it also looks at deaths,
-          avoidable damage, food, flasks, potions and enchantments.
+          avoidable damage, food, flasks, elixirs, potions and enchantments.
         </p>
         <p>
           Below most results is what a good one is. Take it as a rule of thumb: a task for the raid

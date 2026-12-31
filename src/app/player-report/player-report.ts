@@ -336,7 +336,7 @@ export class PlayerReport {
       {
         id: 'more',
         name: 'Good to know',
-        text: 'What is right here depends on the fight and on what the raid agreed, or the log cannot tell it for sure. So there is no goal.',
+        text: 'What is right here depends on the fight and on the raid, so there is no goal.',
         rows: rowsWith(),
       },
     ]
