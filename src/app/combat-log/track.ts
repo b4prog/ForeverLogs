@@ -26,7 +26,8 @@ export interface Life {
   hasDied: boolean;
   /**
    * In the order of time. If several events come at once, only the last one counts. The first sample is at
-   * the start: until its first event, a unit has the place of that event, and the health from before it.
+   * the start, with the health from before the first event. Until that event, a unit has the place of it. Only
+   * a player who ran ahead comes from where the raid was at the pull.
    *
    * There are none if the log never tells where a player was.
    */

@@ -241,7 +241,7 @@ function findPlace(track: Track | undefined, time: number, maxGap?: number): Pla
 /**
  * Whether the log has the place of a unit at this very time, as for a player who gets hit, or up to a number of
  * milliseconds before or after. Then it is no guess, even if the log has nothing after it for a while. The first place
- * of a life can be that of a later event.
+ * of a life can be one, because the log can show the unit later.
  */
 function isInLog({ lives }: Track, time: number, maxGap = 0): boolean {
   return lives.some(({ samples }) =>

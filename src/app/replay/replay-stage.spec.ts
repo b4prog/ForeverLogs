@@ -174,7 +174,8 @@ describe('ReplayStage', () => {
       'Ilvara Dawnwhisper Mage 100% has cast Arcane Intellect',
       'Morthan Duskweaver Warlock 100%',
     ]);
-    expect(page.signs()).toEqual(['sign boss 50 50', 'sign player 10 80', 'sign player 20 80']);
+    // The log first shows the warlock a second later, at 20 80. Until then, it comes from the raid.
+    expect(page.signs()).toEqual(['sign boss 50 50', 'sign player 10 80', 'sign player 15.75 80']);
     expect(page.deaths()).toEqual([33]);
   });
 
