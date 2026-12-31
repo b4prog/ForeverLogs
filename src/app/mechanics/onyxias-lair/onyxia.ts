@@ -39,21 +39,23 @@ export const ONYXIA: KnownBoss = {
     },
     // It goes on to whoever is the closest, also beside her, so it has no area.
     { name: 'Cleave', hits: [19983], avoidableBy: 'others' },
+    // From the middle of her body, and not from her tail. The same goes for her breath and her head.
     {
       name: 'Tail Sweep',
       signal: { kind: 'cast', spells: [15847] },
       hits: [15847],
       avoidableBy: 'all',
-      areas: [{ kind: 'cone', angle: 70, reach: 30, isBehind: true }],
+      areas: [{ kind: 'cone', angle: 65, reach: 30, isBehind: true }],
     },
     // On the tank, once she is back on the ground.
     { name: 'Knock Away', signal: { kind: 'cast', spells: [19633] }, hits: [19633] },
-    // From the air, on a player and whoever is near them. It takes about a second to get there.
+    // From the air, on a player and whoever is near them when the cast ends. It takes about a second to get there, but
+    // nobody can run out of it any longer.
     {
       name: 'Fireball',
       signal: { kind: 'cast', spells: [18392], lasts: 1200 },
       hits: [18392],
-      areas: [{ kind: 'circle', radius: 12, around: 'target' }],
+      areas: [{ kind: 'circle', radius: 8, around: 'target' }],
     },
     // From the air, all the way through the room. It has no area: it missed players who were closer to her way than
     // others whom it hit.

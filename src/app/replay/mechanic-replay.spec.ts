@@ -346,7 +346,7 @@ describe('MechanicReplay', () => {
     expect(show(5).areas[0]?.spellId).toBeUndefined();
   });
 
-  it('moves an area with the player at whom an enemy casts, until it is there', () => {
+  it('moves an area with the player at whom an enemy casts, until the cast is finished', () => {
     const spell = '920,"Frost Orb",16';
     const { signs, areas, carried, hits } = read([
       ...WALK,
@@ -356,8 +356,10 @@ describe('MechanicReplay', () => {
     ]);
     expect(signs).toEqual(['area', 'comingArea', 'hit']);
     expect(areas(5)).toEqual([['translate(0.00 -9.00)', false]]);
+    expect(areas(7.99)).toEqual([['translate(0.00 -17.97)', false]]);
     expect(areas(8)).toEqual([['translate(0.00 -18.00)', true]]);
-    expect(areas(8.99)[0]?.[1]).toBe(true);
+    // The mage walks on, and it still hits whoever was there.
+    expect(areas(8.99)).toEqual([['translate(0.00 -18.00)', true]]);
     expect(areas(9)).toEqual([]);
     expect(carried(8)).toEqual([]);
     // It hits its target anyway.

@@ -6,6 +6,7 @@ import { isPlayer } from '../combat-log/unit';
 import {
   findAreaHits,
   findMiddle,
+  isAroundTarget,
   type MechanicHit,
   type Occurrence,
 } from '../mechanics/find-occurrences';
@@ -97,7 +98,7 @@ interface TimedArea extends Timed, Pick<AreaMark, 'id' | 'color' | 'shape' | 'sp
   place?: Place;
   /** The GUID of the unit that it moves with. */
   middle?: string;
-  /** Until when it moves. An explosion stays where it was. */
+  /** Until when it moves. An explosion stays where it was, and so does what an enemy cast at a player. */
   movesUntil: number;
 }
 
@@ -269,10 +270,11 @@ function findTimes(
   { from, activeFrom, to }: Occurrence,
   area: MechanicArea,
 ): Pick<TimedArea, 'from' | 'activeFrom' | 'to' | 'movesUntil'> {
+  const movesUntil = isAroundTarget(area) ? activeFrom : Infinity;
   const times =
     area.kind === 'circle' && area.isOnlyAtEnd
       ? { from, activeFrom: to, to: to + MIN_AREA_TIME, movesUntil: to }
-      : { from, activeFrom, to: Math.max(to, activeFrom + MIN_AREA_TIME), movesUntil: Infinity };
+      : { from, activeFrom, to: Math.max(to, activeFrom + MIN_AREA_TIME), movesUntil };
   // Before it helps, it would look as if it hurt in a moment.
   return canHelp(area) ? { ...times, from: times.activeFrom } : times;
 }

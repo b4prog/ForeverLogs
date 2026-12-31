@@ -1,7 +1,15 @@
 import type { Place } from '../../combat-log/log-event';
 import { findMoment, findTurn, isDeadAt, type Track } from '../../combat-log/track';
 import { assertNever } from '../../shared/assert-never';
-import { findAreaHits, findMiddle, type MechanicHit, type Occurrence } from '../find-occurrences';
+import { isMelee } from '../find-avoidable';
+import {
+  findAreaHits,
+  findMiddle,
+  isAroundTarget,
+  type MechanicHit,
+  type Occurrence,
+} from '../find-occurrences';
+import type { PlayerHit } from '../find-player-hits';
 import type { Mechanic, MechanicArea } from '../mechanic';
 
 /** In milliseconds. A mechanic hits everybody whom it hits at once within this time. */
@@ -24,6 +32,9 @@ const MAX_USE_GAP = 150;
  * and the game counts everybody who is so close to an enemy as in front of it.
  */
 const MIN_CONE_DISTANCE = 5;
+
+/** In degrees. If the player whom an enemy attacks is further to its side, the log has an old direction of the enemy. */
+const MAX_TURN = 15;
 
 /** A living player when a mechanic could hit, as seen from its middle. */
 export interface Target {
@@ -55,6 +66,9 @@ export interface Fit {
  * For a pool that takes a debuff away, these are the player who used it up and all who carried that debuff at the same
  * time and kept it. This needs everything that happened in the fight.
  *
+ * What an enemy casts at a player gets there later than it hits, so this looks at where everybody was at the end of the
+ * cast.
+ *
  * It leaves out the player in the middle and the one whom the enemy attacks with a frontal attack, because the
  * mechanic always hits both. It also leaves out everybody whose place the log does not tell at that time, and who is
  * too close to the middle of a cone. If the log misses a cast, such as that of an enemy in the fog, it finds nobody,
@@ -74,13 +88,16 @@ export function findTargets(
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);
   const effects = findEffects(occurrence, area);
-  const look = (player: Track, time: number, isHit: boolean): Target[] => {
+  /** When the game decides whom something hits that hurts at this time. */
+  const decidedAt = (time: number) => (isAroundTarget(area) ? occurrence.activeFrom : time);
+  const look = (player: Track, hitTime: number, isHit: boolean): Target[] => {
+    const time = decidedAt(hitTime);
     const center = place ?? findPlace(middleTrack, time);
     const target = findPlace(player, time, isHit && usedBy ? MAX_USE_GAP : undefined);
     return center && target ? [{ ...measure(center, target), isHit }] : [];
   };
   const isMissed = (player: Track, time: number) =>
-    !isDeadAt(player, time) &&
+    ![decidedAt(time), time].some((one) => isDeadAt(player, one)) &&
     !effects.some((one) => one.player === player.guid && Math.abs(one.time - time) <= MAX_PAUSE);
   /** Those that tell something about the area. */
   const proofs = effects.filter(
@@ -97,6 +114,32 @@ export function findTargets(
     ),
   ];
   return targets.filter(({ distance }) => area.kind !== 'cone' || distance >= MIN_CONE_DISTANCE);
+}
+
+/**
+ * Whether the log has an old direction of the enemy that casts something, so that nothing tells where a cone behind it
+ * was. An enemy looks at the player whom it attacks, and the log then has that player at its side.
+ *
+ * This tells nothing about a cone in front of an enemy, which can turn to another player for it. The hits are all those
+ * of the fight.
+ */
+export function hasOldDirection(
+  tracks: readonly Track[],
+  { unit, place, activeFrom }: Occurrence,
+  hits: readonly PlayerHit[],
+): boolean {
+  const attacked = hits
+    .filter((hit) => isMelee(hit) && hit.source?.guid === unit?.guid && hit.time <= activeFrom)
+    .at(-1)?.player;
+  const player = findPlace(
+    tracks.find(({ guid }) => guid === attacked),
+    activeFrom,
+  );
+  if (!place || !player) {
+    return false;
+  }
+  const { distance, angle } = measure(place, player);
+  return distance >= MIN_CONE_DISTANCE && angle > MAX_TURN;
 }
 
 export function measureFit(area: MechanicArea, targets: readonly Target[]): Fit {

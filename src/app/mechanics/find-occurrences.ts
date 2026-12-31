@@ -76,9 +76,14 @@ export function findAreaHits(
   return hits.filter(({ time, spell }) => time <= lastTime && (spells?.includes(spell.id) ?? true));
 }
 
+/** Whether an area is around the player at whom an enemy casts: see `Circle.around`. */
+export function isAroundTarget(area: MechanicArea): boolean {
+  return area.kind === 'circle' && area.around === 'target';
+}
+
 /**
- * Finds where the middle of an area is: at a place where it stays, or else where a unit is. What an enemy casts at a
- * player goes wherever that player does. This finds nothing if the log does not tell.
+ * Finds where the middle of an area is: at a place where it stays, or else where a unit is. This finds nothing if the
+ * log does not tell.
  */
 export function findMiddle(
   { unit, source, target, place }: Occurrence,

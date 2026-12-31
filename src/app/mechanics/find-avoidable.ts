@@ -100,6 +100,6 @@ function findTanked(
   return melee.filter((hit) => hit.time <= time).at(-1) ?? melee[0] ?? hits[0];
 }
 
-function isMelee({ spell, environment }: TakenHit): boolean {
+export function isMelee({ spell, environment }: TakenHit): boolean {
   return !spell && !environment;
 }
