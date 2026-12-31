@@ -13,7 +13,7 @@ import { ThemePicker } from './theme/theme-picker';
     <button type="button" class="skip visually-hidden" (click)="main.focus()">
       Skip to content
     </button>
-    <header>
+    <header class="floating">
       <a class="brand" routerLink="/">
         <img src="favicon.svg" alt="" width="28" height="28" />
         <span>ForeverLogs</span>
@@ -41,31 +41,39 @@ import { ThemePicker } from './theme/theme-picker';
     </main>
   `,
   styles: `
+    /* No grid, because the header could not leave its row to stay in sight. */
     :host {
-      display: grid;
-      /* Without the 0, wide content in a page would make the whole site wider than the screen. */
-      grid-template: auto auto 1fr / minmax(0, 1fr);
+      display: flex;
+      flex-direction: column;
       min-height: 100dvh;
     }
     .skip {
       position: absolute;
       top: 0.75rem;
       left: 0.75rem;
-      z-index: 1;
+      z-index: 5;
+      background: var(--surface);
     }
     /* The page grows with the window, but not so much that a row of a table is hard to follow. */
     header,
     main {
       padding-inline: max(clamp(1rem, 2vw, 2rem), (100% - 96rem) / 2);
     }
+    /* Above everything else of a page, such as the list of players to compare. */
     header {
       display: flex;
+      position: var(--header-position, static);
+      top: 0;
+      z-index: 4;
       flex-wrap: wrap;
-      gap: 0.5rem 1.5rem;
+      gap: 0.5rem 1.25rem;
       align-items: center;
-      padding-block: 0.75rem;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
+      padding-block: 0.625rem;
+      border-width: 0 0 1px;
+      border-radius: 0;
+      box-shadow:
+        0 1px var(--rim),
+        0 0.25rem 1rem var(--shade);
       font-weight: 600;
     }
     .brand {
@@ -91,12 +99,13 @@ import { ThemePicker } from './theme/theme-picker';
       color: var(--text);
     }
     main {
-      padding-block: 2.5rem 4rem;
+      flex: 1;
+      padding-block: 2rem 4rem;
     }
     main:focus-visible {
       outline: none;
     }
-    @media (max-width: 26rem) {
+    @media (max-width: 31rem) {
       header {
         column-gap: 0.5rem;
       }

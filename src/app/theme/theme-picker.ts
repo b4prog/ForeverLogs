@@ -46,8 +46,8 @@ const OPTIONS: readonly ThemeOption[] = [
       margin: 0;
       padding: 2px;
       border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
+      border-radius: 0.75rem;
+      background: var(--field);
     }
     label {
       display: grid;
@@ -60,7 +60,7 @@ const OPTIONS: readonly ThemeOption[] = [
       position: absolute;
       inset: 0;
       margin: 0;
-      border-radius: 0.375rem;
+      border-radius: 0.5625rem;
       appearance: none;
       cursor: pointer;
     }

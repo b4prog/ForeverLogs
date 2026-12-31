@@ -37,7 +37,7 @@ const MAX_NAMES = 3;
         </span>
       }
     </div>
-    <div #region class="stage" role="region" tabindex="-1" aria-label="Heatmap">
+    <div #region class="stage glass" role="region" tabindex="-1" aria-label="Heatmap">
       <p role="status">{{ nothing() }}</p>
       @if (heat(); as heat) {
         <app-room-plan [room]="room()" [name]="fight().name">
@@ -78,9 +78,6 @@ const MAX_NAMES = 3;
     }
     .stage {
       padding: 1rem 1.25rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     p {
       margin: 0;

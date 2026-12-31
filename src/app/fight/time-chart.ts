@@ -61,7 +61,7 @@ const MAIN_BUTTON = 1;
   selector: 'app-time-chart',
   imports: [UnitSign],
   template: `
-    <figure #figure tabindex="-1">
+    <figure #figure class="glass" tabindex="-1">
       <figcaption>
         <b>{{ label() }}</b>
         @if (deaths().length > 0) {
@@ -115,6 +115,10 @@ const MAIN_BUTTON = 1;
           </div>
         }
         <svg class="drawing" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <linearGradient id="chart-area" x2="0" y2="1">
+            <stop />
+            <stop offset="1" />
+          </linearGradient>
           @for (line of drawnLines(); track line.id) {
             @if (!isComparison()) {
               <path class="area" [attr.d]="line.path + 'V100H0Z'" />
@@ -190,9 +194,6 @@ const MAIN_BUTTON = 1;
     figure {
       margin: 0;
       padding: 1rem 1.25rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     figcaption {
       display: flex;
@@ -290,7 +291,7 @@ const MAIN_BUTTON = 1;
       background: none;
     }
     li button:hover {
-      background: var(--border);
+      background: var(--hover);
     }
     li button[aria-pressed='true'] {
       border-color: var(--text-muted);
@@ -318,9 +319,16 @@ const MAIN_BUTTON = 1;
       stroke-width: 2px;
       vector-effect: non-scaling-stroke;
     }
+    /* It fades towards the bottom, like light in glass. */
     .area {
-      fill: var(--accent);
-      opacity: 0.1;
+      fill: url(#chart-area);
+    }
+    stop {
+      stop-color: var(--accent);
+      stop-opacity: 0.32;
+    }
+    stop + stop {
+      stop-opacity: 0.03;
     }
     .outside {
       position: absolute;
@@ -351,9 +359,12 @@ const MAIN_BUTTON = 1;
     p {
       position: absolute;
       bottom: 100%;
+      box-sizing: border-box;
       width: max-content;
       max-width: 100%;
-      margin: 0;
+      margin: 0 0 0.125rem;
+      padding-inline: 0.5rem;
+      border-radius: 0.5rem;
       background: var(--surface);
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;

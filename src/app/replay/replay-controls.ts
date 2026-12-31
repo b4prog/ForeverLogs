@@ -18,6 +18,7 @@ const SPEEDS = [0.5, 1, 2, 4];
   imports: [UnitSign],
   // The pointer that holds the time can be anywhere when it goes up.
   host: {
+    class: 'floating',
     '(document:pointerup)': 'release($event)',
     '(document:pointercancel)': 'release($event)',
   },
@@ -109,8 +110,7 @@ const SPEEDS = [0.5, 1, 2, 4];
       align-items: center;
       /* Wide enough to cover the outer lines of the drawing. */
       margin-inline: -0.25rem;
-      padding: 0.75rem 0.25rem;
-      background: var(--surface);
+      padding: 0.5rem 0.75rem;
       font-variant-numeric: tabular-nums;
     }
     .play {
@@ -240,7 +240,7 @@ const SPEEDS = [0.5, 1, 2, 4];
       width: 100%;
       height: 100%;
       margin: 0;
-      border-radius: 0.375rem;
+      border-radius: 0.5rem;
       appearance: none;
       cursor: pointer;
     }

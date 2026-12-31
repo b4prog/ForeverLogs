@@ -64,7 +64,7 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
     '[style.--ratio]': 'box().width / box().height',
   },
   template: `
-    <div class="stage">
+    <div class="stage glass">
       <ul class="bosses">
         @for (boss of bosses(); track boss.id) {
           <li>
@@ -179,9 +179,6 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
     }
     .stage {
       padding: 1rem 1.25rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     ul {
       margin: 0;
@@ -198,11 +195,14 @@ const RESOURCES: readonly { kind: ResourceKind; name: string; color: string }[] 
       gap: 0.5rem 1.5rem;
       --height: 0.5rem;
     }
+    app-replay-controls {
+      margin-block: 0.75rem;
+    }
     /* Always in sight next to the drawing, unless the screen is too small for both. */
     @media (min-width: 40rem) and (min-height: 30rem) {
       app-replay-controls {
         position: sticky;
-        bottom: 0;
+        bottom: 0.375rem;
         z-index: 2;
       }
     }

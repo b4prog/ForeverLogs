@@ -25,7 +25,7 @@ import type { StoredLog } from './stored-log';
       </span>
       <span class="visually-hidden">Delete {{ name() }}</span>
     </button>
-    <dialog #dialog [attr.aria-labelledby]="questionId()">
+    <dialog #dialog class="floating" [attr.aria-labelledby]="questionId()">
       <h2 [id]="questionId()">Delete this log?</h2>
       <p>{{ name() }}</p>
       @if (hasFailed()) {
@@ -68,13 +68,11 @@ import type { StoredLog } from './stored-log';
       box-sizing: border-box;
       max-width: min(30rem, 100% - 2rem);
       padding: 1.5rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
+      border-radius: 1rem;
       color: var(--text);
     }
     dialog::backdrop {
-      background: rgb(0 0 0 / 50%);
+      background: rgb(0 0 0 / 45%);
     }
     h2 {
       margin-top: 0;

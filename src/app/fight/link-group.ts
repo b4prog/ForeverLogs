@@ -53,12 +53,12 @@ export interface LinkOption {
     }
     a {
       padding: 0.25rem 0.75rem;
-      border-radius: 0.375rem;
+      border-radius: 0.625rem;
       color: var(--text);
       text-decoration: none;
     }
     a:hover {
-      background: var(--border);
+      background: var(--hover);
     }
     a[aria-current] {
       background: var(--text);

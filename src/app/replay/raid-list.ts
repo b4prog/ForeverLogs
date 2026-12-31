@@ -7,7 +7,11 @@ import { UnitButton } from './unit-button';
 @Component({
   selector: 'app-raid-list',
   imports: [PanelHeading, UnitButton],
-  host: { '[class.big]': 'players().length > 10', '[class.minimized]': 'isMinimized()' },
+  host: {
+    class: 'glass',
+    '[class.big]': 'players().length > 10',
+    '[class.minimized]': 'isMinimized()',
+  },
   template: `
     <app-panel-heading name="Raid" [(isMinimized)]="isMinimized">
       <p>{{ summary() }}</p>
@@ -30,12 +34,9 @@ import { UnitButton } from './unit-button';
   `,
   styles: `
     :host {
-      --other-line: color-mix(in srgb, var(--surface), var(--text) 5%);
+      --other-line: color-mix(in srgb, var(--text) 5%, transparent);
       display: block;
       padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     p {
       margin: 0;
@@ -61,6 +62,10 @@ import { UnitButton } from './unit-button';
     }
     li:nth-child(even) {
       background: var(--other-line);
+    }
+    /* The button already has another background then, and both together would be too much for its text. */
+    li:hover {
+      --other-line: none;
     }
     @container (min-width: 33rem) {
       ul {

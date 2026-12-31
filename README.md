@@ -7,8 +7,8 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 **Site:** <https://b4prog.github.io/ForeverLogs/>. Its [guide](https://b4prog.github.io/ForeverLogs/#/guide) explains how to record a log.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/replay-dark.png">
-  <img src="docs/replay-light.png" alt="The replay of a fight against the Priestess of the Eclipse, with the place of every player in the room, the areas that hurt them, and the health and the cast of each">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/replay-dark.webp">
+  <img src="docs/replay-light.webp" alt="The replay of a fight against the Priestess of the Eclipse, with the place of every player in the room, the areas that hurt them, and the health and the cast of each">
 </picture>
 
 ## Features
@@ -27,16 +27,16 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid and by boss, open them again or delete them.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/players-dark.png">
-  <img src="docs/players-light.png" alt="The analysis of a warlock, with what to improve: two debuffs that were missing now and then, and avoidable damage. Each has a strip that shows when that was">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/players-dark.webp">
+  <img src="docs/players-light.webp" alt="The analysis of a warlock, with what to improve: two debuffs that were missing now and then, and avoidable damage. Each has a strip that shows when that was">
 </picture>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/damage-done-dark.png">
-  <img src="docs/damage-done-light.png" width="49%" alt="The damage of a raid in a chart, and in a table with a row for each player">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/damage-done-dark.webp">
+  <img src="docs/damage-done-light.webp" width="49%" alt="The damage of a raid in a chart, and in a table with a row for each player">
 </picture>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/deaths-dark.png">
-  <img src="docs/deaths-light.png" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/deaths-dark.webp">
+  <img src="docs/deaths-light.webp" width="49%" alt="A death, with everything that hurt or healed the player in the 10 seconds before it">
 </picture>
 
 Nobody in these pictures is real: the raid and its fights are invented. The icons of the spells and the classes belong to Blizzard, and the license of this project does not cover them.

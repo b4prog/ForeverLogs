@@ -47,8 +47,12 @@ import { GoogleAnalytics } from './google-analytics';
     }
   `,
   styles: `
+    h2 {
+      margin-top: 0;
+    }
     p {
       max-width: 44rem;
+      margin-block: 0.75rem;
     }
   `,
 })

@@ -73,7 +73,7 @@ const SIGNS: Readonly<Record<PlayerClass, Sign>> = {
       width: 1.25em;
       height: 1.25em;
       padding: 0.0625em;
-      border-radius: 0.125rem;
+      border-radius: 0.1875rem;
       color: var(--surface);
       vertical-align: -0.3em;
       overflow: hidden;

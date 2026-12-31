@@ -9,6 +9,7 @@ import type { ReplayUnit } from './replay';
 @Component({
   selector: 'app-output-list',
   imports: [SpellIcon],
+  host: { class: 'glass' },
   template: `
     @let sums = soFar();
     <h3 id="output-title">{{ title() }}</h3>
@@ -59,9 +60,6 @@ import type { ReplayUnit } from './replay';
     :host {
       display: block;
       padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     h3 {
       margin: 0;

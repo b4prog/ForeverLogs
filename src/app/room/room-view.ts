@@ -53,7 +53,7 @@ interface Point {
         <ng-content />
       </div>
     </div>
-    <div class="buttons" role="group" aria-label="Zoom">
+    <div class="buttons floating" role="group" aria-label="Zoom">
       <button type="button" [attr.aria-disabled]="!isZoomed()" (click)="step(-1)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8H13" /></svg>
         <span class="visually-hidden">Zoom out</span>
@@ -77,6 +77,7 @@ interface Point {
       width: 100%;
       max-height: var(--plan-height);
       aspect-ratio: var(--ratio);
+      border-radius: 0.75rem;
       background: var(--solid);
     }
     /* Only now, because the outer lines and names of the whole room can stick out of it. */
@@ -95,9 +96,7 @@ interface Point {
       right: 0.5rem;
       z-index: 1;
       display: flex;
-      border: 1px solid var(--border);
-      border-radius: 0.375rem;
-      background: var(--surface);
+      border-radius: 0.625rem;
     }
     /* On a small screen, they would hide too much of the room. */
     @media (max-width: 40rem) {
@@ -112,6 +111,7 @@ interface Point {
       height: 1.75rem;
       padding: 0 0.375rem;
       border: none;
+      border-radius: 0.5625rem;
       background: none;
       font-size: 0.8125rem;
       font-variant-numeric: tabular-nums;

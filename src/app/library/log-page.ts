@@ -12,14 +12,14 @@ import { groupTries } from './stored-log';
   imports: [RouterLink],
   template: `
     @if (log(); as log) {
-      <a routerLink="/">Back to your logs</a>
+      <a class="back" routerLink="/">Back to your logs</a>
       <h1>{{ nameRaids(log) }}</h1>
       <p class="lead">{{ formatStart(log) }} · {{ countTries(log) }}</p>
       <div class="encounters">
         @for (encounter of encounters(); track encounter.id) {
           <section>
             <h2 [id]="'encounter-' + encounter.id">{{ encounter.name }}</h2>
-            <ol>
+            <ol class="glass">
               @for (fight of encounter.tries; track fight.position) {
                 <li>
                   <a
@@ -81,10 +81,9 @@ import { groupTries } from './stored-log';
     ol {
       margin: 0;
       padding: 0;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
       list-style: none;
+      /* The background of the first and the last row would stick out of the round corners. */
+      overflow: hidden;
     }
     /* The widths make columns. On a narrow screen, the last ones go to the next line. */
     li {
@@ -98,6 +97,9 @@ import { groupTries } from './stored-log';
     }
     li + li {
       border-top: 1px solid var(--border);
+    }
+    li:hover {
+      background: var(--hover);
     }
     li a {
       width: 3.25rem;

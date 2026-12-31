@@ -80,7 +80,7 @@ const TRENDS = new Map([
       display: block;
       padding: 0.5rem 1.25rem 1rem;
       border-top: 1px solid var(--border);
-      background: var(--page);
+      background: var(--hover);
     }
     table {
       width: 100%;
