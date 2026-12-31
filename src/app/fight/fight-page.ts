@@ -45,6 +45,12 @@ const VIEWS = [
   ...ROOM_VIEWS,
 ];
 
+/** A view of a try. */
+interface Shown {
+  view: (typeof VIEWS)[number];
+  fight: Fight;
+}
+
 /** Opens a try of a stored log, to analyze it. The visitor can switch to the others at the same boss. */
 @Component({
   selector: 'app-fight-page',
@@ -83,7 +89,8 @@ const VIEWS = [
             >
           }
         </nav>
-        <div [attr.aria-busy]="opening.isLoading()">
+        <!-- While the next try opens, the page already has its address. A link in here would change that. -->
+        <div [inert]="opening.isLoading()">
           <!-- Each view starts anew. After one that crashed, the visitor can still open the others. -->
           @for (shown of [shown()]; track shown) {
             @boundary {
@@ -95,7 +102,7 @@ const VIEWS = [
                 <app-action-meter #meter [fight]="fight" [view]="actionView" />
               } @else if (roomView(); as roomView) {
                 <app-fight-room [fight]="fight" [room]="room" [view]="roomView" />
-              } @else if (view() === players) {
+              } @else if (shown?.view === players) {
                 <app-player-reports [fight]="fight" />
               } @else {
                 <app-death-list [fight]="fight" />
@@ -148,7 +155,7 @@ const VIEWS = [
      * Fades the try before, while the next one opens. It starts late, because most open so fast that it
      * would only flicker. Without a duration, the browser would not show it while it is busy with the log.
      */
-    [aria-busy='true'] {
+    [inert] {
       opacity: 0.5;
       transition: opacity 0.3s 0.5s;
     }
@@ -172,19 +179,21 @@ export class FightPage {
   /** What to show of the fight, which the address of the page can have. */
   readonly show = input<string>();
 
+  /** The view that the visitor chose. The page shows it as soon as the try is open. */
   protected readonly view = computed(
     () => VIEWS.find(({ id }) => id === this.show()) ?? DAMAGE_DONE,
   );
+  private readonly shownId = computed(() => this.shown()?.view.id);
   /** Missing for a view that is not about adding up hits. */
-  protected readonly analysis = computed(() => ANALYSES.find(({ id }) => id === this.view().id));
+  protected readonly analysis = computed(() => ANALYSES.find(({ id }) => id === this.shownId()));
   /** Missing for a view that is not about auras. */
-  protected readonly auraView = computed(() => AURA_VIEWS.find(({ id }) => id === this.view().id));
+  protected readonly auraView = computed(() => AURA_VIEWS.find(({ id }) => id === this.shownId()));
   /** Missing for a view that is not about casts, interrupts or dispels. */
   protected readonly actionView = computed(() =>
-    ACTION_VIEWS.find(({ id }) => id === this.view().id),
+    ACTION_VIEWS.find(({ id }) => id === this.shownId()),
   );
   /** Missing for a view that is not about where everybody was. */
-  protected readonly roomView = computed(() => ROOM_VIEWS.find(({ id }) => id === this.view().id));
+  protected readonly roomView = computed(() => ROOM_VIEWS.find(({ id }) => id === this.shownId()));
 
   private readonly nav = viewChild<ElementRef<HTMLElement>>('nav');
   /**
@@ -237,21 +246,25 @@ export class FightPage {
     loader: ({ params }) => openFight(params.startTime, params.position),
   });
   /**
-   * The fight that the page shows. While another one opens, this still is the one before. Otherwise, the page
+   * What the page shows. While another try opens, this still is the view of the one before. Otherwise, the page
    * would be empty for a moment, and so short that the links to the tries move away from the pointer.
+   *
+   * If the visitor chooses another view in that time, it waits for the next try too. A view of the old one would
+   * take the address of the next one for its own.
    */
-  protected readonly fight = linkedSignal<
-    { opened?: Fight; isOpening: boolean },
-    Fight | undefined
+  protected readonly shown = linkedSignal<
+    { isOpening: boolean; opened?: Shown },
+    Shown | undefined
   >({
     source: () => ({
-      opened: this.opening.hasValue() ? this.opening.value() : undefined,
       isOpening: this.opening.isLoading(),
+      opened: this.opening.hasValue()
+        ? { view: this.view(), fight: this.opening.value() }
+        : undefined,
     }),
-    computation: ({ opened, isOpening }, previous) => (isOpening ? previous?.value : opened),
+    computation: ({ isOpening, opened }, previous) => (isOpening ? previous?.value : opened),
   });
-  /** Changes with the view and with the fight. */
-  protected readonly shown = computed(() => ({ view: this.view(), fight: this.fight() }));
+  protected readonly fight = computed(() => this.shown()?.fight);
 
   /** What tells one room from another. All tries at a boss are in the same one. */
   private readonly place = computed(
@@ -276,15 +289,19 @@ export class FightPage {
     });
     const document = inject(DOCUMENT);
     let hadFocus = false;
-    // Runs before the page shows another view, or the same one of another try.
+    // Runs before the page shows another view, or waits for another try.
     effect(() => {
       this.shown();
+      this.opening.isLoading();
       hadFocus = document.activeElement !== document.body;
     });
-    // What has the focus can go away with its view, such as a link that opens another one.
+    // What has the focus can go away with its view, such as a link that opens another one. While the next try
+    // opens, nothing in the view can have it either.
     afterRenderEffect(() => {
       this.shown();
-      if (hadFocus && document.activeElement === document.body) {
+      this.opening.isLoading();
+      const { activeElement } = document;
+      if (hadFocus && (activeElement === document.body || activeElement?.closest('[inert]'))) {
         this.focusView();
       }
     });

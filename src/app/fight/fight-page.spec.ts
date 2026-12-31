@@ -27,6 +27,15 @@ import { summarize } from '../library/stored-log';
 import { DAMAGE_TAKEN } from './analysis';
 import { FightPage } from './fight-page';
 
+/** What the page shows: the try, the view, its total, and whether the visitor can use it. */
+function readPage(page: HTMLElement): string {
+  const texts = ['h1', 'h2', 'app-fight-meter tfoot td'].map((selector) =>
+    page.querySelector(selector)?.textContent.trim(),
+  );
+  const isInert = [...page.querySelectorAll('div')].some(({ inert }) => inert);
+  return [...texts, isInert ? 'inert' : undefined].filter((text) => text).join(', ');
+}
+
 describe('FightPage', () => {
   const startTime = time(0);
   const zone = 'ZONE_CHANGE,3052,"The Deeps",243';
@@ -111,6 +120,15 @@ describe('FightPage', () => {
         const link = fights().find(({ textContent }) => textContent.trim() === name);
         link?.focus();
         link?.click();
+        await fixture.whenStable();
+      },
+      /** Follows the link to the wipe, and the one to another view before the wipe is open. */
+      hurryToWipe: async (view: string) => {
+        await TestBed.inject(Router).navigateByUrl(fights()[0]?.getAttribute('href') ?? '');
+        fixture.detectChanges();
+        links()
+          .find(({ textContent }) => textContent === view)
+          ?.click();
         await fixture.whenStable();
       },
       /** Tells what the page has while something happens, each time that this changes. */
@@ -240,21 +258,24 @@ describe('FightPage', () => {
 
   it('shows the try before until the next one is open', async () => {
     const page = await open('');
-    const states = await page.watch(
-      (element) => {
-        const texts = ['h1', 'app-fight-meter tfoot td'].map(
-          (selector) => element.querySelector(selector)?.textContent.trim() ?? 'nothing',
-        );
-        const isBusy = element.querySelector('[aria-busy=true]') !== null;
-        return [...texts, ...(isBusy ? ['busy'] : [])].join(', ');
-      },
-      () => page.switchTo('Try 1'),
-    );
+    const states = await page.watch(readPage, () => page.switchTo('Try 1'));
     expect(states).toEqual([
-      'Frost Warden, kill, 400',
-      'Frost Warden, try 1, 400, busy',
-      'Frost Warden, try 1, 250',
+      'Frost Warden, kill, Damage done, 400',
+      'Frost Warden, try 1, Damage done, 400, inert',
+      'Frost Warden, try 1, Damage done, 250',
     ]);
+  });
+
+  it('shows no other view of the try before, but the one that the visitor chose of the next', async () => {
+    const page = await open('');
+    const states = await page.watch(readPage, () => page.hurryToWipe('Deaths'));
+    expect(states).toEqual([
+      'Frost Warden, kill, Damage done, 400',
+      'Frost Warden, try 1, Damage done, 400, inert',
+      'Frost Warden, try 1, Deaths',
+    ]);
+    expect(page.path()).toBe('0?show=deaths');
+    expect(page.current()).toEqual(['Deaths']);
   });
 
   it('only opens the room once for all fights against the boss', async () => {
