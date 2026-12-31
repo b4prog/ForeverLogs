@@ -59,7 +59,7 @@ describe('checkLoss with energy', () => {
     ];
     const finding = run({ resource: 'energy' }, events);
     expect(listLosses(finding)).toEqual([[10, 14, 40]]);
-    expect(finding).toMatchObject({ done: 40, possible: 60 + 140, value: 0.2, rating: 'poor' });
+    expect(finding).toMatchObject({ done: 40, possible: 110 + 140, value: 0.16, rating: 'poor' });
   });
 
   it('knows exactly what a spell had no room for', () => {
@@ -86,6 +86,20 @@ describe('checkLoss with energy', () => {
     const finding = run({ resource: 'energy' }, events);
     expect(listLosses(finding)).toEqual([[9, 10, 10]]);
     expect(finding?.possible).toBeCloseTo(100 + 20);
+  });
+
+  it('learns what a spell really costs, because the log does not know the talents', () => {
+    const events = [
+      ...[show(0, 100, 100, 50), show(0.1, 70, 100)],
+      ...[show(5, 100, 100), show(12, 100, 100)],
+    ];
+    const finding = run({ resource: 'energy' }, events);
+    expect(finding).toMatchObject({ done: 20 + 70, possible: 100 + 120 });
+  });
+
+  it('counts all that the player had at the pull, also if a cast cost it at once', () => {
+    const events = [show(0, 50, 100, 40), show(1, 10, 100), show(10, 100, 100), show(12, 100, 100)];
+    expect(run({ resource: 'energy' }, events)).toMatchObject({ done: 30, possible: 50 + 120 });
   });
 
   it('does not count the time without an enemy, or after a death', () => {
@@ -132,7 +146,7 @@ describe('checkLoss with mana', () => {
       [16.25, 19, 110],
       [23, 29, 150],
     ]);
-    expect(finding?.possible).toBeCloseTo(9500 + 861);
+    expect(finding?.possible).toBeCloseTo(10_000 + 861);
   });
 
   it('also learns it from a player who casts all the time', () => {
@@ -179,7 +193,9 @@ describe('checkLoss with mana', () => {
       ...[show(0, 1000, 10_000), show(5, 1200, 10_000), show(6, 9400, 10_000)],
       ...[show(11, 9600, 10_000), show(26, 10_000, 10_000)],
     ];
-    expect(listLosses(run({ resource: 'mana' }, events))).toEqual([[21, 26, 200]]);
+    const finding = run({ resource: 'mana' }, events);
+    expect(listLosses(finding)).toEqual([[21, 26, 200]]);
+    expect(finding?.possible).toBeCloseTo(10_000 + 200);
   });
 
   it('tells nothing if it cannot learn how fast it comes back', () => {
@@ -220,13 +236,41 @@ describe('checkLoss with rage', () => {
     expect(finding?.possible).toBeCloseTo(142);
   });
 
+  it('knows that the bar is not full right after a cast', () => {
+    const refill = energize(mage, '30.0000,7.0000,1,100', powerOf('rage', FULL));
+    const events = [
+      ...[show(0, 100, 100, 30), show(0.1, 70, 100), after(5, refill), show(10, 100, 100, 30)],
+      ...[after(12, refill), show(14, ...FULL)],
+    ];
+    expect(listLosses(run({ resource: 'rage' }, events))).toEqual([
+      [5, 10, 7],
+      [12, 14, 7],
+    ]);
+  });
+
+  it('learns it as well as it can if there was hardly any room', () => {
+    const events = [
+      ...[show(0, 80, 100, 30), show(0.1, 50, 100), show(2, 50, 100, 30)],
+      // This is the only injury with some damage and some room, although it came after a cast.
+      ...[injure(3, [40, 100], { amount: 1000 }), injure(4, [40, 100], { amount: 0 })],
+      swing(5, [50, 100]),
+      after(8, energize(mage, '50.0000,0.0000,1,100', powerOf('rage', FULL))),
+      // A critical swing gives twice as much as the other one.
+      ...[injure(10, FULL, { amount: 500 }), swing(12, FULL, { critical: true })],
+    ];
+    expect(listLosses(run({ resource: 'rage' }, events))).toEqual([[8, 12, 10 + 20]]);
+  });
+
   it('shares out what comes without a hit among all other events', () => {
     const events = [
-      ...[show(0, 10, 100), show(2, 10, 100), show(4, 10, 100), show(6, 10, 100)],
-      ...[show(8, 14, 100), show(10, ...FULL), show(12, ...FULL)],
+      ...[show(0, 40, 100), show(1, 10, 100), show(2, 10, 100), show(4, 10, 100)],
+      ...[show(6, 10, 100), show(8, 14, 100), show(10, ...FULL), show(12, ...FULL)],
     ];
-    // It was a single one in each of four steps on average. The first one with a full bar gave much more.
-    expect(listLosses(run({ resource: 'rage' }, events))).toEqual([[10, 12, 1]]);
+    // It was a single one in each of four steps on average. The first step lost some for another reason, and the first
+    // one with a full bar gave much more.
+    const finding = run({ resource: 'rage' }, events);
+    expect(listLosses(finding)).toEqual([[10, 12, 1]]);
+    expect(finding?.possible).toBeCloseTo(40 + 90 + 1);
   });
 
   it('knows that a cast can cost less than the log tells, or nothing at all', () => {
@@ -235,7 +279,30 @@ describe('checkLoss with rage', () => {
       after(8, energize(mage, '70.0000,0.0000,1,100', powerOf('rage', FULL))),
       ...[show(10, ...FULL), swing(12, FULL)],
     ];
-    expect(run({ resource: 'rage' }, events)).toMatchObject({ losses: [], possible: 30 + 70 });
+    expect(run({ resource: 'rage' }, events)).toMatchObject({ losses: [], possible: 50 + 70 });
+  });
+
+  it('knows that a player got more after a cast than its cost can explain', () => {
+    const events = [
+      ...[show(0, 50, 100, 30), show(0.1, 20, 100), show(11, 24, 100, 30), show(11.1, 70, 100)],
+    ];
+    // There is only one step without a cast at its start, and it gave 4. At least 46 came in the last one.
+    expect(run({ resource: 'rage' }, events)?.possible).toBeCloseTo(50 + 4 + 4 + 46);
+  });
+
+  it('leaves out what came and went without an enemy, but not what was left', () => {
+    const fighting = [10, 15, 20, 30, 35, 45, 50].map((second) =>
+      after(second, hit(warlock, boss)),
+    );
+    const events = [
+      ...[show(0, 80, 100), show(9, 30, 100), show(15, 40, 100), show(21, 40, 100)],
+      ...[show(24, 90, 100), show(26, 20, 100), show(29, 60, 100), show(34, 70, 100)],
+      ...[show(36, 70, 100), show(40, 90, 100), show(44, 45, 100), show(49, 50, 100)],
+      show(51, 50, 100),
+    ];
+    // There were 30 at first. The first pause left 20 more than before, and the second one 25 less.
+    const possible = 30 + 10 + 20 + 10 + 5;
+    expect(run({ resource: 'rage' }, events, { fighting })?.possible).toBeCloseTo(possible);
   });
 
   describe('after a change of the stance', () => {
@@ -249,7 +316,8 @@ describe('checkLoss with rage', () => {
 
     it('finds what it cost', () => {
       const events = [
-        ...[after(1, aura('APPLIED', mage, mage, FIRST_STANCE)), show(5, 60, 100)],
+        ...[after(1, aura('APPLIED', mage, mage, FIRST_STANCE)), show(5, 62, 100)],
+        // Something else took 2 before that.
         ...[after(10, aura('REMOVED', mage, mage, FIRST_STANCE)), show(10, 60, 100)],
         after(10, heal(warlock, mage, {}, powerOf('rage', [25, 100]))),
         ...[after(10, aura('APPLIED', mage, mage, SECOND_STANCE)), show(15, 25, 100)],
@@ -266,7 +334,21 @@ describe('checkLoss with rage', () => {
         { from: 10_000, to: 10_000, amount: 35, isChange: true },
         { from: 20_000, to: 20_000, amount: 20, isChange: true },
       ]);
-      expect(finding).toMatchObject({ done: 55, possible: 60 });
+      expect(finding).toMatchObject({ done: 55, possible: 62 });
+    });
+
+    it('does not count anything twice if the log has no state between two changes', () => {
+      const events = [
+        ...[show(5, 60, 100), show(10, 60, 100)],
+        // The first stance is from before the pull, so its end is the first that the log has of it.
+        after(10, aura('APPLIED', mage, mage, SECOND_STANCE)),
+        after(10, aura('REMOVED', mage, mage, FIRST_STANCE)),
+        ...[after(11, aura('REMOVED', mage, mage, SECOND_STANCE)), show(11, 25, 100)],
+        show(20, 25, 100),
+      ];
+      const finding = run(CHANGE, events);
+      expect(finding?.losses).toEqual([{ from: 10_000, to: 10_000, amount: 35, isChange: true }]);
+      expect(finding).toMatchObject({ done: 35, possible: 60 });
     });
 
     it('is no change if the player dies, or if the fight is over', () => {

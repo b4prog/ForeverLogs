@@ -102,12 +102,26 @@ describe('drawFinding', () => {
       ]);
     });
 
-    it('shows each loss, however short it was', () => {
-      const losses = [lose(10, 10, 5), lose(10.4, 10.4, 6), lose(80, 80, 7), lose(100, 100, 8)];
-      const [, gap] = draw(LOSS, { losses })?.shapes ?? [];
-      expect(gap?.path).toBe(
-        'M10.000,100V60H10.400V100ZM10.400,100V60H11.400V100ZM80.000,100V60H81.000V100Z',
+    it('shows each loss, however short it was, also at the end of the fight', () => {
+      const losses = [lose(10, 10, 5), lose(80, 80, 7), lose(100, 100, 8)];
+      const timeline = draw(LOSS, { losses });
+      expect(timeline?.shapes[1]?.path).toBe(
+        'M10.000,100V60H11.000V100ZM80.000,100V60H81.000V100ZM99.000,100V60H100.000V100Z',
       );
+      expect(readAll(timeline).at(-1)).toBe('1:39 to 1:40 full bar, about 8 rage lost');
+    });
+
+    it('puts together what is too close to each other to see it', () => {
+      const losses = [
+        ...[lose(5, 10, 9), lose(10, 10, 5), lose(10, 10, 45, true), lose(10.9, 13, 6)],
+        ...[lose(13, 13, 20, true), lose(99.5, 99.5, 3), lose(100, 100, 4)],
+      ];
+      expect(readAll(draw(LOSS, { losses })).filter((text) => text.includes('about'))).toEqual([
+        '0:05 to 0:10 full bar, about 9 rage lost',
+        '0:10 to 0:13 full bar and change of stance, about 11 and 45 rage lost',
+        '0:13 to 0:14 change of stance, about 20 rage lost',
+        '1:39 to 1:40 full bar, about 7 rage lost',
+      ]);
     });
 
     it('shows that nothing got lost, but only if the site rates it', () => {

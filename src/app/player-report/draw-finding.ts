@@ -1,7 +1,7 @@
 import { formatWhole } from '../fight/format-number';
 import { MarkTimeline, type State, StateTimeline, type Timeline } from '../fight/timeline';
 import type { Check, CheckKind } from '../player-analysis/check';
-import type { Finding } from '../player-analysis/finding';
+import type { Finding, Loss } from '../player-analysis/finding';
 import { overlapPeriods, type Period, removePeriods } from '../player-analysis/period';
 
 /** What a strip tells about a time that a finding has, and about the rest of the time that counts. */
@@ -101,23 +101,52 @@ function drawPeriods(
   };
 }
 
-/** Shows what each loss cost. None of them hides the start of the next one. */
-function drawLosses(
-  { losses = [] }: Finding,
-  { resource, change }: Check<'loss'>,
-  duration: number,
-): Drawing {
-  const states = losses.map(({ from, to, amount, isChange }, index) => ({
+/** Shows what the player lost, and why. */
+function drawLosses({ losses = [] }: Finding, check: Check<'loss'>, duration: number): Drawing {
+  const states = placeLosses(losses, duration).map(({ from, to, shown }) => ({
     from,
-    to: Math.min(Math.max(to, from + MIN_LOSS), losses[index + 1]?.from ?? duration),
+    to,
     isGood: false,
-    text: change && isChange ? `change of ${change.of}` : 'full bar',
-    detail: `about ${formatWhole(amount)} ${resource} lost`,
+    ...describeLosses(shown, check),
   }));
-  return {
-    states: states.filter(({ from, to }) => to > from),
-    rest: { text: 'nothing lost', isGood: true },
-  };
+  return { states, rest: { text: 'nothing lost', isGood: true } };
+}
+
+/** A part of a strip, with the losses that it shows. */
+interface LossPart extends Period {
+  shown: Loss[];
+}
+
+/** Makes each loss wide enough to see it. Those that would cover each other share a part of the strip. */
+function placeLosses(losses: readonly Loss[], duration: number): LossPart[] {
+  const parts: LossPart[] = [];
+  for (const loss of losses) {
+    // There is no room after the end of the fight.
+    const from = Math.min(loss.from, duration - MIN_LOSS);
+    const to = Math.max(loss.to, from + MIN_LOSS);
+    const last = parts.at(-1);
+    if (last && from < last.to) {
+      last.to = to;
+      last.shown.push(loss);
+    } else {
+      parts.push({ from, to, shown: [loss] });
+    }
+  }
+  return parts;
+}
+
+/** Tells each reason, and how much it cost. */
+function describeLosses(
+  losses: readonly Loss[],
+  { resource, change }: Check<'loss'>,
+): Pick<State, 'text' | 'detail'> {
+  const amounts = new Map<string, number>();
+  for (const { amount, isChange } of losses) {
+    const reason = change && isChange ? `change of ${change.of}` : 'full bar';
+    amounts.set(reason, (amounts.get(reason) ?? 0) + amount);
+  }
+  const list = [...amounts.values()].map(formatWhole).join(' and ');
+  return { text: [...amounts.keys()].join(' and '), detail: `about ${list} ${resource} lost` };
 }
 
 /** Adds the rest of the time that counts, and the time that does not. */

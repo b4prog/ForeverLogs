@@ -17,8 +17,10 @@ const MAX_AGE = 4000;
 export interface ResourceStep extends Period {
   /** The later one of both events. */
   event: StateEvent;
-  /** What the player had at the start, without what the cast there cost. */
+  /** What the player had at the start, with what the cast there cost. */
   before: number;
+  /** What casts cost since then. One can have cost less, such as an attack that the enemy dodged. */
+  spent: number;
   /** What the player had at the end, with what the cast there cost. */
   after: number;
   /** What the player has room for. */
@@ -54,9 +56,9 @@ export function listSteps(record: PlayerRecord, kind: ResourceKind): ResourceSte
       return [];
     }
     lastCost = last.cost > 0 ? last.time : lastCost;
-    const before = last.amount - Math.min(last.cost, costs.get(findSpellId(last.event)) ?? 0);
-    const gift = findGift(event);
-    return { event, from: last.time, to: time, before, after: amount, max, ...gift, lastCost };
+    const spent = Math.min(last.cost, costs.get(findSpellId(last.event)) ?? 0);
+    const amounts = { before: last.amount, spent, after: amount, max };
+    return { event, from: last.time, to: time, ...amounts, ...findGift(event), lastCost };
   });
 }
 
@@ -78,11 +80,11 @@ export function joinStaleSteps(steps: readonly ResourceStep[]): ResourceStep[] {
 
 /** Puts together two steps that come one after the other. There was room in the first one, so it missed nothing. */
 function joinSteps(first: ResourceStep, second: ResourceStep): ResourceStep {
-  const cost = first.after - second.before;
   return {
     ...second,
     from: first.from,
-    before: first.before - cost,
+    before: first.before,
+    spent: first.spent + second.spent,
     given: first.given + second.given,
   };
 }
@@ -95,8 +97,8 @@ function showsNothingNew(step: ResourceStep): boolean {
 }
 
 /** How much the player got in a step, besides what the event gave. */
-export function gainOf({ before, after, given }: ResourceStep): number {
-  return after - before - given;
+export function gainOf({ before, spent, after, given }: ResourceStep): number {
+  return after + spent - before - given;
 }
 
 function listLevels({ raid, guid }: PlayerRecord, kind: ResourceKind): Level[] {

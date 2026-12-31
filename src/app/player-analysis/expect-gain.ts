@@ -20,7 +20,7 @@ const MIN_MEASURE = 3000;
 const MAX_SPEED = 0.1;
 
 /** Tells how much a player should have got in a step, besides what the event gave, if there had been room for it. */
-type Expectation = (step: ResourceStep) => number;
+export type Expectation = (step: ResourceStep) => number;
 
 /** Learns that from all steps of a player in a try. Gives nothing if they do not tell enough. */
 type Learn = (steps: readonly ResourceStep[], record: PlayerRecord) => Expectation | undefined;
@@ -86,33 +86,43 @@ function measureSpeed(steps: readonly ResourceStep[]): number | undefined {
 /**
  * Rage only comes with what happens. How much depends on the weapon, on the talents and on the enemy, so this takes what
  * the player got on average for something like that while there was room. An attack that the enemy dodged gives a part of
- * its cost back, so a step that starts with a cast that cost some does not count.
+ * its cost back, so a step that starts with a cast that cost some only counts if there is nothing else.
  */
 function expectRage(steps: readonly ResourceStep[]): Expectation {
-  const sums = new Map<RageSource['kind'], { gain: number; weight: number }>();
-  const known = steps.filter((step) => hadRoom(step) && step.lastCost < step.from);
-  for (const step of known) {
-    const { kind, weight } = findRageSource(step.event);
-    const sum = sums.get(kind) ?? { gain: 0, weight: 0 };
-    sums.set(kind, { gain: sum.gain + gainOf(step), weight: sum.weight + weight });
-  }
+  const known = steps.filter(hadRoom);
+  const free = learnRage(known.filter(({ from, lastCost }) => lastCost < from));
+  const all = learnRage(known);
   return ({ event }) => {
     const { kind, weight } = findRageSource(event);
-    const sum = sums.get(kind);
-    return sum && sum.weight > 0 ? (sum.gain / sum.weight) * weight : 0;
+    return (free.get(kind) ?? all.get(kind) ?? 0) * weight;
   };
 }
 
+/** Tells how much rage each kind of event gave on average, for a weight of one. */
+function learnRage(steps: readonly ResourceStep[]): Map<RageSource['kind'], number> {
+  const sums = new Map<RageSource['kind'], { gain: number; total: number }>();
+  for (const step of steps) {
+    const { kind, weight } = findRageSource(step.event);
+    const { gain, total } = sums.get(kind) ?? { gain: 0, total: 0 };
+    sums.set(kind, { gain: gain + gainOf(step), total: total + weight });
+  }
+  const known = [...sums].filter(([, { total }]) => total > 0);
+  return new Map(known.map(([kind, { gain, total }]) => [kind, gain / total]));
+}
+
 interface RageSource {
-  kind: 'swing' | 'criticalSwing' | 'injury' | 'other';
+  kind: 'swing' | 'injury' | 'other';
   /** How much rage it gives, compared with others of its kind. */
   weight: number;
 }
 
-/** A swing always gives the same, whatever its damage is. An injury gives more if it is worse. */
+/**
+ * A swing always gives the same, whatever its damage is, and twice as much if it is critical. An injury gives more if it
+ * is worse.
+ */
 function findRageSource(event: StateEvent): RageSource {
   if (event.type === 'SWING_DAMAGE') {
-    return { kind: event.critical ? 'criticalSwing' : 'swing', weight: 1 };
+    return { kind: 'swing', weight: event.critical ? 2 : 1 };
   }
   // The log has the state of the player for any other damage only if the player took it.
   if (event.kind === 'damage' || event.kind === 'damageLanded') {
