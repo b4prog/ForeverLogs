@@ -111,6 +111,78 @@ describe('findTracks', () => {
     expect(track?.lives[0]?.samples).toMatchObject([{ time: 0, health: 500 }]);
   });
 
+  describe('before the first event of a player', () => {
+    /** The log shows five players in the first second, all around the place at 10, 20. */
+    const raid = [11, 13, 10, 7, 9].map((x, index) => {
+      const player = unit(`Player-5001-0000000${index.toString()}`);
+      return at(100 + index / 10, cast(player, { x, y: 20 }));
+    });
+    /** The nearer one of the two bosses is ahead of the raid, and the other one far behind it. */
+    const pull = [
+      ...raid,
+      at(101, hit(mage, boss, { x: 100, y: 140 })),
+      at(101, hit(mage, unit(OTHER_BOSS), { x: 10, y: -300 })),
+    ];
+
+    /** What a unit is like at the pull. */
+    function findStart(guid: string, ...events: string[]) {
+      return find(...events).find((track) => track.guid === guid)?.lives[0]?.samples[0];
+    }
+
+    it.each([
+      ['5 seconds', 105, { x: 49, y: 72 }],
+      ['10 seconds', 110, { x: 28, y: 44 }],
+      ['20 seconds, but not from the very middle of it', 120, { x: 19, y: 32 }],
+    ])('lets the player run there from where the raid was, such as in %s', (_, seconds, place) => {
+      const event = cast(warlock, { x: 70, y: 100, health: 700 });
+      const start = findStart(WARLOCK, ...pull, at(seconds, event));
+      expect(start).toMatchObject({ time: 0, health: 700 });
+      expect(start?.x).toBeCloseTo(place.x);
+      expect(start?.y).toBeCloseTo(place.y);
+    });
+
+    it('does not mind where the raid is later, or who comes back to life', () => {
+      const few = [...pull.slice(0, 3), at(101, cast(mage, { x: 6, y: 20 })), ...pull.slice(5)];
+      const events = [
+        at(103, death(mage)),
+        at(108, cast(mage, { x: 70, y: 500 })),
+        at(110, cast(warlock, { x: 70, y: 100 })),
+        at(120, cast(unit('Player-5001-00000009'), { x: 70, y: 500 })),
+      ];
+      const start = findStart(WARLOCK, ...few, ...events);
+      expect(start).toEqual(findStart(WARLOCK, ...few, ...events.slice(2, 3)));
+      expect(start?.y).toBeLessThan(100);
+    });
+
+    const run = cast(warlock, { x: 70, y: 100 });
+
+    it.each([
+      ['it is there at the very moment of the pull', [at(100, run), ...pull]],
+      [
+        'it is farther away from the boss than the raid',
+        [...raid, at(101, hit(mage, boss, { x: -80, y: -100 })), at(105, run)],
+      ],
+      [
+        'the log shows no boss, but only a friend',
+        [
+          ...raid,
+          at(101, heal(mage, unit(OTHER_BOSS, '0xa18'), {}, { x: 100, y: 140 })),
+          at(105, run),
+        ],
+      ],
+      [
+        'the boss joins the fight later',
+        [...raid, at(105, run), at(111, hit(mage, boss, { x: 100, y: 140 }))],
+      ],
+    ])('leaves the player there if %s', (_, events) => {
+      expect(findStart(WARLOCK, ...events)).toMatchObject({ time: 0, x: 70, y: 100 });
+    });
+
+    it('leaves a boss there', () => {
+      expect(findStart(BOSS, ...pull)).toMatchObject({ time: 0, x: 100, y: 140 });
+    });
+  });
+
   it('tells bosses, other enemies and friends apart', () => {
     const friend = unit(OTHER_BOSS, '0xa18');
     const tracks = find(
