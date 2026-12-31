@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, type NavigationExtras, type Params, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
@@ -10,17 +10,25 @@ import { filter } from 'rxjs';
  * It has to know the route of the page, so each component that needs one provides it.
  *
  * The page still shows a try for a moment when it already has the address of the next one. Until it is gone,
- * the view of that try neither follows the new address nor changes it.
+ * the view of that try neither follows the new address nor changes it. This is for good: if the visitor comes
+ * back to the same try, the page opens a new view of it.
  */
 @Injectable()
 export class PageAddress {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly path = this.readPath();
+  private hasLeft = false;
 
   readonly choices = toSignal(this.route.queryParamMap.pipe(filter(() => this.isOpen())), {
     requireSync: true,
   });
+
+  constructor() {
+    this.route.url.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.hasLeft ||= this.readPath() !== this.path;
+    });
+  }
 
   /** Changes these choices and keeps all others. Forgets those that have no value. */
   change(choices: Params, extras: NavigationExtras = {}): void {
@@ -35,9 +43,12 @@ export class PageAddress {
     }
   }
 
-  /** Whether the page has not moved on to another try. The router keeps the route for all of them. */
+  /**
+   * Whether the page has not moved on to another try. The router keeps the route for all of them, and tells
+   * the choices of the next one before it tells its path.
+   */
   private isOpen(): boolean {
-    return this.readPath() === this.path;
+    return !this.hasLeft && this.readPath() === this.path;
   }
 
   private readPath(): string {

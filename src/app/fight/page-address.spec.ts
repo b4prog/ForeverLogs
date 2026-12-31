@@ -44,9 +44,15 @@ describe('PageAddress', () => {
     expect(page.player()).toBe('Ilvara');
     await page.change({ from: '5' });
     expect(page.url()).toBe('/tries/2?player=Morthan');
-    await page.goTo('/tries/1?player=Tessa');
-    expect(page.player()).toBe('Tessa');
+  });
+
+  it('stays out of the address when the visitor comes back to the same try', async () => {
+    const page = await open('/tries/1?player=Ilvara');
+    // Only the path tells that this is another try.
+    await page.goTo('/tries/2?player=Ilvara');
+    await page.goTo('/tries/1?player=Morthan');
+    expect(page.player()).toBe('Ilvara');
     await page.change({ from: '5' });
-    expect(page.url()).toBe('/tries/1?player=Tessa&from=5');
+    expect(page.url()).toBe('/tries/1?player=Morthan');
   });
 });

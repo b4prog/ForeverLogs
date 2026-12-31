@@ -131,6 +131,16 @@ describe('FightPage', () => {
           ?.click();
         await fixture.whenStable();
       },
+      /** Opens the wipe, and the kill again before the wipe is open. */
+      goThereAndBack: async (query: string) => {
+        for (const position of ['0', '1']) {
+          await TestBed.inject(Router).navigateByUrl(
+            `/logs/${startTime.toString()}/${position}${query}`,
+          );
+          fixture.detectChanges();
+        }
+        await fixture.whenStable();
+      },
       /** Tells what the page has while something happens, each time that this changes. */
       watch: async (read: (page: HTMLElement) => string, act: () => Promise<void>) => {
         const states = [read(page)];
@@ -276,6 +286,14 @@ describe('FightPage', () => {
     ]);
     expect(page.path()).toBe('0?show=deaths');
     expect(page.current()).toEqual(['Deaths']);
+  });
+
+  it('has a new view, which follows the address, if the visitor comes straight back', async () => {
+    const page = await open('?show=deaths');
+    await page.goThereAndBack('?show=deaths');
+    await page.change('?show=deaths&death=0');
+    await page.watchDeath({ hasFocus: false });
+    expect(page.query()).toBe(`?show=replay&player=${MAGE}&at=30`);
   });
 
   it('only opens the room once for all fights against the boss', async () => {
