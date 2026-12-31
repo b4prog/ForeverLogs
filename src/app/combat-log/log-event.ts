@@ -60,6 +60,11 @@ export interface UnitState {
    * cost. The log counts rage in tenths, also in the maximum.
    */
   power: number;
+  /**
+   * What is already missing from `power` because the event is a cast that costs it. The log does not know the
+   * talents that make a spell cheaper, so the unit can have more left than `power`.
+   */
+  powerCost: number;
   /** This is 0 for a unit without a resource, such as most creatures. */
   maxPower: number;
   /** How many combo points a cast used. Missing if it used none. */
@@ -235,7 +240,10 @@ export interface EnergizeEvent extends SpellEvent {
   state: UnitState;
   /** What the target gained. Negative when its combo points start over on another enemy. */
   amount: number;
-  /** What came on top of `amount` and was lost, because the target reached its maximum. */
+  /**
+   * What came on top of `amount` and was lost, because the target reached its maximum. What comes again and
+   * again, such as from a totem, has no event at all while there is no room for it.
+   */
   overenergize: number;
   /** 0 mana, 1 rage, 2 focus, 3 energy, 4 combo points. There are others. */
   powerType: number;
@@ -600,3 +608,6 @@ export type LogEvent =
   | HeaderEvent;
 
 export type EventType = LogEvent['type'];
+
+/** An event that tells what a unit was like after it. */
+export type StateEvent = Extract<LogEvent, { state: UnitState }>;

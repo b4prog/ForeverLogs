@@ -1,5 +1,5 @@
 import type { Ability, Check } from '../check';
-import { ATTACKING, FULL_RAGE } from '../common-checks';
+import { ATTACKING } from '../common-checks';
 import type { Spec } from '../spec';
 
 const BATTLE_SHOUT: Ability = {
@@ -26,6 +26,8 @@ const SHIELD_SLAM: Ability = { name: 'Shield Slam', ids: [23922, 23923, 23924, 2
 const SHIELD_WALL: Ability = { name: 'Shield Wall', ids: [871] };
 const SLAM: Ability = { name: 'Slam', ids: [1464, 8820, 11604, 11605] };
 const SPEARING_STRIKE: Ability = { name: 'Spearing Strike', ids: [1310222] };
+/** With Defensive Stance and Berserker Stance. */
+const STANCES: Ability = { name: 'Battle Stance', hasOtherNames: true, ids: [2457, 71, 2458] };
 const SUNDER_ARMOR: Ability = { name: 'Sunder Armor', ids: [7386, 7405, 8380, 11596, 11597] };
 const SWEEPING_STRIKES: Ability = { name: 'Sweeping Strikes', ids: [12292] };
 const THUNDER_CLAP: Ability = {
@@ -62,6 +64,14 @@ const USE_BLOODRAGE: Check = {
   cooldown: { seconds: 60 },
   goal: { good: 0.6, fair: 0.3 },
   advice: 'This rage costs only a little health and no time. Use it whenever you have room for it.',
+};
+const LOST_RAGE: Check = {
+  kind: 'loss',
+  resource: 'rage',
+  change: { of: 'stance', auras: STANCES },
+  goal: { good: 0.1, fair: 0.2 },
+  advice:
+    'A full bar has no room for the rage of your hits, and a change of stance keeps only a little. Spend it first, such as on Heroic Strike.',
 };
 /** One of the raid is enough. */
 const SHOW_SUNDER_ARMOR: Check = {
@@ -118,7 +128,7 @@ const ARMS: Spec = {
     },
     USE_RECKLESS_SWINGS,
     KEEP_BATTLE_SHOUT,
-    FULL_RAGE,
+    LOST_RAGE,
     USE_DEATH_WISH,
     USE_BLOODRAGE,
     {
@@ -159,7 +169,7 @@ const FURY: Spec = {
     },
     USE_RECKLESS_SWINGS,
     KEEP_BATTLE_SHOUT,
-    FULL_RAGE,
+    LOST_RAGE,
     USE_DEATH_WISH,
     {
       kind: 'use',
@@ -235,7 +245,7 @@ const PROTECTION: Spec = {
     KEEP_BATTLE_SHOUT,
     ATTACKING,
     // Each hit that a tank takes gives rage too.
-    { ...FULL_RAGE, goal: { good: 0.2, fair: 0.4 } },
+    { ...LOST_RAGE, goal: { good: 0.25, fair: 0.4 } },
     {
       kind: 'use',
       ability: LAST_STAND,

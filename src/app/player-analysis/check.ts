@@ -128,10 +128,12 @@ export interface RenewalCheck extends AnyCheck {
   rest: number;
 }
 
-/** How much of the time the player had so much rage or energy that more of it was lost. */
-export interface FullCheck extends AnyCheck {
-  kind: 'full';
-  resource: 'rage' | 'energy';
+/** How much of a resource the player lost because the bar was full, or by a change of the stance or the form. */
+export interface LossCheck extends AnyCheck {
+  kind: 'loss';
+  resource: 'mana' | 'rage' | 'energy';
+  /** What the player has one of at a time, if leaving it costs some of the resource. */
+  change?: { of: 'stance' | 'form'; auras: Ability };
 }
 
 /** How many combo points came on top of the five that a target can have. */
@@ -212,7 +214,7 @@ interface Checks {
   proc: ProcCheck;
   timing: TimingCheck;
   renewal: RenewalCheck;
-  full: FullCheck;
+  loss: LossCheck;
   comboPoints: ComboPointsCheck;
   casting: CastingCheck;
   stoppedCasts: StoppedCastsCheck;

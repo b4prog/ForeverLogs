@@ -7,6 +7,7 @@ export function listAbilities(check: Check): Ability[] {
   return [
     findAbility(check),
     'usedBy' in check ? check.usedBy : undefined,
+    'change' in check ? check.change?.auras : undefined,
     ...conditions.map((condition) => ('aura' in condition ? condition.aura : undefined)),
   ].flatMap((ability) => ability ?? []);
 }

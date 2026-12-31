@@ -1,5 +1,5 @@
 import type { Ability, Check } from '../check';
-import { ATTACKING, STOPPED_CASTS } from '../common-checks';
+import { ATTACKING, LOST_MANA, STOPPED_CASTS } from '../common-checks';
 import type { Spec } from '../spec';
 
 const AIMED_SHOT: Ability = {
@@ -125,6 +125,7 @@ const BEAST_MASTERY: Spec = {
     USE_RAPID_FIRE,
     KEEP_HUNTERS_MARK,
     KEEP_ASPECT,
+    LOST_MANA,
   ],
 };
 
@@ -169,6 +170,7 @@ const MARKSMANSHIP: Spec = {
       advice: 'It helps all hunters around you. Cast it again after a death.',
     },
     STOPPED_CASTS,
+    LOST_MANA,
   ],
 };
 
@@ -234,6 +236,7 @@ const SURVIVAL: Spec = {
     KEEP_HUNTERS_MARK,
     { ...ATTACKING, isMelee: true, isInfo: true },
     { ...SHOOTING, isInfo: true },
+    LOST_MANA,
   ],
 };
 

@@ -1,5 +1,5 @@
 import type { Check } from '../player-analysis/check';
-import type { Finding, Moment } from '../player-analysis/finding';
+import type { Finding, Loss, Moment } from '../player-analysis/finding';
 import { drawFinding } from './draw-finding';
 
 const ADVICE = { advice: 'Use it.' };
@@ -65,21 +65,58 @@ describe('drawFinding', () => {
     ]);
   });
 
-  it.each<[Check, string]>([
-    [{ kind: 'full', resource: 'rage', ...ADVICE }, 'full 0:10 to 0:20'],
-    [{ kind: 'dead', ...ADVICE }, 'dead 0:10 to 0:20'],
-  ])('knows that it is bad if $kind lasts', (check, summary) => {
-    expect(draw(check, { periods: [{ from: 10_000, to: 20_000 }] })?.summary).toBe(summary);
-  });
-
-  it('does not count what is bad outside of the time that counts', () => {
-    const check: Check = { kind: 'full', resource: 'rage', ...ADVICE };
-    const timeline = draw(check, { periods: [{ from: 70_000, to: 100_000 }] });
+  it('knows what is bad, and does not count it outside of the time that counts', () => {
+    const periods = [{ from: 70_000, to: 100_000 }];
+    const timeline = draw({ kind: 'dead', ...ADVICE }, { periods });
+    expect(timeline?.summary).toBe('dead 1:10 to 1:20');
     expect(readAll(timeline)).toEqual([
-      '0:00 to 1:10 not full',
-      '1:10 to 1:20 full',
+      '0:00 to 1:10 alive',
+      '1:10 to 1:20 dead',
       '1:20 to 1:40 does not count',
     ]);
+  });
+
+  describe('for a loss', () => {
+    const CHANGE = { of: 'stance', auras: { name: 'Battle Stance', ids: [2457] } } as const;
+    const LOSS: Check = { kind: 'loss', resource: 'rage', change: CHANGE, ...ADVICE };
+
+    /** The times are in seconds. */
+    function lose(from: number, to: number, amount: number, isChange = false): Loss {
+      return { from: from * 1000, to: to * 1000, amount, isChange };
+    }
+
+    it('tells how much the player lost, and why', () => {
+      const losses = [lose(10, 20, 34.6), lose(20, 20, 45, true), lose(50, 50, 3)];
+      const timeline = draw(LOSS, { losses });
+      expect(timeline?.summary).toBe(
+        'full bar 0:10 to 0:20, 0:50 to 0:51; change of stance 0:20 to 0:21',
+      );
+      expect(readAll(timeline)).toEqual([
+        '0:00 to 0:10 nothing lost',
+        '0:10 to 0:20 full bar, about 35 rage lost',
+        '0:20 to 0:21 change of stance, about 45 rage lost',
+        '0:21 to 0:50 nothing lost',
+        '0:50 to 0:51 full bar, about 3 rage lost',
+        '0:51 to 1:20 nothing lost',
+        '1:20 to 1:40 does not count',
+      ]);
+    });
+
+    it('shows each loss, however short it was', () => {
+      const losses = [lose(10, 10, 5), lose(10.4, 10.4, 6), lose(80, 80, 7), lose(100, 100, 8)];
+      const [, gap] = draw(LOSS, { losses })?.shapes ?? [];
+      expect(gap?.path).toBe(
+        'M10.000,100V60H10.400V100ZM10.400,100V60H11.400V100ZM80.000,100V60H81.000V100Z',
+      );
+    });
+
+    it('shows that nothing got lost, but only if the site rates it', () => {
+      expect(draw(LOSS, { losses: [] })?.summary).toBe('nothing lost 0:00 to 1:20');
+      expect(draw({ ...LOSS, isInfo: true }, { losses: [] })).toBeUndefined();
+      const info = draw({ ...LOSS, isInfo: true }, { losses: [lose(10, 20, 5)] });
+      expect(info?.summary).toBe('full bar 0:10 to 0:20');
+      expect(info?.shapes[0]?.path).toBe('');
+    });
   });
 
   it('calls nothing bad that the site does not rate', () => {

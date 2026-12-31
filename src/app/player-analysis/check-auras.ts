@@ -135,7 +135,7 @@ function listKept(
 }
 
 /** Whether the player died then, or whether the fight was over. */
-function isCutOff({ raid, lives }: PlayerRecord, time: number): boolean {
+export function isCutOff({ raid, lives }: PlayerRecord, time: number): boolean {
   return (
     time >= raid.duration ||
     lives.some(({ end, hasDied }) => hasDied && Math.abs(end - time) <= MAX_DELAY)

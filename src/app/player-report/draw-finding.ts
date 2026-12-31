@@ -1,5 +1,6 @@
+import { formatWhole } from '../fight/format-number';
 import { MarkTimeline, type State, StateTimeline, type Timeline } from '../fight/timeline';
-import type { CheckKind } from '../player-analysis/check';
+import type { Check, CheckKind } from '../player-analysis/check';
 import type { Finding } from '../player-analysis/finding';
 import { overlapPeriods, type Period, removePeriods } from '../player-analysis/period';
 
@@ -20,7 +21,6 @@ const PERIOD_TEXTS: Readonly<Partial<Record<CheckKind, PeriodTexts>>> = {
   casting: { there: 'casting', rest: 'no cast' },
   attacking: { there: 'attacking', rest: 'no attack' },
   pet: { there: 'attacking', rest: 'no attack' },
-  full: { there: 'full', rest: 'not full', isBad: true },
   dead: { there: 'dead', rest: 'alive', isBad: true },
 };
 
@@ -40,12 +40,14 @@ const MOMENT_TEXTS: Readonly<Partial<Record<CheckKind, MomentTexts>>> = {
   comboPoints: { bad: 'lost' },
 };
 
+/** In milliseconds. A loss can take no time at all, but it has to be wide enough to see it. */
+const MIN_LOSS = 1000;
+
 /** Shows when it happened what a finding is about. Missing if there is nothing to see. */
 export function drawFinding(finding: Finding, duration: number): Timeline | undefined {
-  const { check, periods, time, moments = [] } = finding;
-  const texts = PERIOD_TEXTS[check.kind];
-  if (texts && periods && time) {
-    const states = listStates({ periods, time, isRated: !check.isInfo }, texts, duration);
+  const { check, moments = [] } = finding;
+  const states = listStates(finding, duration);
+  if (states) {
     const starts = moments.map((moment) => moment.time);
     const isEmpty = states.every(({ isGood }) => isGood === undefined);
     return isEmpty ? undefined : new StateTimeline(states, duration, starts);
@@ -60,28 +62,81 @@ export function drawFinding(finding: Finding, duration: number): Timeline | unde
   return marks.length > 0 ? new MarkTimeline(marks, bad, duration, good) : undefined;
 }
 
-interface Times {
-  periods: readonly Period[];
-  time: readonly Period[];
-  isRated: boolean;
+/** What a strip shows, and what the rest of the time that counts was like. */
+interface Drawing {
+  states: State[];
+  rest: { text: string; isGood: boolean };
 }
 
-/** Divides the whole fight into what was good, what was bad and what does not count. */
-function listStates(
-  { periods, time, isRated }: Times,
-  { there, rest, isBad = false, goesOn = false }: PeriodTexts,
+/**
+ * Divides the whole fight into what was good, what was bad and what does not count. Missing if the finding is not about
+ * a time.
+ */
+function listStates(finding: Finding, duration: number): State[] | undefined {
+  const { check, time } = finding;
+  if (!time) {
+    return undefined;
+  }
+  const drawing =
+    check.kind === 'loss'
+      ? drawLosses(finding, check, duration)
+      : drawPeriods(finding, time, duration);
+  return drawing && fillFight(drawing, time, !check.isInfo, duration);
+}
+
+function drawPeriods(
+  { check, periods }: Finding,
+  time: readonly Period[],
+  duration: number,
+): Drawing | undefined {
+  const texts = PERIOD_TEXTS[check.kind];
+  if (!texts || !periods) {
+    return undefined;
+  }
+  const { there, rest, isBad = false, goesOn = false } = texts;
+  const present = overlapPeriods(periods, goesOn ? [{ from: 0, to: duration }] : time);
+  return {
+    states: present.map((period) => ({ ...period, isGood: !isBad, text: there })),
+    rest: { text: rest, isGood: isBad },
+  };
+}
+
+/** Shows what each loss cost. None of them hides the start of the next one. */
+function drawLosses(
+  { losses = [] }: Finding,
+  { resource, change }: Check<'loss'>,
+  duration: number,
+): Drawing {
+  const states = losses.map(({ from, to, amount, isChange }, index) => ({
+    from,
+    to: Math.min(Math.max(to, from + MIN_LOSS), losses[index + 1]?.from ?? duration),
+    isGood: false,
+    text: change && isChange ? `change of ${change.of}` : 'full bar',
+    detail: `about ${formatWhole(amount)} ${resource} lost`,
+  }));
+  return {
+    states: states.filter(({ from, to }) => to > from),
+    rest: { text: 'nothing lost', isGood: true },
+  };
+}
+
+/** Adds the rest of the time that counts, and the time that does not. */
+function fillFight(
+  { states, rest }: Drawing,
+  time: readonly Period[],
+  isRated: boolean,
   duration: number,
 ): State[] {
-  const whole = [{ from: 0, to: duration }];
-  const present = overlapPeriods(periods, goesOn ? whole : time);
-  const absent = removePeriods(time, present);
-  const states: State[] = [
-    ...present.map((period) => ({ ...period, isGood: !isBad, text: there })),
-    ...absent.map((period) => ({ ...period, isGood: isRated ? isBad : undefined, text: rest })),
-  ].sort((one, other) => one.from - other.from);
-  const uncounted = removePeriods(whole, states).map((period) => ({
+  const isGood = isRated ? rest.isGood : undefined;
+  const others = removePeriods(time, states).map((period) => ({ ...period, ...rest, isGood }));
+  const counted = sortByStart([...states, ...others]);
+  const uncounted = removePeriods([{ from: 0, to: duration }], counted).map((period) => ({
     ...period,
     text: 'does not count',
   }));
-  return [...states, ...uncounted].sort((one, other) => one.from - other.from);
+  return sortByStart([...counted, ...uncounted]);
+}
+
+function sortByStart(states: readonly State[]): State[] {
+  return [...states].sort((one, other) => one.from - other.from);
 }

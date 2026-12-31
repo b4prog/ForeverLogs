@@ -1,5 +1,5 @@
 import type { Ability, Check } from '../check';
-import { ATTACKING, FULL_ENERGY, LOST_COMBO_POINTS } from '../common-checks';
+import { ATTACKING, LOST_COMBO_POINTS, LOST_ENERGY } from '../common-checks';
 import type { Spec } from '../spec';
 
 const ADRENALINE_RUSH: Ability = { name: 'Adrenaline Rush', ids: [13750] };
@@ -87,7 +87,7 @@ const ASSASSINATION: Spec = {
         'Each combo point makes it stronger, but not more expensive. Wait for at least three.',
     },
     USE_SHANK,
-    FULL_ENERGY,
+    LOST_ENERGY,
     LOST_COMBO_POINTS,
     KEEP_POISON,
     USE_COLD_BLOOD,
@@ -110,7 +110,7 @@ const COMBAT: Spec = {
       advice: 'Each combo point makes it stronger, but not more expensive. Wait for at least four.',
     },
     USE_SHANK,
-    FULL_ENERGY,
+    LOST_ENERGY,
     LOST_COMBO_POINTS,
     KEEP_POISON,
     {
@@ -196,7 +196,7 @@ const SUBTLETY: Spec = {
         'It makes your Rupture and your Garrote stronger. Use it often enough to keep it there.',
     },
     USE_SHANK,
-    FULL_ENERGY,
+    LOST_ENERGY,
     LOST_COMBO_POINTS,
     {
       kind: 'use',

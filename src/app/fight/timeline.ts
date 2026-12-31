@@ -59,6 +59,8 @@ export interface State {
   isGood?: boolean;
   /** Tells what it was like, such as `missing`. */
   text: string;
+  /** Tells more to those who read this part, such as `about 35 rage lost`. */
+  detail?: string;
 }
 
 /** In percent of the height. A single one is still easy to see where there can be many. */
@@ -202,16 +204,14 @@ export class StateTimeline implements Timeline {
       { kind: 'line', path: starts.map((time) => drawLine(time, 100, duration)).join('') },
     ];
     const bad = states.filter(({ isGood }) => isGood === false);
-    const told = bad.length > 0 ? bad : states.filter(({ isGood }) => isGood);
-    this.summary = [told[0]?.text, listTimes(told.map(formatState))]
-      .filter((text) => text)
-      .join(' ');
+    this.summary = summarizeStates(bad.length > 0 ? bad : states.filter(({ isGood }) => isGood));
   }
 
   /** Such as `0:32 to 1:10 missing`. */
   read(second: number): Reading | undefined {
     const state = this.states[this.findPosition(second)];
-    return state && { title: formatState(state), text: state.text, second };
+    const text = [state?.text, state?.detail].filter((part) => part).join(', ');
+    return state && { title: formatState(state), text, second };
   }
 
   /** Goes to the start of a state. */
@@ -291,6 +291,17 @@ function listTimes(times: readonly string[]): string {
 
 function formatPeriod({ from, to }: Pick<Period, 'from' | 'to'>): string {
   return `${formatTime(from / 1000)} to ${formatTime(to / 1000)}`;
+}
+
+/** Tells the times of each text, such as `full bar 0:32 to 0:45, 1:10; change of stance 1:05 to 1:06`. */
+function summarizeStates(states: readonly State[]): string {
+  const texts = new Set(states.map(({ text }) => text));
+  return [...texts]
+    .map((text) => {
+      const times = states.filter((state) => state.text === text).map(formatState);
+      return `${text} ${listTimes(times)}`;
+    })
+    .join('; ');
 }
 
 /** Tells the time only once if the state did not even last a second. */

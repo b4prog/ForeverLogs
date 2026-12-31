@@ -1,5 +1,5 @@
 import type { Ability, Check, Duration } from '../check';
-import { ATTACKING, CASTING, HEALING, STOPPED_CASTS } from '../common-checks';
+import { ATTACKING, CASTING, HEALING, LOST_MANA, STOPPED_CASTS } from '../common-checks';
 import type { Spec } from '../spec';
 
 const CHAIN_HEAL: Ability = { name: 'Chain Heal', ids: [1064, 10622, 10623] };
@@ -95,6 +95,7 @@ const ELEMENTAL: Spec = {
     },
     STOPPED_CASTS,
     KEEP_WATER_SHIELD,
+    LOST_MANA,
   ],
 };
 
@@ -154,6 +155,7 @@ const ENHANCEMENT: Spec = {
       advice:
         'You attack faster for 25 seconds. Use it right after the pull, so that you can use it again.',
     },
+    LOST_MANA,
   ],
 };
 

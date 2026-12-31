@@ -365,6 +365,7 @@ function readPower(fields: LogFields) {
   return {
     powerType,
     power: Math.max(0, power - cost),
+    powerCost: Math.min(power, cost),
     maxPower,
     comboPoints: points > 0 ? points : undefined,
   };

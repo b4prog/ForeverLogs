@@ -69,9 +69,9 @@ const WORDS: { readonly [Kind in CheckKind]: Words<Kind> } = {
     result: ({ done, possible }) => `${countOf(done, possible)} casts`,
     goal: describeCount,
   },
-  full: {
-    title: ({ resource }) => `Full ${resource} bar`,
-    result: ({ value }) => describeTime(value),
+  loss: {
+    title: ({ resource }) => `Lost ${resource}`,
+    result: describeLoss,
     goal: describePart,
   },
   comboPoints: {
@@ -172,6 +172,22 @@ function describe<Kind extends CheckKind>(
 
 function describeTime(value: number): string {
   return `${formatPercentage(value)} of the time`;
+}
+
+/** Such as `9.1% of the rage, about 412. Changes of stance cost 270 of it`. */
+function describeLoss(
+  { value, done = 0, losses = [] }: Finding,
+  { resource, change }: Check<'loss'>,
+): string {
+  if (losses.length === 0) {
+    return 'None';
+  }
+  const lost = `${formatPercentage(value)} of the ${resource}, about ${formatWhole(done)}`;
+  const changes = losses.filter(({ isChange }) => isChange);
+  const cost = changes.reduce((sum, { amount }) => sum + amount, 0);
+  return change && cost > 0
+    ? `${lost}. Changes of ${change.of} cost ${formatWhole(cost)} of it`
+    : lost;
 }
 
 /** The goal as a part of the whole, such as `80% or more`. */

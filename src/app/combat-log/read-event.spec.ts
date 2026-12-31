@@ -34,6 +34,7 @@ const mageState = {
   // Energy, without the cost of 25.
   powerType: 3,
   power: 1,
+  powerCost: 25,
   maxPower: 100,
   // What the cast cost of the other power.
   comboPoints: 5,
@@ -52,6 +53,7 @@ const bossState = {
   absorb: 0,
   powerType: 1,
   power: 50,
+  powerCost: 0,
   maxPower: 1000,
   x: 1198,
   y: -302.75,
@@ -317,6 +319,13 @@ describe('readEvent', () => {
       const state = MAGE_STATE.replace('3|4', '3|0');
       expect(read(`SPELL_CAST_SUCCESS,${MAGE},${NOBODY},${FROSTBOLT},${state}`)).toMatchObject({
         state: { power: 1, comboPoints: undefined },
+      });
+    });
+
+    it('knows that a cast cannot cost more than there is', () => {
+      const state = MAGE_STATE.replace('26|5', '20|5');
+      expect(read(`SPELL_CAST_SUCCESS,${MAGE},${NOBODY},${FROSTBOLT},${state}`)).toMatchObject({
+        state: { power: 0, powerCost: 20 },
       });
     });
 
