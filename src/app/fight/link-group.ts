@@ -8,6 +8,8 @@ export interface LinkOption {
   name: string;
   /** What the link changes in the address of the page. */
   choices: Params;
+  /** The path of another page that the link opens, for the router. Missing if the visitor stays on this one. */
+  path?: readonly (string | number)[];
   /** Gives the link its icon. Missing if it stands for no player, or if the site does not know the class. */
   playerClass?: PlayerClass;
 }
@@ -21,7 +23,7 @@ export interface LinkOption {
     <span aria-hidden="true">{{ label() }}</span>
     @for (option of options(); track option.id) {
       <a
-        [routerLink]="[]"
+        [routerLink]="option.path ?? []"
         [queryParams]="option.choices"
         queryParamsHandling="merge"
         scroll="manual"

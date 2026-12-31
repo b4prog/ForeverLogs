@@ -9,7 +9,10 @@ export async function openReplay(page: Page, second = 0, file = PRIESTESS_FILE):
   await page.goto('');
   await page.getByLabel('Import combat logs').setInputFiles(file);
   await page.getByRole('link', { name: `Open ${file.name}` }).click();
-  await page.getByRole('link', { name: 'Try 1' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(', try 1');
+  await page
+    .getByRole('link', { name: /^(Try 1|Kill)$/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/, (try 1|kill)$/);
   await page.goto(`${page.url()}?show=replay&at=${second.toString()}`);
 }

@@ -18,15 +18,23 @@ const PERCENTAGE = new Intl.NumberFormat('en-US', {
   maximumSignificantDigits: 2,
 });
 
-/** Such as `Frost Warden, try 2`. */
-export function nameTry({ name, number }: Try): string {
-  return `${name}, try ${number.toString()}`;
+/** Such as `Try 2` or `Kill`. A kill only has a number if the log has several of the same boss. */
+export function nameTry({ result, number, killNumber }: Try): string {
+  if (result !== 'kill') {
+    return `Try ${number.toString()}`;
+  }
+  return killNumber === undefined ? 'Kill' : `Kill ${killNumber.toString()}`;
 }
 
-/** How a try went, such as `Wipe · 42% left · 4 min 5 s`. */
+/** Such as `Frost Warden, try 2` or `Frost Warden, kill`. */
+export function nameFight(fight: Try): string {
+  return `${fight.name}, ${nameTry(fight).toLowerCase()}`;
+}
+
+/** How a try went, such as `Wipe · 42% left · 4 min 5 s`. The name of a kill already tells the result. */
 export function describeTry(fight: FightSummary): string {
-  const left = fight.result === 'kill' ? [] : describeHealth(fight);
-  return [nameResult(fight), ...left, formatDuration(fight)].join(' · ');
+  const result = fight.result === 'kill' ? [] : [nameResult(fight), ...describeHealth(fight)];
+  return [...result, formatDuration(fight)].join(' · ');
 }
 
 export function nameResult({ result }: FightSummary): string {

@@ -55,7 +55,8 @@ import { ConsentSetting } from '../analytics/consent-setting';
           Then open the log to see each wipe and kill, boss by boss. Open one of them to see the
           damage and the healing of each player, what hurt the raid, which buffs and debuffs were
           active, who cast what, and what led to each death. You can also watch a replay of the
-          whole fight.
+          whole fight. If the log has other fights against the same boss, the links next to
+          <b>Fights</b> open them in the same view.
         </p>
         <p>
           The <b>Player analysis</b> tells each player what to improve. It opens with the one who

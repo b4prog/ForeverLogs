@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { at, hit, MAGE, OTHER_BOSS, unit, WIPE } from '../src/app/combat-log/testing/invented-log';
 import { FILE, importFile } from './invented-file';
 
 const COLUMNS = 'Damage Share Per second Hits Average hit Critical';
@@ -11,7 +12,7 @@ async function openKill(page: Page, file = FILE): Promise<void> {
   await expect(heading).toHaveText('The Deeps');
   // Anywhere on its row.
   await page.getByRole('listitem').filter({ hasText: 'Kill' }).click();
-  await expect(heading).toHaveText('Frost Warden, try 2');
+  await expect(heading).toHaveText('Frost Warden, kill');
 }
 
 test('shows the damage of a try, and of a part of it', async ({ page }) => {
@@ -63,6 +64,37 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
     await expect(page.getByRole('row')).toHaveCount(4);
     await expect(page).toHaveURL(/\/logs\/\d+\/1$/);
   });
+});
+
+test('stays where it is on the page when the visitor switches to another try', async ({ page }) => {
+  const fights = page.getByRole('navigation', { name: 'Fights against this boss' });
+  // The wipe has two bosses, so its result is longer than the one of the kill.
+  const [end, hitOnOther] = [at(120, WIPE), at(100, hit(unit(MAGE), unit(OTHER_BOSS)))];
+  const lines = FILE.buffer.toString().replace(end, `${hitOnOther}\r\n${end}`);
+  await openKill(page, { ...FILE, buffer: Buffer.from(lines) });
+  // The page is longer than that in each view.
+  await page.setViewportSize({ width: 900, height: 400 });
+  for (const view of ['Damage done', 'Replay']) {
+    await test.step(view, async () => {
+      await page.getByRole('link', { name: view }).click();
+      await expect(page.getByRole('heading', { level: 2, name: view })).toBeVisible();
+      // The title is still in sight. Without it, the browser would hide that something above the links moves.
+      const scroll = () =>
+        page.evaluate(() => {
+          window.scrollTo(0, 100);
+          return window.scrollY;
+        });
+      // The page is too short for that until the room of the replay is open.
+      await expect.poll(scroll).toBe(100);
+      const place = await fights.boundingBox();
+      for (const name of ['Try 1', 'Kill']) {
+        await fights.getByRole('link', { name }).click();
+        await expect(page).toHaveTitle(new RegExp(`^Frost Warden, ${name.toLowerCase()}, `));
+        await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+        expect(await fights.boundingBox()).toEqual(place);
+      }
+    });
+  }
 });
 
 test('never hides the title that has the focus behind the names, on a narrow screen', async ({

@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, numberAttribute } from '@an
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { countTries, formatStart, nameLog, nameRaids, UNREADABLE_LOGS } from './describe-log';
-import { describeHealth, formatDuration, formatPull, nameResult } from './describe-try';
+import { describeHealth, formatDuration, formatPull, nameResult, nameTry } from './describe-try';
 import { LogLibrary } from './log-library';
 import { groupTries } from './stored-log';
 
@@ -24,13 +24,15 @@ import { groupTries } from './stored-log';
                 <li>
                   <a
                     [routerLink]="['/logs', log.startTime, fight.position]"
+                    [class.kill]="fight.result === 'kill'"
                     [attr.aria-describedby]="'encounter-' + encounter.id"
-                    >Try {{ fight.number }}</a
+                    >{{ nameTry(fight) }}</a
                   >
                   <span class="pull">{{ formatPull(fight) }}</span>
                   <span class="duration">{{ formatDuration(fight) }}</span>
-                  <span class="result" [class]="fight.result">{{ nameResult(fight) }}</span>
+                  <!-- The name of a kill already tells the result. -->
                   @if (fight.result !== 'kill') {
+                    <span class="result" [class]="fight.result">{{ nameResult(fight) }}</span>
                     <span class="health">
                       @for (boss of describeHealth(fight); track $index) {
                         <span>{{ boss }}</span>
@@ -110,13 +112,16 @@ import { groupTries } from './stored-log';
     .pull {
       width: 2.75rem;
     }
-    .duration,
+    /* Has room for more than 10 minutes. It grows with the text of visitors who need more space in it. */
+    .duration {
+      min-width: 5.5rem;
+      white-space: nowrap;
+    }
     .result {
       width: 5.25rem;
     }
     .kill {
       color: var(--gain);
-      font-weight: 700;
     }
     .wipe {
       color: var(--loss);
@@ -143,6 +148,7 @@ export class LogPage {
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;
   protected readonly countTries = countTries;
+  protected readonly nameTry = nameTry;
   protected readonly nameResult = nameResult;
   protected readonly formatPull = formatPull;
   protected readonly formatDuration = formatDuration;

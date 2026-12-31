@@ -86,12 +86,28 @@ describe('LogPage', () => {
     expect(page.tries).toEqual([
       [
         ['Try 1', '21:05', '2 min 5 s', 'Wipe', '42% left'],
-        ['Try 2', '21:20', '5 min 1 s', 'Kill'],
+        ['Kill', '21:20', '5 min 1 s'],
       ],
       [
         ['Try 1', '21:14', '24 s', 'Wipe', '84% left'],
         ['Try 2', '21:31', '1 min 0 s', 'Unfinished', '17% left'],
       ],
+    ]);
+  });
+
+  it('only numbers the kills of a boss if there are several', async () => {
+    await store(
+      fight(5, 301, { result: 'kill' }),
+      fight(14, 24, {}),
+      fight(20, 125, { ...iceQueen, result: 'kill' }),
+      fight(31, 290, { result: 'kill' }),
+    );
+    const page = await render();
+    expect(page.tryLinks.map(([boss, name]) => `${boss ?? ''}: ${name ?? ''}`)).toEqual([
+      'Frost Warden: Kill 1',
+      'Frost Warden: Try 2',
+      'Frost Warden: Kill 2',
+      'Ice Queen: Kill',
     ]);
   });
 

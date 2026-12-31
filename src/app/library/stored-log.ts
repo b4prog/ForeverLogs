@@ -34,18 +34,10 @@ export function summarize(fight: Fight): FightSummary {
 export interface Try extends FightSummary {
   /** Counts the tries at this boss, from 1. */
   number: number;
+  /** Counts the kills of this boss, from 1. Missing for the only one, and for a try that is no kill. */
+  killNumber?: number;
   /** The position of the fight in the log. */
   position: number;
-}
-
-/** Numbers the tries at each boss, in the order of the night. */
-export function numberTries(fights: readonly FightSummary[]): Try[] {
-  const counts = new Map<number, number>();
-  return fights.map((fight, position) => {
-    const number = (counts.get(fight.encounterId) ?? 0) + 1;
-    counts.set(fight.encounterId, number);
-    return { ...fight, number, position };
-  });
 }
 
 /** The tries at the same boss. */
@@ -58,10 +50,26 @@ export interface EncounterTries {
 /** Puts the tries at each boss together, in the order in which the raid first pulled the bosses. */
 export function groupTries(fights: readonly FightSummary[]): EncounterTries[] {
   const names = new Map(fights.map(({ encounterId, name }) => [encounterId, name]));
-  const tries = numberTries(fights);
+  const placed = fights.map((fight, position) => ({ ...fight, position }));
   return [...names].map(([id, name]) => ({
     id,
     name,
-    tries: tries.filter(({ encounterId }) => encounterId === id),
+    tries: numberTries(placed.filter(({ encounterId }) => encounterId === id)),
+  }));
+}
+
+/** Gives all tries at the boss of a fight, which has this position in the log. None if there is no such fight. */
+export function findTries(fights: readonly FightSummary[], position: number): Try[] {
+  const boss = fights[position]?.encounterId;
+  return groupTries(fights).find(({ id }) => id === boss)?.tries ?? [];
+}
+
+/** Numbers the tries at a boss, in the order of the night. */
+function numberTries(fights: readonly Omit<Try, 'number' | 'killNumber'>[]): Try[] {
+  const kills = fights.filter(({ result }) => result === 'kill');
+  return fights.map((fight, index) => ({
+    ...fight,
+    number: index + 1,
+    killNumber: kills.length > 1 && kills.includes(fight) ? kills.indexOf(fight) + 1 : undefined,
   }));
 }

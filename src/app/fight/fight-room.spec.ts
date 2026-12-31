@@ -1,3 +1,4 @@
+import { resource } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -7,6 +8,7 @@ import { at, BOSS, cast, hit, KILL, MAGE, START, unit } from '../combat-log/test
 import { readFight } from '../combat-log/testing/read-fight';
 import { saveLog } from '../library/log-database';
 import { summarize } from '../library/stored-log';
+import { openRoom } from '../room/open-room';
 import { FightRoom, ROOM_VIEWS } from './fight-room';
 
 describe('FightRoom', () => {
@@ -19,9 +21,12 @@ describe('FightRoom', () => {
     const log = { startTime: 1, fileSize: 1, fights };
     await saveLog(log, isStored ? [await packFight(found)] : []);
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const room = TestBed.runInInjectionContext(() =>
+      resource({ loader: () => openRoom(log, fight.encounterId) }),
+    );
     const fixture = TestBed.createComponent(FightRoom);
     fixture.componentRef.setInput('fight', fight);
-    fixture.componentRef.setInput('log', log);
+    fixture.componentRef.setInput('room', room);
     fixture.componentRef.setInput(
       'view',
       ROOM_VIEWS.find((view) => view.id === id),

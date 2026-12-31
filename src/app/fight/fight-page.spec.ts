@@ -46,12 +46,17 @@ describe('FightPage', () => {
     at(340, death(unit(MAGE))),
     at(365, KILL),
   );
+  const [otherStart = '', otherKill = ''] = [START, KILL].map((line) =>
+    line.replace('3999,"Frost Warden"', '4000,"Ice Queen"'),
+  );
+  const killOfOther = readFight(at(0, zone), at(400, otherStart), at(460, otherKill));
+  const found = [wipe, kill, killOfOther];
 
-  /** Stores a log with both tries, and what the browser keeps of each. */
+  /** Stores a log with both tries at a boss and the kill of another one, and what the browser keeps of each. */
   async function store(packedFights?: ArrayBuffer[]) {
-    const fights = [wipe, kill].map(({ fight }) => summarize(fight));
+    const fights = found.map(({ fight }) => summarize(fight));
     const log = { startTime, fileSize: 1, fights };
-    await saveLog(log, packedFights ?? (await Promise.all([wipe, kill].map(packFight))));
+    await saveLog(log, packedFights ?? (await Promise.all(found.map(packFight))));
   }
 
   async function render(position: string, address = startTime.toString()) {
@@ -71,6 +76,7 @@ describe('FightPage', () => {
       lead: text('.lead'),
       damage: text('app-fight-meter tfoot td'),
       message: text('p:not(.lead)'),
+      fights: page.querySelectorAll('nav.tries a').length,
       links: [...page.querySelectorAll('a')].map((link) => [
         link.textContent.trim(),
         link.getAttribute('href'),
@@ -87,10 +93,39 @@ describe('FightPage', () => {
     const { fixture } = await RouterTestingHarness.create(address + query);
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const links = () => [...page.querySelectorAll<HTMLElement>('nav a')];
+    const links = () => [...page.querySelectorAll<HTMLElement>('nav:not(.tries) a')];
+    const fights = () => [...page.querySelectorAll<HTMLElement>('nav.tries a')];
     return {
       query: () => decodeURIComponent(TestBed.inject(Router).url.replace(address, '')),
+      /** With the position of the try. */
+      path: () => decodeURIComponent(TestBed.inject(Router).url).split('/').at(-1),
       title: () => TestBed.inject(Title).getTitle(),
+      fights: () =>
+        fights().map((link) => [
+          link.textContent.trim(),
+          link.getAttribute('href'),
+          link.getAttribute('aria-current'),
+        ]),
+      /** Follows the link to another fight against the boss, with the keyboard. */
+      switchTo: async (name: string) => {
+        const link = fights().find(({ textContent }) => textContent.trim() === name);
+        link?.focus();
+        link?.click();
+        await fixture.whenStable();
+      },
+      /** Tells what the page has while something happens, each time that this changes. */
+      watch: async (read: (page: HTMLElement) => string, act: () => Promise<void>) => {
+        const states = [read(page)];
+        const observer = new MutationObserver(() => {
+          if (read(page) !== states.at(-1)) {
+            states.push(read(page));
+          }
+        });
+        observer.observe(page, { attributes: true, childList: true, subtree: true });
+        await act();
+        observer.disconnect();
+        return states;
+      },
       heading: () => page.querySelector('h2')?.textContent,
       alert: () => page.querySelector('[role=alert]')?.textContent.trim(),
       analyses: () => links().map(({ textContent }) => textContent),
@@ -113,7 +148,10 @@ describe('FightPage', () => {
         link?.click();
         await fixture.whenStable();
       },
-      focused: () => document.activeElement?.textContent,
+      focused: () => document.activeElement?.textContent.trim(),
+      focusDeath: () => {
+        page.querySelector<HTMLElement>('app-death-list li button')?.focus();
+      },
       focus: (name: string) => {
         links()
           .find(({ textContent }) => textContent === name)
@@ -132,6 +170,11 @@ describe('FightPage', () => {
         await TestBed.inject(Router).navigateByUrl(address + newQuery);
         await fixture.whenStable();
       },
+      /** Opens the wipe without its link, as the back button does. */
+      openWipe: async (query: string) => {
+        await TestBed.inject(Router).navigateByUrl(`/logs/${startTime.toString()}/0${query}`);
+        await fixture.whenStable();
+      },
     };
   }
 
@@ -146,7 +189,7 @@ describe('FightPage', () => {
 
   it.each([
     ['0', 'Frost Warden, try 1', 'Wipe · 42% left · 1 min 0 s', wipe, '250'],
-    ['1', 'Frost Warden, try 2', 'Kill · 1 min 5 s', kill, '400'],
+    ['1', 'Frost Warden, kill', '1 min 5 s', kill, '400'],
   ])('opens the try at the position %s', async (position, heading, summary, { fight }, damage) => {
     await store();
     const page = await render(position);
@@ -154,6 +197,91 @@ describe('FightPage', () => {
     expect(page).toMatchObject({ heading, lead: `${summary} · ${formatStart(fight)}`, damage });
     expect(page.links[0]).toEqual(['Back to The Deeps', `/logs/${startTime.toString()}`]);
     expect(TestBed.inject(Title).getTitle()).toBe(`${heading}, damage done - ForeverLogs`);
+  });
+
+  it('links to each fight against the boss, and to no other', async () => {
+    const page = await open('');
+    expect(page.fights()).toEqual([
+      ['Try 1', `/logs/${startTime.toString()}/0`, null],
+      ['Kill', `/logs/${startTime.toString()}/1`, 'true'],
+    ]);
+  });
+
+  it('has no such links if there is only one', async () => {
+    await store();
+    const page = await render('2');
+    expect(page.heading).toBe('Ice Queen, kill');
+    expect(page.fights).toBe(0);
+  });
+
+  it.each([
+    [
+      'the players, what the rows are and the ability',
+      `show=healing&by=target&player=${MAGE}&compare=${MAGE}&ability=Heal`,
+      '',
+    ],
+    ['the side and the source', 'show=buffs&on=enemies&source=250001', ''],
+    ['no part of the fight', 'show=damage-taken', '&from=5&to=40'],
+    ['no open death', 'show=deaths', '&death=0&death=2'],
+    ['no time of the replay', `show=replay&player=${MAGE}`, '&at=12.5'],
+  ])('switches to another try in the same view, with %s', async (_, kept, forgotten) => {
+    const page = await open(`?${kept}${forgotten}`);
+    const heading = page.heading();
+    await page.switchTo('Try 1');
+    expect(page.path()).toBe(`0?${kept}`);
+    expect(page.title()).toMatch(/^Frost Warden, try 1, /);
+    expect(page.heading()).toBe(heading);
+    expect(page.fights().map(([name, , current]) => [name, current])).toEqual([
+      ['Try 1', 'true'],
+      ['Kill', null],
+    ]);
+    expect(page.focused()).toBe('Try 1');
+  });
+
+  it('shows the try before until the next one is open', async () => {
+    const page = await open('');
+    const states = await page.watch(
+      (element) => {
+        const texts = ['h1', 'app-fight-meter tfoot td'].map(
+          (selector) => element.querySelector(selector)?.textContent.trim() ?? 'nothing',
+        );
+        const isBusy = element.querySelector('[aria-busy=true]') !== null;
+        return [...texts, ...(isBusy ? ['busy'] : [])].join(', ');
+      },
+      () => page.switchTo('Try 1'),
+    );
+    expect(states).toEqual([
+      'Frost Warden, kill, 400',
+      'Frost Warden, try 1, 400, busy',
+      'Frost Warden, try 1, 250',
+    ]);
+  });
+
+  it('only opens the room once for all fights against the boss', async () => {
+    const page = await open('?show=replay');
+    const states = await page.watch(
+      (element) => {
+        const time = element.querySelector('app-replay-stage .time')?.textContent;
+        return time?.replace(/\s+/g, ' ').trim() ?? 'nothing';
+      },
+      () => page.switchTo('Try 1'),
+    );
+    expect(states).toEqual(['0:00 / 1:05', '0:00 / 1:00']);
+  });
+
+  it('does not take a part of the fight to another try, even if it is not in the address yet', async () => {
+    const page = await open('?from=5&to=40');
+    await page.slideTo(30);
+    const states = await page.watch(
+      (element) => {
+        const link = [...element.querySelectorAll('nav a')].find(
+          ({ textContent }) => textContent === 'Deaths',
+        );
+        return link?.getAttribute('href')?.split('/').at(-1) ?? 'nothing';
+      },
+      () => page.switchTo('Try 1'),
+    );
+    expect(states).toEqual(['1?from=5&to=30&show=deaths', '0?show=deaths']);
   });
 
   it('shows the analysis that the visitor chooses', async () => {
@@ -179,37 +307,37 @@ describe('FightPage', () => {
     expect(page.query()).toBe('?show=healing');
     expect(page.current()).toEqual(['Healing']);
     expect(page.heading()).toBe('Healing');
-    expect(page.title()).toBe('Frost Warden, try 2, healing - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, healing - ForeverLogs');
     await page.follow('Debuffs');
     expect(page.query()).toBe('?show=debuffs');
     expect(page.current()).toEqual(['Debuffs']);
     expect(page.heading()).toBe('Debuffs');
-    expect(page.title()).toBe('Frost Warden, try 2, debuffs - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, debuffs - ForeverLogs');
     await page.follow('Interrupts');
     expect(page.query()).toBe('?show=interrupts');
     expect(page.current()).toEqual(['Interrupts']);
     expect(page.heading()).toBe('Interrupts');
-    expect(page.title()).toBe('Frost Warden, try 2, interrupts - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, interrupts - ForeverLogs');
     await page.follow('Deaths');
     expect(page.query()).toBe('?show=deaths');
     expect(page.current()).toEqual(['Deaths']);
     expect(page.heading()).toBe('Deaths');
-    expect(page.title()).toBe('Frost Warden, try 2, deaths - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, deaths - ForeverLogs');
     await page.follow('Player analysis');
     expect(page.query()).toBe('?show=players');
     expect(page.current()).toEqual(['Player analysis']);
     expect(page.heading()).toBe('Player analysis');
-    expect(page.title()).toBe('Frost Warden, try 2, player analysis - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, player analysis - ForeverLogs');
     await page.follow('Replay');
     expect(page.query()).toBe('?show=replay');
     expect(page.current()).toEqual(['Replay']);
     expect(page.heading()).toBe('Replay');
-    expect(page.title()).toBe('Frost Warden, try 2, replay - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, replay - ForeverLogs');
     await page.follow('Heatmap');
     expect(page.query()).toBe('?show=heatmap');
     expect(page.current()).toEqual(['Heatmap']);
     expect(page.heading()).toBe('Heatmap');
-    expect(page.title()).toBe('Frost Warden, try 2, heatmap - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, heatmap - ForeverLogs');
   });
 
   it('keeps the players and the part of the fight for another analysis, but nothing else', async () => {
@@ -254,6 +382,13 @@ describe('FightPage', () => {
     expect(page.focused()).toBe('Replay');
   });
 
+  it('moves the focus to the link of the view if it was in the same view of another try', async () => {
+    const page = await open('?show=deaths');
+    page.focusDeath();
+    await page.openWipe('?show=deaths');
+    expect(page.focused()).toBe('Deaths');
+  });
+
   it('does not move the focus as long as something has it', async () => {
     const page = await open('?show=deaths');
     page.focus('Healing');
@@ -289,6 +424,22 @@ describe('FightPage', () => {
     expect(page.heading()).toBe('Damage taken');
   });
 
+  it('still shows the view of another try after it crashed', async () => {
+    const page = await open('');
+    vi.spyOn(TestBed.inject(ErrorHandler), 'handleError').mockReturnValue();
+    vi.spyOn(DAMAGE_TAKEN, 'find').mockImplementation((fight) => {
+      if (fight.result === 'kill') {
+        throw new Error('Invented crash');
+      }
+      return [];
+    });
+    await page.follow('Damage taken');
+    expect(page.alert()).toContain('Something went wrong');
+    await page.switchTo('Try 1');
+    expect(page.alert()).toBeUndefined();
+    expect(page.heading()).toBe('Damage taken');
+  });
+
   it('shows the damage done if the address has something unknown', async () => {
     const page = await open('?show=room');
     expect(page.current()).toEqual(['Damage done']);
@@ -298,11 +449,11 @@ describe('FightPage', () => {
   it('keeps its title when a filter changes the address', async () => {
     const page = await open('?show=healing');
     await page.change('?show=healing&by=ability');
-    expect(page.title()).toBe('Frost Warden, try 2, healing - ForeverLogs');
+    expect(page.title()).toBe('Frost Warden, kill, healing - ForeverLogs');
   });
 
   it.each([
-    ['the log does not have it', '2', startTime.toString()],
+    ['the log does not have it', '3', startTime.toString()],
     ['its position is not a number', 'last', startTime.toString()],
     ['the browser does not have the log', '0', '1'],
   ])('says that there is no such try if %s', async (_, position, address) => {
