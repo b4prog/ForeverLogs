@@ -88,14 +88,16 @@ export function findTargets(
   const middleTrack = tracks.find(({ guid }) => guid === middle?.guid);
   const players = tracks.filter(({ role, guid }) => role === 'player' && guid !== middle?.guid);
   const effects = findEffects(occurrence, area);
+  /** When the game decides whom something hits that hurts at this time. */
+  const decidedAt = (time: number) => (isAroundTarget(area) ? occurrence.activeFrom : time);
   const look = (player: Track, hitTime: number, isHit: boolean): Target[] => {
-    const time = isAroundTarget(area) ? occurrence.activeFrom : hitTime;
+    const time = decidedAt(hitTime);
     const center = place ?? findPlace(middleTrack, time);
     const target = findPlace(player, time, isHit && usedBy ? MAX_USE_GAP : undefined);
     return center && target ? [{ ...measure(center, target), isHit }] : [];
   };
   const isMissed = (player: Track, time: number) =>
-    !isDeadAt(player, time) &&
+    ![decidedAt(time), time].some((one) => isDeadAt(player, one)) &&
     !effects.some((one) => one.player === player.guid && Math.abs(one.time - time) <= MAX_PAUSE);
   /** Those that tell something about the area. */
   const proofs = effects.filter(
@@ -133,7 +135,11 @@ export function hasOldDirection(
     tracks.find(({ guid }) => guid === attacked),
     activeFrom,
   );
-  return place !== undefined && player !== undefined && measure(place, player).angle > MAX_TURN;
+  if (!place || !player) {
+    return false;
+  }
+  const { distance, angle } = measure(place, player);
+  return distance >= MIN_CONE_DISTANCE && angle > MAX_TURN;
 }
 
 export function measureFit(area: MechanicArea, targets: readonly Target[]): Fit {

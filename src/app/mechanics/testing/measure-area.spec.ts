@@ -144,6 +144,29 @@ describe('findTargets', () => {
     expect(findTargets(tracks, { ...orb, target: undefined }, area)).toEqual([]);
   });
 
+  it('leaves out who was dead when an enemy had cast something at a player, or when it hit', () => {
+    /** Dies next to the mage, and comes back to life or not. */
+    const die = (guid: string, end: number, ...later: Life[]): Track => {
+      const track = stand(guid, { x: 41, y: 0 }, { end, hasDied: true });
+      return { ...track, lives: [...track.lives, ...later] };
+    };
+    const [back] = stand(PRIEST, { x: 60, y: 0 }, { start: 10_500 }).lives;
+    const tracks = [
+      stand(MAGE, { x: 40, y: 0 }),
+      stand(WARLOCK, { x: 43, y: 4 }),
+      die(PRIEST, 9000, ...(back ? [back] : [])),
+      die('Player-4', 10_500),
+    ];
+    const signal: Signal = { kind: 'cast', spells: [FROST_NOVA] };
+    const orb = occur([hit(11_000, MAGE), hit(11_000, WARLOCK)], {
+      ...{ mechanic: { name: 'Frost Orb', signal }, target: unit(MAGE) },
+      place: { x: 0, y: 0, facing: 0 },
+    });
+    expect(summarize(findTargets(tracks, orb, { ...CIRCLE, around: 'target' }))).toEqual([
+      [5, true],
+    ]);
+  });
+
   it('only looks at the hits that the area is about', () => {
     const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x: 6, y: 0 })];
     const hits = [hit(11_000, MAGE), hit(15_000, MAGE, ICE_BURST)];
@@ -262,6 +285,7 @@ describe('findTargets', () => {
       ['to its left', 10, 4, true],
       ['to its right', 10, -4, true],
       ['behind it', -10, 0, true],
+      ['so close that the angle tells nothing', -4.9, 0, false],
     ])('knows whether it is old if the enemy attacks a player %s', (_, x, y, isOld) => {
       const tracks = [stand(BOSS, { x: 0, y: 0 }), stand(MAGE, { x, y })];
       expect(hasOldDirection(tracks, SWEEP, [attack(9000, MAGE)])).toBe(isOld);
