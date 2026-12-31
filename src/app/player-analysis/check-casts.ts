@@ -157,12 +157,17 @@ export function checkCasting(record: PlayerRecord): Result | undefined {
   return { value: findPart(periods, time), periods, time };
 }
 
-/** Tells until when a cast kept the player busy. After an interrupt, nobody expects the next one at once. */
+/**
+ * Tells until when a cast kept the player busy. After an interrupted cast, they can start the next one at once. If the
+ * log misses the start of a cast that an enemy interrupted, `findCasts` can take an earlier one for it. So an interrupt
+ * alone does not tell that a cast was a channel, and no cast counts for longer than it can take.
+ */
 function findEnd(record: PlayerRecord, cast: Cast): number {
-  return (
-    cast.interrupt?.time ??
-    Math.max(cast.from + GLOBAL_COOLDOWN, cast.time, findChannelEnd(record, cast))
-  );
+  const { from, time, isFinished, interrupt } = cast;
+  if (interrupt && !isFinished) {
+    return Math.min(interrupt.time, from + findMaxTime(cast));
+  }
+  return Math.max(from + GLOBAL_COOLDOWN, time, findChannelEnd(record, cast));
 }
 
 /** Whether the player cannot cast anything else meanwhile. */
@@ -177,7 +182,7 @@ function findChannelEnd({ raid, casts }: PlayerRecord, cast: Cast): number {
     return raid.channelEnds.get(cast) ?? 0;
   }
   const next = casts.find(({ from, spell }) => from > cast.time && !BUFFS.has(spell.id));
-  return Math.min(cast.time + length, next?.from ?? Infinity);
+  return Math.min(cast.time + length, next?.from ?? Infinity, cast.interrupt?.time ?? Infinity);
 }
 
 /** An interrupt is no mistake of the player. A cast that a death cut off does not count at all. */

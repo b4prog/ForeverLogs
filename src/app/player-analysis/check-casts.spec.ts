@@ -298,14 +298,35 @@ describe('checkCasting', () => {
     const events = [
       ...[after(10, castStart(mage)), after(12, interrupt(boss, mage))],
       ...[finish(20, blizzard), after(23, interrupt(boss, mage, blizzard))],
-      // The player can cast something else at once.
+      // The player can cast something else at once, but not after the start of a channel.
       ...[after(30, castStart(mage)), after(30.5, interrupt(boss, mage))],
+      ...[finish(40, blizzard), after(40.5, interrupt(boss, mage, blizzard))],
     ];
     expect(check(...events)).toEqual([
       [10, 12],
       [20, 23],
       [30, 30.5],
+      [40, 41.5],
     ]);
+  });
+
+  it('counts a channel until its aura ends, such as when an enemy interrupts it', () => {
+    const mindFlay = '18807,"Mind Flay",32';
+    const events = [
+      ...[finish(10, mindFlay, boss), after(10, aura('APPLIED', mage, boss, 18807))],
+      ...[
+        after(12, aura('REMOVED', mage, boss, 18807)),
+        after(12, interrupt(boss, mage, mindFlay)),
+      ],
+    ];
+    expect(check(...events)).toEqual([[10, 12]]);
+  });
+
+  it('does not count the time until an interrupt if the log misses the start of the cast', () => {
+    const late = after(22, interrupt(boss, mage));
+    expect(check(finish(10, FROSTBOLT), late)).toEqual([[10, 11.5]]);
+    // The mage stopped this one before. It takes four seconds at most.
+    expect(check(after(10, castStart(mage)), late)).toEqual([[10, 14]]);
   });
 
   it('tells nothing about a player who was only alive for a moment', () => {
