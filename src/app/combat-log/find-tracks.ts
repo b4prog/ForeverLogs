@@ -1,3 +1,4 @@
+import { assertNever } from '../shared/assert-never';
 import type { Fight } from './fight';
 import { findHealthBefore } from './find-deaths';
 import { timeInFight } from './hit';
@@ -154,10 +155,18 @@ class TrackFinder {
     if (arrival.start.time > 0) {
       return;
     }
-    if (role === 'player') {
-      this.arrivals.push(arrival);
-    } else if (role === 'boss') {
-      this.bosses.push(arrival.start);
+    switch (role) {
+      case 'player':
+        this.arrivals.push(arrival);
+        break;
+      case 'boss':
+        this.bosses.push(arrival.start);
+        break;
+      case 'add':
+      case 'friend':
+        break;
+      default:
+        assertNever(role);
     }
   }
 
