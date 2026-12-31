@@ -22,7 +22,12 @@ import type { Timeline } from './timeline';
   template: `
     <div (pointerdown)="point($event)" (pointermove)="point($event)" (pointerleave)="leave($event)">
       <div #strip class="strip">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" [style.color]="color()">
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          [style.color]="color()"
+        >
           @for (shape of timeline().shapes; track shape.kind) {
             <path [attr.class]="shape.kind" [attr.d]="shape.path" />
           }
@@ -92,10 +97,16 @@ import type { Timeline } from './timeline';
     .shade {
       opacity: 0.4;
     }
-    .line {
+    .line,
+    .undone {
       stroke: currentColor;
       stroke-width: 2px;
       vector-effect: non-scaling-stroke;
+    }
+    /* What was not as it should be only has another color if what is around the strip sets one. */
+    .gap,
+    .undone {
+      color: var(--lost, inherit);
     }
     .outside {
       position: absolute;

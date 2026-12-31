@@ -195,14 +195,32 @@ export function removeMarker(marker: number): string {
   return `WORLD_MARKER_REMOVED,${marker.toString()}`;
 }
 
+interface Equipment {
+  /** The node of each talent, and how many points the player has in it. */
+  talents?: readonly (readonly [nodeId: number, rank: number])[];
+  /** By slot: the ID of the item, its level, and its enchantments if it has any. Empty for an empty slot. */
+  gear?: readonly (readonly number[])[];
+}
+
 /** What the game tells about a player at the pull, with the IDs of some auras and who cast them. */
 export function combatantInfo(
   guid: string,
   specializationId: number,
   auras: number[] = [],
   caster = guid,
+  { talents = [], gear = [] }: Equipment = {},
 ): string {
   const statistics = Array.from({ length: 22 }, () => 0).join();
-  const list = auras.map((spellId) => [caster, spellId, 1].join()).join();
-  return `COMBATANT_INFO,${guid},1,${statistics},${specializationId.toString()},[],(0,0,0,0),[],[${list}],1,0,0,0`;
+  const lists = [
+    talents.map(([nodeId, rank]) => `(${[nodeId, 1, rank].join()})`),
+    gear.map(describeItem),
+    auras.map((spellId) => [caster, spellId, 1].join()),
+  ].map((list) => `[${list.join()}]`);
+  const [talentList = '', gearList = '', auraList = ''] = lists;
+  return `COMBATANT_INFO,${guid},1,${statistics},${specializationId.toString()},${talentList},(0,0,0,0),${gearList},${auraList},1,0,0,0`;
+}
+
+function describeItem([itemId = 0, itemLevel = 0, ...enchants]: readonly number[]): string {
+  const ids = enchants.length > 0 ? [...enchants, 0, 0].slice(0, 3) : [];
+  return `(${[itemId, itemLevel].join()},(${ids.join()}),(),())`;
 }

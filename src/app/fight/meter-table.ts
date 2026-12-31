@@ -7,7 +7,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -15,6 +14,7 @@ import { type Params, RouterLink } from '@angular/router';
 import { ClassIcon } from '../class-icon/class-icon';
 import type { PlayerClass } from '../combat-log/fight';
 import { SpellIcon } from '../spell-icon/spell-icon';
+import { StripGroup } from './strip-group';
 import type { TimeRange } from './time-range';
 import { TimeStrip } from './time-strip';
 import type { Timeline } from './timeline';
@@ -41,12 +41,6 @@ export interface MeterColumn<Row> {
   label: string;
   value: (row: Row) => number;
   format: (value: number) => string;
-}
-
-/** A time on the timeline of a row, in seconds after the pull. */
-interface Place {
-  id: string;
-  second: number;
 }
 
 /** The position of the names, which come before the other columns. */
@@ -125,12 +119,12 @@ const NAMES = -1;
                     [timeline]="timeline"
                     [range]="range()"
                     [color]="row.color"
-                    [second]="place()?.second"
-                    [isRead]="place()?.id === row.id"
-                    [isTabStop]="tabStop() === row.id"
-                    (pointed)="point(row.id, $event)"
-                    (focused)="focus(row.id, $event)"
-                    (moved)="goOn(strip, $event)"
+                    [second]="group.place()?.second"
+                    [isRead]="group.place()?.id === row.id"
+                    [isTabStop]="group.tabStop() === row.id"
+                    (pointed)="group.point(row.id, $event)"
+                    (focused)="group.focus(row.id, $event)"
+                    (moved)="group.goOn(strips(), strip, $event)"
                   />
                 </td>
               </tr>
@@ -298,7 +292,7 @@ const NAMES = -1;
 })
 export class MeterTable<Row extends MeterRow> {
   private readonly region = viewChild.required<ElementRef<HTMLElement>>('region');
-  private readonly strips = viewChildren(TimeStrip);
+  protected readonly strips = viewChildren(TimeStrip);
 
   /** Tells what the table shows. */
   readonly label = input.required<string>();
@@ -322,19 +316,6 @@ export class MeterTable<Row extends MeterRow> {
     source: this.titles,
     computation: () => ({ column: 0, isDescending: true }),
   });
-  private readonly pointed = signal<Place | undefined>(undefined);
-  private readonly focused = signal<Place | undefined>(undefined);
-  /** Where the visitor reads a timeline, with a pointer or with the keyboard. */
-  protected readonly place = computed(() => this.pointed() ?? this.focused());
-  private readonly lastFocused = signal<string | undefined>(undefined);
-  /**
-   * The row whose timeline the Tab key goes to: the last one that had the focus, or the first one. With a
-   * stop for each of them, there would be twice as many on the way to a link.
-   */
-  protected readonly tabStop = computed(() => {
-    const rows = this.sortedRows();
-    return (rows.find(({ id }) => id === this.lastFocused()) ?? rows[0])?.id;
-  });
   private readonly highest = computed(() =>
     Math.max(1, ...this.rows().map((row) => this.measure(row))),
   );
@@ -348,6 +329,7 @@ export class MeterTable<Row extends MeterRow> {
     const direction = isDescending ? -1 : 1;
     return [...this.rows()].sort((row, other) => direction * compare(row, other));
   });
+  protected readonly group = new StripGroup(computed(() => this.sortedRows().map(({ id }) => id)));
 
   constructor() {
     const document = inject(DOCUMENT);
@@ -387,27 +369,6 @@ export class MeterTable<Row extends MeterRow> {
     if (title.matches(':focus-visible')) {
       title.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-  }
-
-  protected point(id: string, second?: number): void {
-    this.pointed.set(second === undefined ? undefined : { id, second });
-  }
-
-  protected focus(id: string, second?: number): void {
-    if (second === undefined) {
-      this.focused.set(undefined);
-      return;
-    }
-    this.focused.set({ id, second });
-    this.lastFocused.set(id);
-    // A finger or a mouse that does not move no longer matters.
-    this.pointed.set(undefined);
-  }
-
-  /** Goes on to the timeline of another row, at the same time of the fight. */
-  protected goOn(strip: TimeStrip, step: number): void {
-    const strips = this.strips();
-    strips[strips.indexOf(strip) + step]?.focus(this.focused()?.second ?? 0);
   }
 
   /** The length of the bar, in percent. */

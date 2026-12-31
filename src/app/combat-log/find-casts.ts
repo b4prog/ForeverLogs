@@ -42,6 +42,8 @@ export interface Cast {
   target?: Unit;
   /** Where the caster was when the cast was finished. Missing for a cast that was not. */
   place?: Place;
+  /** How many combo points it used. Missing if it used none. */
+  comboPoints?: number;
   spell: Spell;
   /** A channel that somebody interrupts was already finished, because the log has it at its start. */
   interrupt?: Interrupt;
@@ -177,9 +179,9 @@ class CastFinder {
     }
     const cast = this.findStarted(track, spell, time) ?? this.addCast(event, state.guid, time);
     if (cast) {
-      const { x, y, facing } = state;
+      const { x, y, facing, comboPoints } = state;
       const place: Place = { x, y, facing };
-      Object.assign(cast, { time, to: time, target, place, isFinished: true });
+      Object.assign(cast, { time, to: time, target, place, comboPoints, isFinished: true });
       this.last.set(track, cast);
       this.close(track, cast);
     }

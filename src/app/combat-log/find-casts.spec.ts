@@ -53,6 +53,16 @@ describe('findCasts', () => {
     return cast(source, {}, { spell, target });
   }
 
+  it('tells how many combo points a cast used', () => {
+    const eviscerate = { spell: '11300,"Eviscerate",1', target: boss };
+    const casts = find(
+      at(110, cast(mage, { power: '3|4,60|5,100|5,35|5' }, eviscerate)),
+      at(120, cast(mage, { power: '3|4,60|2,100|5,45|0' }, eviscerate)),
+      at(130, cast(mage, { power: '0,500,900,120' })),
+    );
+    expect(casts.map(({ comboPoints }) => comboPoints)).toEqual([5, undefined, undefined]);
+  });
+
   it('tells who cast what on whom, from when to when', () => {
     const casts = find(
       at(110, castStart(mage)),

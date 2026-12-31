@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { ONYXIA_FILE } from './invented-onyxia';
 import { PRIESTESS_FILE } from './invented-priestess';
+import { guidOf, WARLOCK } from './invented-raid';
 
 const FOLDER = join(__dirname, '../docs');
 
@@ -17,6 +18,11 @@ const LOGS = [
     views: [
       { id: 'damage-done', choices: '', content: 'app-time-chart' },
       { id: 'deaths', choices: '&death=0', content: 'app-death-recap' },
+      {
+        id: 'players',
+        choices: `&player=${guidOf(WARLOCK.unit)}`,
+        content: 'app-player-report',
+      },
     ],
   },
   {

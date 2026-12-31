@@ -1,0 +1,102 @@
+import type { Check } from './check';
+
+/** What everybody can do for the raid, whatever the class. */
+export const COMMON_CHECKS: readonly Check[] = [
+  {
+    kind: 'dead',
+    advice:
+      'Nobody does damage or heals while dead. After each death, look at what led to it, and at what you could have done.',
+  },
+  {
+    kind: 'avoidable',
+    advice:
+      'Somebody who moves in time avoids nearly all of this. It costs your healers mana, and sometimes your life.',
+  },
+  {
+    kind: 'flask',
+    advice: 'Have a flask or two elixirs for each try. A flask stays when you die.',
+  },
+  {
+    kind: 'food',
+    advice:
+      'Eat something that makes you well fed before the pull. It is the cheapest buff that there is.',
+  },
+  {
+    kind: 'potions',
+    advice:
+      'A potion can be used again during a long try. Drink the first one early, so that a second one fits in.',
+  },
+  {
+    kind: 'enchants',
+    advice:
+      'Each enchantment is a small gain for every fight, without anything to do in the fight.',
+  },
+];
+
+/** For those who do damage with spells. */
+export const CASTING: Check = {
+  kind: 'casting',
+  advice:
+    'Time without a cast is lost damage. Begin the next spell as soon as the last one ends, and only move as far as you have to.',
+};
+
+export const STOPPED_CASTS: Check = {
+  kind: 'stoppedCasts',
+  advice:
+    'The time of a stopped cast is lost. Look ahead to when you have to move, and cast something short or instant before that.',
+};
+
+/** For those who fight with a melee weapon. */
+export const ATTACKING: Check = {
+  kind: 'attacking',
+  advice:
+    'Your weapon only hits while you stand next to an enemy and look at it. Get back to it as soon as it is safe.',
+};
+
+export const FULL_RAGE: Check = {
+  kind: 'full',
+  resource: 'rage',
+  advice:
+    'With a full bar, you get no more rage for your hits. Use an attack that replaces your next swing before it is full.',
+};
+
+export const FULL_ENERGY: Check = {
+  kind: 'full',
+  resource: 'energy',
+  advice:
+    'Energy comes back all the time, but not while the bar is full. Use the next attack before that.',
+};
+
+export const LOST_COMBO_POINTS: Check = {
+  kind: 'comboPoints',
+  advice:
+    'A target has room for five combo points. Use a finishing move first if the next attack would give more.',
+};
+
+/** What a healer does with mana and time. How much of it is right depends on the damage that the raid takes. */
+export const HEALING: readonly Check[] = [
+  {
+    kind: 'casting',
+    isInfo: true,
+    advice:
+      'Nobody has to heal all the time. But in a fight with a lot of damage, a long pause costs lives.',
+  },
+  {
+    kind: 'overhealing',
+    isInfo: true,
+    advice:
+      'Several healers for the same player always waste some healing. If you run out of mana, use lower ranks, and stop heals that nobody needs anymore.',
+  },
+  {
+    kind: 'mana',
+    isInfo: true,
+    advice:
+      'Mana that is left after a kill could have been healing. If you often have a lot of it, use higher ranks.',
+  },
+  {
+    kind: 'stoppedCasts',
+    isInfo: true,
+    advice:
+      'It is right to stop a heal that nobody needs. If you have to move, prefer one without a cast time.',
+  },
+];

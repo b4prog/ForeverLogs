@@ -1,0 +1,133 @@
+// Compares what the site knows about the specializations with the players of some logs, for `check-logs.mjs`.
+import './run-typescript.mjs';
+
+const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
+const { analyzePlayer, findAbility } = await import('../src/app/player-analysis/analyze-player');
+const { FightRecord } = await import('../src/app/player-analysis/fight-record');
+const { findSpec } = await import('../src/app/player-analysis/find-spec');
+const { KNOWN_SPECS } = await import('../src/app/player-analysis/known-specs');
+const { listAbilities } = await import('../src/app/player-analysis/testing/list-abilities');
+
+/** In milliseconds. In a shorter try, a single mistake changes the results a lot. */
+const MIN_DURATION = 60_000;
+
+const RATINGS = ['good', 'fair', 'poor'];
+
+/** Which parts of the players have a result up to each of the values that a line has. */
+const QUARTERS = [0.25, 0.5, 0.75];
+
+export class SpecsCheck {
+  /** What the logs have about the players of each specialization. */
+  #findings = new Map();
+
+  /** What English logs call each spell, by its ID. */
+  #names = new Map();
+
+  add(fight) {
+    // The names in this repository are in English, and the log tells its language with the name of the boss.
+    if (fight.name === KNOWN_BOSSES.get(fight.encounterId)?.name) {
+      const spells = fight.events.flatMap(({ spell }) => spell ?? []);
+      spells.forEach(({ id, name }) => this.#names.set(id, name));
+    }
+    if (fight.endTime - fight.startTime >= MIN_DURATION) {
+      this.#analyze(new FightRecord(fight));
+    }
+  }
+
+  #analyze(raid) {
+    for (const { guid } of raid.fight.players) {
+      const spec = findSpec(raid, guid);
+      if (spec) {
+        const finding = this.#findings.get(spec) ?? createFinding(spec);
+        this.#findings.set(spec, finding);
+        finding.players.push(guid);
+        for (const result of analyzePlayer(raid, guid, spec)) {
+          finding.results.get(result.check)?.push(result);
+        }
+      }
+    }
+  }
+
+  /** Lists how the results of each check spread, and the specializations that the logs do not have. */
+  describe() {
+    const missing = KNOWN_SPECS.filter((spec) => !this.#findings.has(spec));
+    return [
+      'How often each check had a result, how good it was, and the first, second and third quartile:',
+      ...KNOWN_SPECS.flatMap((spec) => this.#describeSpec(spec)),
+      `Without a player in these logs: ${missing.map(nameSpec).join(', ') || 'none'}`,
+    ];
+  }
+
+  #describeSpec(spec) {
+    const { players, results } = this.#findings.get(spec) ?? createFinding(spec);
+    return players.length > 0
+      ? [
+          `  ${nameSpec(spec)}: ${countPlayers(players)}${describeSource(spec)}`,
+          ...[...results].map(([check, found]) => describeResults(check, found)),
+        ]
+      : [];
+  }
+
+  /** Gives each problem with how many times it was found. */
+  findProblems() {
+    const abilities = KNOWN_SPECS.flatMap(({ checks, form }) => [
+      ...checks.flatMap(listAbilities),
+      ...(form ? [form] : []),
+    ]);
+    return new Map(
+      abilities
+        .filter(({ hasOtherNames }) => !hasOtherNames)
+        .flatMap(({ name, ids }) => this.#findWrongNames(name, ids)),
+    );
+  }
+
+  #findWrongNames(name, ids) {
+    const others = ids.map((id) => this.#names.get(id)).filter((other) => other && other !== name);
+    return [...new Set(others)].map((other) => [
+      `Ranks of ${name} that a log calls ${other}`,
+      others.filter((wrong) => wrong === other).length,
+    ]);
+  }
+}
+
+function createFinding({ checks }) {
+  return { players: [], results: new Map(checks.map((check) => [check, []])) };
+}
+
+function nameSpec({ playerClass, tree, role }) {
+  return `${tree} ${playerClass} (${role})`;
+}
+
+/** Many tries of the same few players tell less about a goal than those of many. */
+function countPlayers(players) {
+  const count = new Set(players).size;
+  return `${players.length} times, by ${count === 1 ? '1 player' : `${count} players`}`;
+}
+
+/** The logs now have what the guides could not tell. `AGENTS.md` says what to do then. */
+function describeSource({ isFromGuides }) {
+  return isFromGuides ? ', known only from guides until now' : '';
+}
+
+function describeResults(check, results) {
+  const values = results.map(({ value }) => value).sort((one, other) => one - other);
+  const count = results.length.toString().padStart(7);
+  const cells = [
+    ...RATINGS.map((rating) => describePart(results, rating)),
+    ...QUARTERS.map((part) => (values[Math.floor(part * values.length)] ?? 0).toFixed(2)),
+  ];
+  const numbers = results.length > 0 ? cells.join('  ') : '';
+  return `${count}  ${numbers.padEnd(48)}  ${nameCheck(check)}`;
+}
+
+/** Leaves room for it if the site does not rate the results. */
+function describePart(results, rating) {
+  const count = results.filter((result) => result.rating === rating).length;
+  const part = `${Math.round((100 * count) / results.length)}% ${rating}`;
+  return results.some((result) => result.rating) ? part.padStart(9) : ' '.repeat(9);
+}
+
+function nameCheck(check) {
+  const subject = findAbility(check)?.name ?? check.resource ?? '';
+  return `${check.kind} ${subject}`.trim();
+}

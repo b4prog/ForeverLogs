@@ -1,4 +1,4 @@
-import { CountTimeline, type Mark, MarkTimeline } from './timeline';
+import { CountTimeline, type Mark, MarkTimeline, type State, StateTimeline } from './timeline';
 
 describe('CountTimeline', () => {
   it.each([
@@ -36,7 +36,8 @@ describe('MarkTimeline', () => {
     );
     expect(shapes).toEqual([
       { kind: 'shade', path: 'M17.500,100V50H20.000V100ZM90.000,100V50H100.000V100Z' },
-      { kind: 'line', path: 'M10.000,100V0M20.000,100V0M30.000,100V50M100.000,100V50' },
+      { kind: 'line', path: 'M10.000,100V0M20.000,100V0' },
+      { kind: 'undone', path: 'M30.000,100V50M100.000,100V50' },
     ]);
   });
 
@@ -44,6 +45,14 @@ describe('MarkTimeline', () => {
     expect(show(mark(3), mark(65, { isDone: false })).summary).toBe('0:03, 1:05 not finished');
     const seconds = Array.from({ length: 12 }, (_, index) => mark(index));
     expect(show(...seconds).summary).toMatch(/^0:00, 0:01, .*, 0:09 and 2 more times$/);
+  });
+
+  it('can also tell what was done', () => {
+    const marks = [mark(3), mark(65, { isDone: false })];
+    const timeline = new MarkTimeline(marks, 'stopped', 100_000, 'finished');
+    expect(timeline.summary).toBe('0:03 finished, 1:05 stopped');
+    expect(timeline.read(3)?.text).toBe('Frostbolt, finished');
+    expect(timeline.read(65)?.text).toBe('Frostbolt, stopped');
   });
 
   it.each([
@@ -91,5 +100,57 @@ describe('MarkTimeline', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('StateTimeline', () => {
+  /** What a buff was like in a fight of 100 seconds. A second is also a percent. */
+  const STATES: State[] = [
+    { from: 0, to: 10_000, isGood: false, text: 'missing' },
+    { from: 10_000, to: 40_000, isGood: true, text: 'active' },
+    { from: 40_000, to: 40_500, isGood: false, text: 'missing' },
+    { from: 40_500, to: 70_000, isGood: true, text: 'active' },
+    { from: 70_000, to: 100_000, text: 'does not count' },
+  ];
+
+  it('is high where it was good, low where it was not, and empty where nothing counts', () => {
+    expect(new StateTimeline(STATES, 100_000).shapes).toEqual([
+      { kind: 'area', path: 'M10.000,100V0H40.000V100ZM40.500,100V0H70.000V100Z' },
+      { kind: 'gap', path: 'M0.000,100V60H10.000V100ZM40.000,100V60H40.500V100Z' },
+      { kind: 'line', path: '' },
+    ]);
+  });
+
+  it('marks what happened at the start of a state', () => {
+    const { shapes } = new StateTimeline(STATES, 100_000, [10_000, 40_500]);
+    expect(shapes.map(({ kind }) => kind)).toEqual(['shade', 'gap', 'line']);
+    expect(shapes[2]?.path).toBe('M10.000,100V0M40.500,100V0');
+  });
+
+  it('tells when it was not good, or else when it was', () => {
+    expect(new StateTimeline(STATES, 100_000).summary).toBe('missing 0:00 to 0:10, 0:40');
+    const good = STATES.filter(({ isGood }) => isGood !== false);
+    expect(new StateTimeline(good, 100_000).summary).toBe('active 0:10 to 0:40, 0:40 to 1:10');
+    expect(new StateTimeline(STATES.slice(4), 100_000).summary).toBe('');
+  });
+
+  it.each([
+    [0, '0:00 to 0:10 missing'],
+    [9.999, '0:00 to 0:10 missing'],
+    [10, '0:10 to 0:40 active'],
+    [40.2, '0:40 missing'],
+    [100, '1:10 to 1:40 does not count'],
+  ])('reads what it was like at second %d', (second, text) => {
+    const reading = new StateTimeline(STATES, 100_000).read(second);
+    expect(`${reading?.title ?? ''} ${reading?.text ?? ''}`).toBe(text);
+    expect(reading?.second).toBe(second);
+  });
+
+  it('goes from the start of a state to the start of the next one', () => {
+    const timeline = new StateTimeline(STATES, 100_000);
+    expect([timeline.goOn(5, 1), timeline.goOn(10, 1), timeline.goOn(80, -1)]).toEqual([
+      10, 40, 40.5,
+    ]);
+    expect([timeline.goOn(5, -1), timeline.goOn(70, 1)]).toEqual([undefined, undefined]);
   });
 });

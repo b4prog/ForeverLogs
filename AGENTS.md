@@ -55,6 +55,18 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - A boss that no log has confirmed yet has `isFromGuides`, and neither areas nor phases. As soon as a local log has the boss, `make check-logs` mentions that. Then correct the IDs that this log has. A short try is not enough for more. Only when the logs have most of its mechanics, remove `isFromGuides`, and add the areas and the phases that they confirm.
 - Test the logic with an invented boss, so that a corrected ID never breaks a test.
 
+## Player analysis
+
+- `src/app/player-analysis/` finds what each player did well and what to improve. `classes/` has a file for each class with its specializations. `spec.ts` explains what a specialization has, and `check.ts` what a check can look at. `analyze-player.ts` runs the checks, and `src/app/player-report/` puts their results into words and strips. Like `src/app/combat-log/`, the analysis has to work in Node, so it must not use Angular or the DOM.
+- The file of a class only has data. If a specialization needs something new, add it to `check.ts` in a way that other classes can use too, instead of writing code for a single one.
+- The log has the talents of each player, and the tree with the most points is the specialization. If a tree has two roles, as Feral does, the form that the player fought in tells which one it was.
+- Take what matters for a specialization from a guide for World of Warcraft Forever, not from one for Classic. Write the advice in your own words: what to do, and why if that is not obvious.
+- Each rank of a spell has its own ID, and a buff often has another one than its cast. If the game calls some spells of an ability something else, such as those that share its cooldown, the ability needs `hasOtherNames`.
+- Only rate what the log can tell and what is up to the player. The time without an enemy in reach does not count. What depends on the fight or on the plan of the raid has `isInfo`, which shows the result without a rating.
+- After a change to a specialization, run `make check-logs`. It compares the names of its spells with the local logs, and lists how the results of its players spread. A goal is good if skilled players reach it, and others often do not. If nearly everybody or nearly nobody does, look for a mistake first.
+- A specialization that no log has confirmed yet has `isFromGuides`. As soon as a local log has such a player, `make check-logs` mentions that. Then correct its checks and goals, and remove `isFromGuides` once the results make sense.
+- Test the logic with an invented specialization, so that a corrected ID never breaks a test.
+
 ## Spell icons
 
 - `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs to it.

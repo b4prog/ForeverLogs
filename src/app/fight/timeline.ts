@@ -17,8 +17,11 @@ export interface Timeline {
 
 /** A part of the drawing. Its path is in a square of 100 by 100, which the strip stretches. */
 export interface Shape {
-  /** An area that has the color of the strip, a lighter one, or lines. */
-  kind: 'area' | 'shade' | 'line';
+  /**
+   * An area that has the color of the strip, a lighter one, or lines. The last two are for what was not as it should
+   * be: a low area or low lines, which can have a color of their own.
+   */
+  kind: 'area' | 'shade' | 'line' | 'gap' | 'undone';
   path: string;
 }
 
@@ -47,11 +50,25 @@ export interface Mark {
   spellId?: number;
 }
 
+/** A part of the fight in which something did not change, such as that a buff was missing. */
+export interface State {
+  /** In milliseconds after the pull. */
+  from: number;
+  to: number;
+  /** Whether it was as it should be. Missing for what does not matter. */
+  isGood?: boolean;
+  /** Tells what it was like, such as `missing`. */
+  text: string;
+}
+
 /** In percent of the height. A single one is still easy to see where there can be many. */
 const MIN_HEIGHT = 30;
 
 /** In percent of the height. What was not done is lower than the rest, but still easy to see. */
 const UNDONE_HEIGHT = 50;
+
+/** In percent of the height. It is lower than what was good, so that the color alone does not tell them apart. */
+const GAP_HEIGHT = 40;
 
 /** In percent of the height. The time that something took is lower than its end. */
 const SHADE_HEIGHT = 50;
@@ -91,11 +108,8 @@ export class CountTimeline implements Timeline {
     return period && period.from / 1000;
   }
 
-  /** Finds the period that has a second of the fight. The last one also has the very end. */
   private findPosition(second: number): number {
-    const time = Math.round(1000 * second);
-    const position = this.counts.periods.findIndex(({ to }) => time < to);
-    return position < 0 ? this.counts.periods.length - 1 : position;
+    return findPosition(this.counts.periods, second);
   }
 
   private nameUnit({ count }: Period): string {
@@ -110,18 +124,21 @@ export class MarkTimeline implements Timeline {
   readonly summary: string;
   private readonly marks: readonly Mark[];
   private readonly undone: string;
+  private readonly done: string;
   /** Without those that several marks have. */
   private readonly times: readonly number[];
 
-  /** The marks are in the order of time. The other text tells that one was not done. */
-  constructor(marks: readonly Mark[], undone: string, duration: number) {
+  /** The marks are in the order of time. The other texts tell that one was not done, or that it was. */
+  constructor(marks: readonly Mark[], undone: string, duration: number, done = '') {
     this.marks = marks;
     this.undone = undone;
+    this.done = done;
     this.duration = duration;
     this.times = [...new Set(marks.map(({ time }) => time))];
     this.shapes = [
       { kind: 'shade', path: marks.map((mark) => drawShade(mark, duration)).join('') },
-      { kind: 'line', path: marks.map((mark) => drawLine(mark, duration)).join('') },
+      { kind: 'line', path: drawLines(marks, true, duration) },
+      { kind: 'undone', path: drawLines(marks, false, duration) },
     ];
     this.summary = listTimes(
       marks.map((mark) => this.addState(formatTime(mark.time / 1000), mark, ' ')),
@@ -155,8 +172,56 @@ export class MarkTimeline implements Timeline {
   }
 
   private addState(text: string, { isDone }: Mark, separator: string): string {
-    const parts = isDone ? [text] : [text, this.undone];
-    return parts.filter((part) => part).join(separator);
+    const state = isDone ? this.done : this.undone;
+    return [text, state].filter((part) => part).join(separator);
+  }
+}
+
+/** Shows when something was as it should be, and when it was not. */
+export class StateTimeline implements Timeline {
+  readonly duration: number;
+  readonly shapes: readonly Shape[];
+  readonly summary: string;
+  private readonly states: readonly State[];
+
+  /**
+   * The states are in the order of time, and cover the whole fight. If something happened at their start, such as a
+   * cast, a line marks each of these times, in milliseconds.
+   */
+  constructor(states: readonly State[], duration: number, starts: readonly number[] = []) {
+    this.states = states;
+    this.duration = duration;
+    const draw = (isGood: boolean, height: number) =>
+      states
+        .filter((state) => state.isGood === isGood)
+        .map((state) => drawBlock(state, height, duration))
+        .join('');
+    this.shapes = [
+      { kind: starts.length > 0 ? 'shade' : 'area', path: draw(true, 100) },
+      { kind: 'gap', path: draw(false, GAP_HEIGHT) },
+      { kind: 'line', path: starts.map((time) => drawLine(time, 100, duration)).join('') },
+    ];
+    const bad = states.filter(({ isGood }) => isGood === false);
+    const told = bad.length > 0 ? bad : states.filter(({ isGood }) => isGood);
+    this.summary = [told[0]?.text, listTimes(told.map(formatState))]
+      .filter((text) => text)
+      .join(' ');
+  }
+
+  /** Such as `0:32 to 1:10 missing`. */
+  read(second: number): Reading | undefined {
+    const state = this.states[this.findPosition(second)];
+    return state && { title: formatState(state), text: state.text, second };
+  }
+
+  /** Goes to the start of a state. */
+  goOn(second: number, step: -1 | 1): number | undefined {
+    const state = this.states[this.findPosition(second) + step];
+    return state && state.from / 1000;
+  }
+
+  private findPosition(second: number): number {
+    return findPosition(this.states, second);
   }
 }
 
@@ -170,14 +235,32 @@ function drawPeriods(periods: readonly Period[], duration: number): string {
 }
 
 function drawShade({ from, time }: Mark, duration: number): string {
-  const top = (100 - SHADE_HEIGHT).toString();
-  return from < time
-    ? `M${toPlace(from, duration)},100V${top}H${toPlace(time, duration)}V100Z`
-    : '';
+  return from < time ? drawBlock({ from, to: time }, SHADE_HEIGHT, duration) : '';
 }
 
-function drawLine({ time, isDone }: Mark, duration: number): string {
-  return `M${toPlace(time, duration)},100V${isDone ? '0' : (100 - UNDONE_HEIGHT).toString()}`;
+/** Draws those that were done, or those that were not. */
+function drawLines(marks: readonly Mark[], areDone: boolean, duration: number): string {
+  return marks
+    .filter(({ isDone }) => isDone === areDone)
+    .map(({ time }) => drawLine(time, areDone ? 100 : UNDONE_HEIGHT, duration))
+    .join('');
+}
+
+/** The height is in percent. */
+function drawLine(time: number, height: number, duration: number): string {
+  return `M${toPlace(time, duration)},100V${(100 - height).toString()}`;
+}
+
+/** The height is in percent. */
+function drawBlock({ from, to }: Pick<Period, 'from' | 'to'>, height: number, duration: number) {
+  return `${drawLine(from, height, duration)}H${toPlace(to, duration)}V100Z`;
+}
+
+/** Finds the period that has a second of the fight. The last one also has the very end. */
+function findPosition(periods: readonly Pick<Period, 'to'>[], second: number): number {
+  const time = Math.round(1000 * second);
+  const position = periods.findIndex(({ to }) => time < to);
+  return position < 0 ? periods.length - 1 : position;
 }
 
 function toPlace(time: number, duration: number): string {
@@ -206,6 +289,12 @@ function listTimes(times: readonly string[]): string {
   return rest > 0 ? `${names} and ${others}` : names;
 }
 
-function formatPeriod({ from, to }: Period): string {
+function formatPeriod({ from, to }: Pick<Period, 'from' | 'to'>): string {
   return `${formatTime(from / 1000)} to ${formatTime(to / 1000)}`;
+}
+
+/** Tells the time only once if the state did not even last a second. */
+function formatState(state: State): string {
+  const [from, to] = [formatTime(state.from / 1000), formatTime(state.to / 1000)];
+  return from === to ? from : formatPeriod(state);
 }

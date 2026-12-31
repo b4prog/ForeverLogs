@@ -6,9 +6,11 @@ import {
   HUNTER,
   InventedFight,
   PALADIN,
+  type Player,
   PRIEST,
   ROGUE,
   SHAMAN,
+  spell,
   TANK,
   WARLOCK,
   writeFile,
@@ -34,6 +36,18 @@ const TAIL_SWEEP = '15847,"Tail Sweep",1';
 const CLEAVE = '19983,"Cleave",1';
 const ERUPTION = '17731,"Eruption",4';
 
+/** The picture of the player analysis shows this one, who renews two of the debuffs too late. */
+const LATE_WARLOCK: Player = {
+  ...WARLOCK,
+  spells: [
+    spell('1311680,"Curse of the Elements",32', 0, 0, { lasts: 300 }),
+    spell('11713,"Bane of Agony",32', 0, 1040, { lasts: 24 }),
+    spell('25311,"Corruption",32', 0, 820, { lasts: 18, delay: 3 }),
+    spell('18881,"Siphon Life",32', 0, 450, { lasts: 30, delay: 17 }),
+    spell('25307,"Shadow Bolt",32', 2.5, 930),
+  ],
+};
+
 class OnyxiaFight extends InventedFight {
   constructor() {
     super(
@@ -45,7 +59,7 @@ class OnyxiaFight extends InventedFight {
         [PALADIN, [17, 16]],
         [PRIEST, [3, -29]],
         [FROST_MAGE, [12, -24]],
-        [WARLOCK, [-6, -33]],
+        [LATE_WARLOCK, [-6, -33]],
         [HUNTER, [2, 33]],
         [DRUID, [14, 27]],
         [SHAMAN, [-8, 9]],

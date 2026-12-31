@@ -1,8 +1,8 @@
 // Reads the combat logs of a folder with the code of the site, and lists the tries that it finds, with
 // the damage, the healing and the deaths of the raid. Fails if it cannot read a line, if a fight misses
 // something or changes when the site stores it, if the replay of a fight shows something else than the
-// log, if a raid was not on the floor of its room, if a mechanic of a boss has another name or size, or if
-// it is too slow. Run it with `make check-logs`.
+// log, if a raid was not on the floor of its room, if a mechanic of a boss has another name or size, if a spell
+// of a specialization has another name, or if it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import process from 'node:process';
 import { findLogs } from './find-fights.mjs';
 import { MechanicsCheck } from './mechanics-check.mjs';
 import './run-typescript.mjs';
+import { SpecsCheck } from './specs-check.mjs';
 
 /** If TypeScript cannot keep below this, the reader needs a faster language. */
 const MAX_SECONDS_PER_100_MB = 3;
@@ -53,7 +54,7 @@ const reader = new LogReader();
 const problems = new Map();
 /** How many positions the players had in each room that the site knows, and how many are on its floor. */
 const rooms = new Map();
-const mechanics = new MechanicsCheck();
+const [mechanics, specs] = [new MechanicsCheck(), new SpecsCheck()];
 let lines = 0;
 let megabytes = 0;
 let storedMegabytes = 0;
@@ -87,9 +88,11 @@ for (const [name, { all, onFloor }] of rooms) {
     problems.set(`Positions that are not on the floor of the room of ${name}`, all - onFloor);
   }
 }
-mechanics.describe().forEach((line) => console.log(line));
-for (const [problem, count] of mechanics.findProblems()) {
-  problems.set(problem, count);
+for (const check of [mechanics, specs]) {
+  check.describe().forEach((line) => console.log(line));
+  for (const [problem, count] of check.findProblems()) {
+    problems.set(problem, count);
+  }
 }
 for (const [type, count] of reader.unreadLines) {
   problems.set(`Lines that cannot be read, of type ${type || 'unknown'}`, count);
@@ -124,6 +127,7 @@ async function report(found) {
   findProblems(fight).forEach(count);
   visitRoom(fight);
   mechanics.add(fight);
+  specs.add(fight);
   const stored = await packFight(found);
   storedMegabytes += stored.byteLength / 1_000_000;
   if (toText(await unpackFight(stored)) !== toText(fight)) {

@@ -169,6 +169,7 @@ describe('FightPage', () => {
       'Interrupts',
       'Dispels',
       'Deaths',
+      'Player analysis',
       'Replay',
       'Heatmap',
     ]);
@@ -194,6 +195,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Deaths']);
     expect(page.heading()).toBe('Deaths');
     expect(page.title()).toBe('Frost Warden, try 2, deaths - ForeverLogs');
+    await page.follow('Player analysis');
+    expect(page.query()).toBe('?show=players');
+    expect(page.current()).toEqual(['Player analysis']);
+    expect(page.heading()).toBe('Player analysis');
+    expect(page.title()).toBe('Frost Warden, try 2, player analysis - ForeverLogs');
     await page.follow('Replay');
     expect(page.query()).toBe('?show=replay');
     expect(page.current()).toEqual(['Replay']);
@@ -221,6 +227,8 @@ describe('FightPage', () => {
     await page.follow('Deaths');
     expect(page.query()).toBe(`?${player}&show=deaths`);
     await page.change(`?${player}&show=deaths&death=0&death=2`);
+    await page.follow('Player analysis');
+    expect(page.query()).toBe(`?${player}&show=players`);
     await page.follow('Replay');
     expect(page.query()).toBe(`?${player}&show=replay`);
     await page.change(`?${player}&show=replay&at=12.5`);

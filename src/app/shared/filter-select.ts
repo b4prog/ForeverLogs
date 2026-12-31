@@ -12,7 +12,9 @@ export interface FilterOption {
     <label>
       {{ label() }}
       <select #select (change)="chosen.emit(select.value || undefined)">
-        <option value="">{{ usual() }}</option>
+        @if (usual(); as usual) {
+          <option value="">{{ usual }}</option>
+        }
         @for (option of options(); track option.id) {
           <option [value]="option.id" [selected]="option.id === selected()">
             {{ option.name }}
@@ -45,8 +47,8 @@ export interface FilterOption {
 })
 export class FilterSelect {
   readonly label = input.required<string>();
-  /** The name of the option that stands for no choice, such as `All players`. */
-  readonly usual = input.required<string>();
+  /** The name of the option that stands for no choice, such as `All players`. Missing if there has to be one. */
+  readonly usual = input<string>();
   readonly options = input.required<readonly FilterOption[]>();
   /** The ID of an option. Missing for the usual one. */
   readonly selected = input<string>();

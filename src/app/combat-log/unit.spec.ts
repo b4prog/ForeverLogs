@@ -6,6 +6,7 @@ import {
   isPet,
   isPlayer,
   isRaidMember,
+  isRecorder,
 } from './unit';
 
 // Every name and every identifier of a player or a creature in this file is invented.
@@ -26,13 +27,21 @@ describe('unit', () => {
   });
 
   it.each([
-    ['the player who records', 'Player-5001-0A1B2C3D', 0x511, true],
-    ['a player of the same party', 'Player-5001-0A1B2C3D', 0x512, true],
-    ['a player of another party', 'Player-5001-0A1B2C3D', 0x514, true],
-    ['a player who is not in the raid', 'Player-5001-0A1B2C3D', 0x518, false],
-    ['a pet of the raid', 'Pet-0-5001-3052-41-165001-0100000001', 0x1114, false],
-  ])('tells whether %s is in the raid', (_, guid, flags, expected) => {
-    expect(isRaidMember({ guid, name: '', flags, raidFlags: 0 })).toBe(expected);
+    ['the player who records', 'Player-5001-0A1B2C3D', 0x511, true, true],
+    ['a player of the same party', 'Player-5001-0A1B2C3D', 0x512, true, false],
+    ['a player of another party', 'Player-5001-0A1B2C3D', 0x514, true, false],
+    ['a player who is not in the raid', 'Player-5001-0A1B2C3D', 0x518, false, false],
+    ['a pet of the raid', 'Pet-0-5001-3052-41-165001-0100000001', 0x1114, false, false],
+    [
+      'the pet of the player who records',
+      'Pet-0-5001-3052-41-165001-0100000001',
+      0x1111,
+      false,
+      false,
+    ],
+  ])('tells whether %s is in the raid, and records it', (_, guid, flags, inRaid, records) => {
+    const unit = { guid, name: '', flags, raidFlags: 0 };
+    expect([isRaidMember(unit), isRecorder(unit)]).toEqual([inRaid, records]);
   });
 
   it.each([
