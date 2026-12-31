@@ -27,7 +27,8 @@ export class SpecsCheck {
   add(fight) {
     // The names in this repository are in English, and the log tells its language with the name of the boss.
     if (fight.name === KNOWN_BOSSES.get(fight.encounterId)?.name) {
-      const spells = fight.events.flatMap(({ spell }) => spell ?? []);
+      // Players drink flasks and elixirs before the pull, so the events of the fight can miss them.
+      const spells = [...fight.auras, ...fight.events].flatMap(({ spell }) => spell ?? []);
       spells.forEach(({ id, name }) => addTo(this.#names, id, name));
     }
     this.#analyze(new FightRecord(fight));
