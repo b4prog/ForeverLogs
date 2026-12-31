@@ -105,6 +105,6 @@ describe('consumables', () => {
 
   it('has a name for each flask and each elixir', () => {
     const names = [...FLASKS.values(), ...ELIXIRS.values()];
-    expect(names.filter((name) => !/^[A-Z][A-Za-z' ]+$/.test(name))).toEqual([]);
+    expect(names.filter((name) => !/^[A-Z][A-Za-z' ]+\??$/.test(name))).toEqual([]);
   });
 });

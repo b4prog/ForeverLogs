@@ -103,6 +103,19 @@ describe('checkPotions', () => {
     expect(finding?.spells?.map(({ id }) => id)).toEqual([potion, otherPotion]);
   });
 
+  it('also counts one from before the pull whose effect was still there', () => {
+    const before = after(20, aura('REMOVED', mage, mage, potion));
+    const finding = check('potions')(before);
+    expect(finding).toMatchObject({ done: 1, rating: 'good', moments: [{ time: 0 }] });
+    const both = check('potions')(before, use(30, mage, potion));
+    expect(both?.moments?.map(({ time }) => time / 1000)).toEqual([0, 30]);
+  });
+
+  it('counts one from the fight once, although it also has an effect', () => {
+    const finding = check('potions')(use(10, mage, potion), drink(potion, 10));
+    expect(finding).toMatchObject({ done: 1, moments: [{ time: 10_000 }] });
+  });
+
   it('only finds it fair if there is none', () => {
     expect(check('potions')()).toMatchObject({ done: 0, moments: [], rating: 'fair' });
   });

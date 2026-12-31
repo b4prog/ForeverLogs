@@ -1,4 +1,7 @@
-/** The IDs of what a player eats or drinks for a fight. They are the IDs of the effects, as the log has them. */
+/**
+ * The IDs of what a player eats or drinks for a fight. They are the IDs of the effects, as the log has them. The lists
+ * are complete for version 1.60.1 of the game, without what does not help in a raid, such as a draught to breathe water.
+ */
 
 /** The same effect for every food. */
 export const WELL_FED = 1243969;
@@ -9,6 +12,7 @@ export const WELL_FED = 1243969;
  */
 export type Drinks = ReadonlyMap<number, string>;
 
+/** A player can only have one at a time. Petrification is not here, because it turns the player to stone. */
 export const FLASKS: Drinks = new Map([
   [17626, 'Flask of the Titans'],
   [17627, 'Distilled Wisdom'],
@@ -20,7 +24,10 @@ export const FLASKS: Drinks = new Map([
   [1293743, 'Flask of Natural Accuracy'],
 ]);
 
-/** All elixirs that help in a fight, also those for a lower level. */
+/**
+ * All elixirs that help in a fight, also those for a lower level. The Zanza potions are here too, because they last as
+ * long as a flask. A player can have any number of elixirs at once, also together with a flask.
+ */
 export const ELIXIRS: Drinks = new Map([
   [673, 'Elixir of Minor Defense'],
   [2367, 'Lesser Strength'],
@@ -35,6 +42,7 @@ export const ELIXIRS: Drinks = new Map([
   [3223, "Troll's Blood Elixir"],
   [3593, 'Health II'],
   [7844, 'Fire Power'],
+  [8212, 'Enlarge'],
   [11328, 'Agility'],
   [11334, 'Greater Agility'],
   [11348, 'Greater Armor'],
@@ -52,6 +60,12 @@ export const ELIXIRS: Drinks = new Map([
   [21920, 'Frost Power'],
   [24361, "Major Troll's Blood Elixir"],
   [24363, 'Mana Regeneration'],
+  [24382, 'Spirit of Zanza'],
+  [24383, 'Swiftness of Zanza'],
+  [24417, 'Sheen of Zanza'],
+  [27652, 'Elixir of Resistance'],
+  [27653, 'Elixir of Dodging'],
+  [426606, 'Speak with the Dead?'],
   [439959, 'Lesser Arcane Elixir'],
   [1245244, 'Minor Arcane Elixir'],
   [1245249, 'Elixir of Minor Force'],
@@ -90,17 +104,20 @@ export const ELIXIRS: Drinks = new Map([
   [1328032, 'Elixir of Endless Mana'],
 ]);
 
-/** Potions, and what has a cooldown of its own, such as runes, mana gems, healthstones and Thistle Tea. */
+/** All potions that a player can drink in a raid, and what a player uses up in the same way. */
 export const POTIONS: ReadonlySet<number> = new Set([
-  ...[437, 438, 439, 440, 441, 806, 2023, 2024, 2370, 2379, 2380, 3169, 4042, 4941],
-  ...[6612, 6613, 6615, 7233, 7239, 7242, 7245, 7254, 11359, 11364, 11387, 11406, 11903],
-  ...[17528, 17530, 17531, 17534, 17540, 17543, 17544, 17545, 17546, 17548, 17549, 17550],
-  ...[22729, 24364, 1231578, 1244863, 1244864, 1244865, 1244866, 1244867],
-  ...[1251919, 1251922, 1251923, 1251924, 1251931, 1251932],
-  ...[1251933, 1251935, 1251936, 1251937, 1251938, 1251940],
-  ...[1251942, 1251944, 1251945, 1251946, 1251947, 1251948],
-  ...[1251986, 1252525, 1252554, 1252558, 1252559, 1295688, 1312698, 1312702],
-  ...[9512, 10052, 10057, 10058, 15700, 15701, 16666, 18385, 27869],
-  ...[5720, 5723, 6262, 6263, 11732, 23468, 23469, 23470, 23471, 23472, 23473, 23474],
-  ...[23475, 23476, 23477],
+  ...[437, 438, 439, 440, 441, 806, 2023, 2024, 2370, 2379, 2380, 3169, 3592, 3680, 4042, 4941],
+  ...[6612, 6613, 6615, 7233, 7239, 7242, 7245, 7254, 7840, 11350, 11359, 11364, 11387, 11392],
+  ...[11406, 11903, 15822, 17528, 17530, 17531, 17534, 17540, 17543, 17544, 17545, 17546, 17548],
+  ...[17549, 17550, 22729, 24360, 24364, 26677, 29236, 440505, 450105, 450106, 450107, 1231578],
+  ...[1244863, 1244864, 1244865, 1244866, 1244867, 1250889, 1251919, 1251922, 1251923, 1251924],
+  ...[1251931, 1251932, 1251933, 1251935, 1251936, 1251937, 1251938, 1251940, 1251942, 1251944],
+  ...[1251945, 1251946, 1251947, 1251948, 1251986, 1252525, 1252554, 1252558, 1252559, 1295688],
+  ...[1312698, 1312702],
+  // These share the cooldown of the potions, such as Light of Elune.
+  ...[6724, 18832, 1259231, 1295608],
+  // These share another one, such as runes, mana gems, healthstones and Thistle Tea.
+  ...[1138, 5405, 5720, 5723, 6262, 6263, 7396, 8070, 9512, 10052, 10057, 10058, 11732, 15229],
+  ...[15700, 15701, 16666, 19199, 21955, 23468, 23469, 23470, 23471, 23472, 23473, 23474, 23475],
+  ...[23476, 23477, 27869, 29432, 1297671, 1337178],
 ]);

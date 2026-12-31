@@ -42,8 +42,10 @@ function checkDrinks({ raid, guid, auras }: PlayerRecord, drinks: Drinks): Resul
   return listed || spells.length > 0 ? { value: Math.min(1, spells.length), spells } : undefined;
 }
 
-export function checkPotions({ casts }: PlayerRecord): Result {
-  const moments = casts
+/** A potion from before the pull counts if its effect was still there, such as one against demons. */
+export function checkPotions({ casts, auras }: PlayerRecord): Result {
+  const before = auras.filter(({ from }) => from === 0).map(({ spell }) => ({ time: 0, spell }));
+  const moments = [...before, ...casts]
     .filter(({ spell }) => POTIONS.has(spell.id))
     .map(({ time, spell }): Moment => ({ time, from: time, isGood: true, spell }));
   return {
