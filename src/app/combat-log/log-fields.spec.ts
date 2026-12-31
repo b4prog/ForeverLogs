@@ -39,6 +39,26 @@ describe('LogFields', () => {
     expect(fields.number()).toBe(8);
   });
 
+  it('reads a group, which can contain others', () => {
+    const fields = new LogFields('(1,(2,()),3),(),4');
+    const group = fields.group();
+    expect(group.number()).toBe(1);
+    expect(group.group().number()).toBe(2);
+    expect(group.number()).toBe(3);
+    expect(group.isAtEnd).toBe(true);
+    expect(fields.group().isAtEnd).toBe(true);
+    expect(fields.number()).toBe(4);
+  });
+
+  it('reads several numbers in one field', () => {
+    const fields = new LogFields('3|4,-1|0x10|2.5,7');
+    expect([fields.numbers(), fields.numbers(), fields.numbers()]).toEqual([
+      [3, 4],
+      [-1, 16, 2.5],
+      [7],
+    ]);
+  });
+
   it('tells how the next field starts, without reading it', () => {
     const fields = new LogFields('133,Player-1');
     expect(fields.peek()).toBe('1');
@@ -56,6 +76,14 @@ describe('LogFields', () => {
 
   it.each(['0', '(6,7)', '[6,7', '[6,7]8'])('refuses %s as a list', (field) => {
     expect(() => new LogFields(`${field},1`).list()).toThrow(LogFormatError);
+  });
+
+  it.each(['0', '[6,7]', '(6,7', '(6,(7)', '(6,7)8'])('refuses %s as a group', (field) => {
+    expect(() => new LogFields(`${field},1`).group()).toThrow(LogFormatError);
+  });
+
+  it.each(['nil', '', '3|', '|3', '3|nil'])('refuses "%s" as several numbers', (field) => {
+    expect(() => new LogFields(`${field},1`).numbers()).toThrow(LogFormatError);
   });
 
   it('refuses an unknown flag', () => {

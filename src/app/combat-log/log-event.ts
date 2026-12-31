@@ -62,6 +62,8 @@ export interface UnitState {
   power: number;
   /** This is 0 for a unit without a resource, such as most creatures. */
   maxPower: number;
+  /** How many combo points a cast used. Missing if it used none. */
+  comboPoints?: number;
   /** In yards. It grows to the north. */
   x: number;
   /** In yards. It grows to the west. */
@@ -427,6 +429,24 @@ export interface InstakillEvent extends SpellEvent, Death {
   type: 'SPELL_INSTAKILL';
 }
 
+/** A talent of a player, in one of the three trees of the class. */
+export interface Talent {
+  /** Its place in the trees. */
+  nodeId: number;
+  /** How many points the player has in it. */
+  rank: number;
+}
+
+/** What a player wears in a slot. */
+export interface GearItem {
+  itemId: number;
+  itemLevel: number;
+  /** The ID of the enchantment that stays on the item. Missing if it has none. */
+  enchantId?: number;
+  /** The ID of one that ends after a while, such as an oil or a poison. Missing if it has none. */
+  temporaryEnchantId?: number;
+}
+
 /** A player at the start of an encounter. */
 export interface CombatantInfoEvent extends TimedEvent {
   kind: 'combatantInfo';
@@ -434,6 +454,14 @@ export interface CombatantInfoEvent extends TimedEvent {
   playerGuid: string;
   /** Tells the class of the player: this game has a single specialization for each class. */
   specializationId: number;
+  /** Only those with a point in them. */
+  talents: Talent[];
+  /**
+   * By slot: the head, the neck, the shoulders, the shirt, the chest, the waist, the legs, the feet, the wrists,
+   * the hands, two fingers, two trinkets, the back, both hands, what is ranged or a relic, and the tabard. There is
+   * nothing for an empty slot.
+   */
+  gear: (GearItem | undefined)[];
   /**
    * Some of the auras that the player already had. Many are missing, even among the raid buffs. The spell
    * 1243969 is there for each player who ate, and no other event ever tells about food.

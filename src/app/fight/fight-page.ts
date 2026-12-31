@@ -18,6 +18,7 @@ import { describeTry, nameTry } from '../library/describe-try';
 import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
 import { numberTries } from '../library/stored-log';
+import { PlayerReports } from '../player-report/player-reports';
 import { ActionMeter } from './action-meter';
 import { ACTION_VIEWS } from './action-view';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
@@ -28,19 +29,22 @@ import { FightMeter } from './fight-meter';
 import { FightRoom, ROOM_VIEWS } from './fight-room';
 import type { MeterChoices } from './meter-choices';
 
+const PLAYERS = { id: 'players', name: 'Player analysis' };
+
 /** What the page can show of a try, in the order of its links. */
 const VIEWS = [
   ...ANALYSES,
   ...AURA_VIEWS,
   ...ACTION_VIEWS,
   { id: 'deaths', name: 'Deaths' },
+  PLAYERS,
   ...ROOM_VIEWS,
 ];
 
 /** Opens a try of a stored log, to analyze it. */
 @Component({
   selector: 'app-fight-page',
-  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, FightRoom, RouterLink],
+  imports: [ActionMeter, AuraMeter, DeathList, FightMeter, FightRoom, PlayerReports, RouterLink],
   template: `
     @if (log(); as log) {
       <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
@@ -72,6 +76,8 @@ const VIEWS = [
               <app-action-meter #meter [fight]="fight.value()" [view]="actionView" />
             } @else if (room(); as room) {
               <app-fight-room [fight]="fight.value()" [log]="room.log" [view]="room.view" />
+            } @else if (view() === players) {
+              <app-player-reports [fight]="fight.value()" />
             } @else {
               <app-death-list [fight]="fight.value()" />
             }
@@ -110,6 +116,7 @@ const VIEWS = [
   `,
 })
 export class FightPage {
+  protected readonly players = PLAYERS;
   protected readonly library = inject(LogLibrary);
   protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;

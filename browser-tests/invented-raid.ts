@@ -9,10 +9,20 @@ import {
   hit,
   meleeLanded,
 } from '../src/app/combat-log/testing/invented-log';
+import { WELL_FED } from '../src/app/player-analysis/consumables';
 import { assertNever } from '../src/app/shared/assert-never';
 
 /** In seconds after the start of the log. */
 const PULL = 730;
+
+/** What everybody wears, by slot: the ID and the level of each item, and its enchantment. The cloak has none. */
+const GEAR = Array.from({ length: 18 }, (_, slot) => [
+  19_000 + slot,
+  66 + (slot % 3),
+  ...(slot === 14 ? [] : [1]),
+]);
+
+const FLASK = '17628,"Supreme Power",1';
 
 /** A place in a room, in yards. As in `UnitState`. */
 export interface Point {
@@ -27,6 +37,10 @@ interface Spell {
   castTime: number;
   /** How much it hurts or heals, more or less. */
   amount: number;
+  /** In seconds. How long it stays on the boss as a debuff, which the player then renews. */
+  lasts: number;
+  /** In seconds. How long the player needs to see that it ended. */
+  delay: number;
 }
 
 export interface Fighter extends Point {
@@ -42,8 +56,10 @@ export interface Player extends Fighter {
   isHealer: boolean;
   /** Has to stand next to an enemy to hurt it. */
   isClose: boolean;
-  /** The player casts these in turn. */
+  /** The player casts these in turn. Those that last come first, but only when they have ended. */
   spells: readonly Spell[];
+  /** The node of each talent, and how many points the player has in it. */
+  talents: readonly (readonly [nodeId: number, rank: number])[];
 }
 
 /** Adds a player with an invented name. A fight tells where the place of the player is. */
@@ -51,6 +67,7 @@ function player(
   name: string,
   specializationId: number,
   maxHealth: number,
+  talents: Player['talents'],
   spells: readonly Spell[],
   {
     isHealer = false,
@@ -65,18 +82,24 @@ function player(
     health: maxHealth,
     maxHealth,
     ...{ x: 0, y: 0 },
-    ...{ specializationId, spells, isHealer, isClose, power },
+    ...{ specializationId, talents, spells, isHealer, isClose, power },
   };
 }
 
-function spell(fields: string, castTime: number, amount: number): Spell {
-  return { fields, castTime, amount };
+export function spell(
+  fields: string,
+  castTime: number,
+  amount: number,
+  { lasts = 0, delay = 0 } = {},
+): Spell {
+  return { fields, castTime, amount, lasts, delay };
 }
 
 export const TANK = player(
   'Bram-Ironfold',
   1491,
   7400,
+  [[105_959, 5]],
   [spell('23925,"Shield Slam",1', 0, 330), spell('11597,"Sunder Armor",1', 0, 90)],
   { isClose: true, power: 'rage' },
 );
@@ -84,17 +107,22 @@ export const ROGUE = player(
   'Pip-Underlane',
   1488,
   4100,
+  [[105_724, 5]],
   [spell('11294,"Sinister Strike",1', 0, 440), spell('31016,"Eviscerate",1', 0, 760)],
   { isClose: true, power: 'energy' },
 );
-export const FIRE_MAGE = player('Odo-Brightember', 1482, 3600, [
-  spell('25306,"Fireball",4', 3, 1040),
-  spell('10199,"Fire Blast",4', 0, 520),
-]);
+export const FIRE_MAGE = player(
+  'Odo-Brightember',
+  1482,
+  3600,
+  [[105_781, 5]],
+  [spell('25306,"Fireball",4', 3, 1040), spell('10199,"Fire Blast",4', 0, 520)],
+);
 export const PALADIN = player(
   'Edric-Stoneward',
   1486,
   4600,
+  [[105_320, 5]],
   [spell('19943,"Flash of Light",2', 1.5, 460), spell('25292,"Holy Light",2', 2.5, 1250)],
   { isHealer: true },
 );
@@ -102,28 +130,56 @@ export const PRIEST = player(
   'Lysa-Candlewick',
   1487,
   3900,
+  [[105_851, 5]],
   [spell('10917,"Flash Heal",2', 1.5, 780), spell('25314,"Greater Heal",2', 3, 1700)],
   { isHealer: true },
 );
-export const FROST_MAGE = player('Ilvara-Dawnwhisper', 1482, 3500, [
-  spell('25304,"Frostbolt",16', 2.5, 890),
-]);
-export const WARLOCK = player('Morthan-Duskweaver', 1490, 4300, [
-  spell('25307,"Shadow Bolt",32', 2.5, 930),
-  spell('11713,"Curse of Agony",32', 0, 260),
-]);
-export const HUNTER = player('Fenna-Longstride', 1485, 4000, [
-  spell('20904,"Aimed Shot",1', 3, 1010),
-  spell('25294,"Multi-Shot",1', 0, 480),
-]);
-export const DRUID = player('Tessa-Fernhollow', 1484, 4200, [
-  spell('25298,"Starfire",64', 3, 960),
-  spell('9835,"Moonfire",64', 0, 310),
-]);
+export const FROST_MAGE = player(
+  'Ilvara-Dawnwhisper',
+  1482,
+  3500,
+  [[105_762, 5]],
+  [spell('25304,"Frostbolt",16', 2.5, 890)],
+);
+export const WARLOCK = player(
+  'Morthan-Duskweaver',
+  1490,
+  4300,
+  [
+    [105_909, 5],
+    [105_910, 5],
+    [105_911, 5],
+    [105_912, 1],
+    [105_913, 5],
+    [105_915, 5],
+    [105_917, 5],
+    [105_919, 4],
+    [105_890, 5],
+    [105_891, 5],
+    [105_893, 1],
+    [105_874, 5],
+  ],
+  [spell('25307,"Shadow Bolt",32', 2.5, 930), spell('11713,"Curse of Agony",32', 0, 260)],
+);
+export const HUNTER = player(
+  'Fenna-Longstride',
+  1485,
+  4000,
+  [[104_997, 5]],
+  [spell('20904,"Aimed Shot",1', 3, 1010), spell('25294,"Multi-Shot",1', 0, 480)],
+);
+export const DRUID = player(
+  'Tessa-Fernhollow',
+  1484,
+  4200,
+  [[104_923, 5]],
+  [spell('25298,"Starfire",64', 3, 960), spell('9835,"Moonfire",64', 0, 310)],
+);
 export const SHAMAN = player(
   'Naro-Tidewhistle',
   1489,
   4400,
+  [[104_740, 5]],
   [spell('17364,"Stormstrike",1', 0, 430), spell('10414,"Earth Shock",8', 0, 510)],
   { isClose: true },
 );
@@ -136,6 +192,8 @@ export abstract class InventedFight {
   protected readonly raid: readonly Player[];
   private readonly lines: string[] = [];
   private readonly agenda: { time: number; act: () => void }[] = [];
+  /** When a player wants to cast something again that lasts, in seconds after the pull. */
+  private readonly renewals = new Map<Spell, number>();
   private seed = 193;
 
   /** Heals the raid from an earlier fight. The places are seen from the boss. */
@@ -150,8 +208,11 @@ export abstract class InventedFight {
   /** The encounter has its ID, its name, its difficulty and the size of its raid, as in the log. */
   write(encounter: string, mapId: number): string[] {
     this.log(`ENCOUNTER_START,${encounter},${mapId.toString()}`);
-    for (const { unit, specializationId } of this.raid) {
-      this.log(combatantInfo(guidOf(unit), specializationId));
+    for (const { unit, specializationId, talents } of this.raid) {
+      const guid = guidOf(unit);
+      const equipment = { talents, gear: GEAR };
+      this.log(combatantInfo(guid, specializationId, [WELL_FED], guid, equipment));
+      this.log(changeAura('APPLIED', unit, unit, FLASK, 'BUFF'));
     }
     for (const member of this.raid) {
       this.later(this.random(0.3, 1.8), () => {
@@ -260,8 +321,15 @@ export abstract class InventedFight {
     }
   }
 
+  /** What the player casts next: a debuff that is no longer there, or one of the other spells. */
+  private choose({ spells }: Player, count: number): Spell | undefined {
+    const others = spells.filter(({ lasts }) => lasts === 0);
+    const ended = spells.find((one) => one.lasts > 0 && (this.renewals.get(one) ?? 0) <= this.now);
+    return ended ?? others[count % others.length];
+  }
+
   private castNext(caster: Player, count: number): void {
-    const next = caster.spells[count % caster.spells.length];
+    const next = this.choose(caster, count);
     if (caster.health === 0 || !next) {
       return;
     }
@@ -282,12 +350,16 @@ export abstract class InventedFight {
     });
   }
 
-  private finish(caster: Player, { fields, amount }: Spell): void {
+  private finish(caster: Player, spell: Spell): void {
     if (caster.health === 0) {
       return;
     }
+    const { fields, amount, lasts } = spell;
     const target = caster.isHealer ? this.findMostHurt() : this.boss;
     this.log(cast(caster.unit, this.stateOf(caster), { spell: fields, target: target.unit }));
+    if (lasts > 0) {
+      this.leaveDebuff(caster, spell);
+    }
     const critical = this.random(0, 1) < 0.22;
     const value = Math.round(amount * this.random(0.85, 1.15) * (critical ? 1.6 : 1));
     if (caster.isHealer) {
@@ -302,6 +374,15 @@ export abstract class InventedFight {
     }
   }
 
+  private leaveDebuff({ unit }: Player, spell: Spell): void {
+    const { fields, lasts, delay } = spell;
+    this.log(changeAura('APPLIED', unit, this.boss.unit, fields));
+    this.later(lasts, () => {
+      this.log(changeAura('REMOVED', unit, this.boss.unit, fields));
+    });
+    this.renewals.set(spell, this.now + lasts + delay);
+  }
+
   /** The one who needs a heal the most. */
   private findMostHurt(): Player {
     const alive = this.raid.filter(({ health }) => health > 0);
@@ -309,6 +390,16 @@ export abstract class InventedFight {
       other.health / other.maxHealth < one.health / one.maxHealth ? other : one,
     );
   }
+}
+
+export function changeAura(
+  change: string,
+  source: string,
+  target: string,
+  fields: string,
+  type = 'DEBUFF',
+): string {
+  return `SPELL_AURA_${change},${source},${target},${fields},${type}`;
 }
 
 export function guidOf(unit: string): string {

@@ -48,19 +48,13 @@ export class LogFields {
 
   /** A number, either decimal or hexadecimal. */
   number(): number {
-    const field = this.next();
-    // A blank field would count as 0.
-    const value = field.trim() === '' ? NaN : Number(field);
-    if (!Number.isFinite(value)) {
-      throw new LogFormatError(`Expected a number instead of ${field}`);
-    }
-    return value;
+    return parseNumber(this.next());
   }
 
-  /** The first one of several numbers, such as `3` for `3|4`. Most fields only have one. */
-  firstNumber(): number {
-    const [first = ''] = this.next().split('|', 1);
-    return new LogFields(first).number();
+  /** Several numbers, such as `3|4`. Most fields only have one. */
+  numbers(): [number, ...number[]] {
+    const [first = '', ...others] = this.next().split('|');
+    return [parseNumber(first), ...others.map(parseNumber)];
   }
 
   /** A text in quotation marks. It can contain more of them, as the names of some creatures do. */
@@ -85,6 +79,11 @@ export class LogFields {
   /** The fields of a list, which is in brackets. */
   list(): LogFields {
     return new LogFields(this.inside('[', ']'));
+  }
+
+  /** The fields of a group, which is in parentheses. */
+  group(): LogFields {
+    return new LogFields(this.inside('(', ')'));
   }
 
   /** Checks that every field was read. A field that nobody expects means that the format changed. */
@@ -117,10 +116,37 @@ export class LogFields {
     if (closing === undefined) {
       return this.position;
     }
-    const end = this.line.indexOf(closing, this.position + 1);
+    const end =
+      closing === ')' ? this.findGroupEnd() : this.line.indexOf(closing, this.position + 1);
     if (end === -1) {
       throw new LogFormatError(`Expected a closing ${closing}`);
     }
     return end;
   }
+
+  /** Where the group ends that starts here. Unlike a text or a list, it can contain others. */
+  private findGroupEnd(): number {
+    let depth = 0;
+    for (let position = this.position; position < this.line.length; position++) {
+      const character = this.line.charAt(position);
+      if (character === '(') {
+        depth++;
+      } else if (character === ')') {
+        depth--;
+      }
+      if (depth === 0) {
+        return position;
+      }
+    }
+    return -1;
+  }
+}
+
+function parseNumber(field: string): number {
+  // A blank field would count as 0.
+  const value = field.trim() === '' ? NaN : Number(field);
+  if (!Number.isFinite(value)) {
+    throw new LogFormatError(`Expected a number instead of ${field}`);
+  }
+  return value;
 }

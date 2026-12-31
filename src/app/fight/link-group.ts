@@ -1,17 +1,21 @@
 import { Component, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
+import { ClassIcon } from '../class-icon/class-icon';
+import type { PlayerClass } from '../combat-log/fight';
 
 export interface LinkOption {
   id: string;
   name: string;
   /** What the link changes in the address of the page. */
   choices: Params;
+  /** Gives the link its icon. Missing if it stands for no player, or if the site does not know the class. */
+  playerClass?: PlayerClass;
 }
 
 /** Lets the visitor choose one of a few things that the page can show, such as what the rows of a table are. */
 @Component({
   selector: 'app-link-group',
-  imports: [RouterLink],
+  imports: [ClassIcon, RouterLink],
   host: { role: 'group', '[attr.aria-label]': 'label()' },
   template: `
     <span aria-hidden="true">{{ label() }}</span>
@@ -22,8 +26,14 @@ export interface LinkOption {
         queryParamsHandling="merge"
         scroll="manual"
         [attr.aria-current]="option.id === current() || null"
-        >{{ option.name }}</a
       >
+        @if (option.playerClass; as playerClass) {
+          <app-class-icon [playerClass]="playerClass" />
+          {{ option.name }}<span class="visually-hidden">, {{ playerClass }}</span>
+        } @else {
+          {{ option.name }}
+        }
+      </a>
     }
   `,
   styles: `
@@ -33,7 +43,9 @@ export interface LinkOption {
       gap: 0.25rem;
       align-items: center;
     }
-    span {
+    /* Several groups below each other can line up. */
+    :host > span {
+      min-width: var(--label-width, 0);
       margin-right: 0.5rem;
       font-weight: 700;
     }
@@ -49,6 +61,7 @@ export interface LinkOption {
     a[aria-current] {
       background: var(--text);
       color: var(--page);
+      text-decoration: none;
     }
     /* This high contrast mode removes the background that marks the choice. */
     @media (forced-colors: active) {
@@ -57,7 +70,7 @@ export interface LinkOption {
       }
     }
     @media (max-width: 26rem) {
-      span {
+      :host > span {
         width: 100%;
       }
     }

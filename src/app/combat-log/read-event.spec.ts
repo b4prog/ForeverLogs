@@ -35,6 +35,8 @@ const mageState = {
   powerType: 3,
   power: 1,
   maxPower: 100,
+  // What the cast cost of the other power.
+  comboPoints: 5,
   x: 1210.25,
   y: -310.5,
   facing: 3.1416,
@@ -311,6 +313,13 @@ describe('readEvent', () => {
       expect(read(`SPELL_CAST_SUCCESS,${MAGE},${NOBODY},${end}`)).toEqual(cast);
     });
 
+    it('does not take what a cast costs of another power for combo points', () => {
+      const state = MAGE_STATE.replace('3|4', '3|0');
+      expect(read(`SPELL_CAST_SUCCESS,${MAGE},${NOBODY},${FROSTBOLT},${state}`)).toMatchObject({
+        state: { power: 1, comboPoints: undefined },
+      });
+    });
+
     it('reads SPELL_CAST_FAILED', () => {
       const fields = `SPELL_CAST_FAILED,${MAGE},${NOBODY},${FROSTBOLT},"Not enough mana, yet"`;
       expect(read(fields)).toEqual({
@@ -453,7 +462,8 @@ describe('readEvent', () => {
     it('reads COMBATANT_INFO', () => {
       const statistics = Array.from({ length: 21 }, (_, index) => index + 100).join();
       const talents = '[(104955,129615,1),(104922,129582,5)]';
-      const gear = '[(252485,61,(),(),()),(275736,61,(925,0,0),(),())]';
+      const gear =
+        '[(252485,61,(),(),()),(0,0,(),(),()),(275736,62,(925,0,0),(6654,13575),()),(1234,63,(0,2628,0),(),())]';
       const auras = '[Player-5001-0A1B2C3D,10157,1,Player-5001-0F0E0D0C,21850,1]';
       const start = `COMBATANT_INFO,Player-5001-0A1B2C3D,1,${statistics},1980,1482,${talents}`;
       const info = {
@@ -461,6 +471,16 @@ describe('readEvent', () => {
         type: 'COMBATANT_INFO',
         playerGuid: 'Player-5001-0A1B2C3D',
         specializationId: 1482,
+        talents: [
+          { nodeId: 104955, rank: 1 },
+          { nodeId: 104922, rank: 5 },
+        ],
+        gear: [
+          { itemId: 252485, itemLevel: 61 },
+          undefined,
+          { itemId: 275736, itemLevel: 62, enchantId: 925 },
+          { itemId: 1234, itemLevel: 63, temporaryEnchantId: 2628 },
+        ],
       };
       expect(read(`${start},(0,0,0,0),${gear},${auras},1,0,0,0`)).toEqual({
         ...info,
@@ -470,6 +490,12 @@ describe('readEvent', () => {
         ],
       });
       expect(read(`${start},(0,0,0,0),${gear},[],1,0,0,0`)).toEqual({ ...info, auras: [] });
+    });
+
+    it('reads COMBATANT_INFO of a player without any talent or item', () => {
+      const statistics = Array.from({ length: 22 }, () => 0).join();
+      const start = `COMBATANT_INFO,Player-5001-0A1B2C3D,1,${statistics},1482`;
+      expect(read(`${start},[],(0,0,0,0),[],[],1,0,0,0`)).toMatchObject({ talents: [], gear: [] });
     });
 
     it('reads ENCOUNTER_START', () => {

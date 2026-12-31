@@ -215,6 +215,30 @@ test('shows what led to a death, also after a refresh', async ({ page }) => {
   await expect(recap).toBeVisible();
 });
 
+test('has a tab for each player, or a list of them on a narrow screen', async ({ page }) => {
+  const [name, tabs] = [
+    page.getByRole('heading', { level: 3 }),
+    page.getByRole('navigation', { name: 'Players' }),
+  ];
+  const list = page.getByRole('combobox', { name: 'Player' });
+  await openKill(page);
+  await page.getByRole('link', { name: 'Player analysis' }).click();
+  await expect(name).toHaveText('Ilvara Dawnwhisper');
+  await expect(list).toBeHidden();
+  await tabs.getByRole('link', { name: 'Morthan' }).click();
+  await expect(name).toHaveText('Morthan Duskweaver');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(tabs).toBeHidden();
+  // The warlock died after 20 of 65 seconds.
+  await page.getByRole('slider', { name: 'Staying alive: dead 0:20 to 1:05' }).press('End');
+  await expect(page.getByText('0:20 to 1:05 dead')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await list.selectOption('Ilvara Dawnwhisper');
+  await expect(name).toHaveText('Ilvara Dawnwhisper');
+  await page.reload();
+  await expect(name).toHaveText('Ilvara Dawnwhisper');
+});
+
 test('plays a try in the room of all tries, also on a narrow screen', async ({ page }) => {
   const drawing = page.getByRole('img', { name: 'The room of Frost Warden, 64 by 25 yards' });
   const scale = page.locator('.sizes > .bar');

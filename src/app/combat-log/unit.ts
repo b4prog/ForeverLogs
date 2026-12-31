@@ -1,7 +1,9 @@
 import type { LogEvent, Unit } from './log-event';
 
-/** For the player who records, for others in the same party, and for others in the same raid. */
-const IN_RAID = 0x1 | 0x2 | 0x4;
+/** For the player who records. */
+const RECORDS = 0x1;
+/** For that player, for others in the same party, and for others in the same raid. */
+const IN_RAID = RECORDS | 0x2 | 0x4;
 
 const FRIENDLY = 0x10;
 const HOSTILE = 0x40;
@@ -25,6 +27,11 @@ export function isPlayer(guid: string): boolean {
 /** Whether the unit is a player of the raid. This is false while an enemy controls that player. */
 export function isRaidMember(unit: Unit): boolean {
   return isPlayer(unit.guid) && (unit.flags & IN_RAID) !== 0;
+}
+
+/** Whether the unit is the player who recorded the log. */
+export function isRecorder(unit: Unit): boolean {
+  return isPlayer(unit.guid) && (unit.flags & RECORDS) !== 0;
 }
 
 /** Such as the imp of a warlock. A totem or another guardian is a creature instead. */

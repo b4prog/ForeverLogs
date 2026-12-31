@@ -8,11 +8,13 @@ import type {
   EnergizeEvent,
   Environment,
   EventType,
+  GearItem,
   HealEvent,
   LogEvent,
   MissEvent,
   MissType,
   Spell,
+  Talent,
   Unit,
   UnitState,
 } from './log-event';
@@ -21,6 +23,9 @@ import { LogFields, LogFormatError } from './log-fields';
 const NO_GUID = '0000000000000000';
 
 const MILLISECONDS_PER_HOUR = 3_600_000;
+
+/** Their type, as in `EnergizeEvent`. */
+const COMBO_POINTS = 4;
 
 /** The local time, then its distance to UTC in hours: `12/24/2026 20:30:15.2501` is in UTC+1. */
 const TIME =
@@ -349,13 +354,20 @@ function readState(fields: LogFields): UnitState {
 
 /** A unit with two powers has both in each field, such as `3|4` for the types. */
 function readPower(fields: LogFields) {
-  const [powerType, power, maxPower, cost] = [
-    fields.firstNumber(),
-    fields.firstNumber(),
-    fields.firstNumber(),
-    fields.firstNumber(),
+  const [types, powers, maxPowers, costs] = [
+    fields.numbers(),
+    fields.numbers(),
+    fields.numbers(),
+    fields.numbers(),
   ];
-  return { powerType, power: Math.max(0, power - cost), maxPower };
+  const [powerType, power, maxPower, cost] = [types[0], powers[0], maxPowers[0], costs[0]];
+  const points = costs[types.indexOf(COMBO_POINTS)] ?? 0;
+  return {
+    powerType,
+    power: Math.max(0, power - cost),
+    maxPower,
+    comboPoints: points > 0 ? points : undefined,
+  };
 }
 
 function readGuid(fields: LogFields): string | undefined {
@@ -502,12 +514,50 @@ function readCombatantInfo(
     playerGuid: fields.next(),
     // The faction and the statistics.
     specializationId: fields.skip(23).number(),
-    // The talents, a list that is always empty, and the gear.
-    auras: readAuras(fields.skip(3).list()),
+    talents: readTalents(fields.list()),
+    // A group that only has zeros.
+    gear: readGear(fields.skip(1).list()),
+    auras: readAuras(fields.list()),
   };
   // Not known.
   fields.skip(4);
   return event;
+}
+
+function readTalents(fields: LogFields): Talent[] {
+  const talents: Talent[] = [];
+  while (!fields.isAtEnd) {
+    const talent = fields.group();
+    talents.push({
+      nodeId: talent.number(),
+      // Leaves out the ID of what the player learned, because the node already tells which talent it is.
+      rank: talent.skip(1).number(),
+    });
+  }
+  return talents;
+}
+
+function readGear(fields: LogFields): CombatantInfoEvent['gear'] {
+  const gear: CombatantInfoEvent['gear'] = [];
+  while (!fields.isAtEnd) {
+    const item = fields.group();
+    const [itemId, itemLevel] = [item.number(), item.number()];
+    // Two more groups follow: its bonuses, which hardly any item has, and its gems, which none has.
+    const enchants = readEnchants(item.group());
+    gear.push(itemId === 0 ? undefined : { itemId, itemLevel, ...enchants });
+  }
+  return gear;
+}
+
+/** The group is empty for an item without any enchantment. */
+function readEnchants(fields: LogFields): Pick<GearItem, 'enchantId' | 'temporaryEnchantId'> {
+  if (fields.isAtEnd) {
+    return {};
+  }
+  return {
+    enchantId: fields.number() || undefined,
+    temporaryEnchantId: fields.number() || undefined,
+  };
 }
 
 function readAuras(fields: LogFields): CombatantInfoEvent['auras'] {

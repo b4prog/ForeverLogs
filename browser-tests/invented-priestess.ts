@@ -1,5 +1,6 @@
 import { cast } from '../src/app/combat-log/testing/invented-log';
 import {
+  changeAura,
   DRUID,
   type Fighter,
   FIRE_MAGE,
@@ -240,16 +241,6 @@ function turnAround({ x: north, y: west }: Point, degrees: number): Point {
     x: MIDDLE.x + north * Math.cos(angle) - west * Math.sin(angle),
     y: MIDDLE.y + north * Math.sin(angle) + west * Math.cos(angle),
   };
-}
-
-function changeAura(
-  change: string,
-  source: string,
-  target: string,
-  fields: string,
-  type = 'DEBUFF',
-): string {
-  return `SPELL_AURA_${change},${source},${target},${fields},${type}`;
 }
 
 export const PRIESTESS_FILE = writeFile(
