@@ -96,9 +96,11 @@ describe('Analytics', () => {
     expect(site.findFrame()).toBeNull();
   });
 
-  it('tells what the cookies are for, and leads to the rest', async () => {
+  it('names who gets the visits and why, and leads to the rest', async () => {
     const site = await open();
-    expect(site.question()?.textContent).toContain('use cookies for analytics reasons');
+    expect(site.question()?.textContent).toContain(
+      'cookies for analytics reasons (Google Analytics)',
+    );
     expect(site.question()?.querySelector('a')?.hash).toBe('#/guide#cookies');
   });
 
