@@ -13,7 +13,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 
 ## Features
 
-- **Open a combat log:** ForeverLogs finds every boss encounter and lists each wipe and kill separately.
+- **Open a combat log:** ForeverLogs finds every boss encounter and lists each wipe and kill separately. From one fight, you can switch to any other against the same boss, in the same view.
 - **See the damage and the healing of a try:** who did how much, what hurt the raid, who healed whom, and what shields absorbed. Look at the whole raid or at one player, ability or target, for the whole fight or for a part that you choose on a chart. Every chart marks the deaths, and can compare up to six players.
 - **See the damage that the raid could have avoided:** who stood in a pool, a breath or another attack that each player can stay out of, for each boss that has some.
 - **See the buffs and debuffs of a try:** when each was active, how much of the time and with how many stacks, on the raid and on its enemies. Those from before the pull count too.

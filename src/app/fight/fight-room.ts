@@ -1,9 +1,8 @@
-import { Component, computed, input, resource } from '@angular/core';
+import { Component, computed, input, type Resource } from '@angular/core';
 import type { Fight } from '../combat-log/fight';
 import { HeatmapStage } from '../heatmap/heatmap-stage';
-import type { StoredLog } from '../library/stored-log';
-import { openRoom } from '../room/open-room';
 import { ReplayStage } from '../replay/replay-stage';
+import type { Room } from '../room/room';
 
 /** A view of a fight that needs its room. */
 export interface RoomAnalysis {
@@ -18,11 +17,12 @@ export const ROOM_VIEWS: readonly RoomAnalysis[] = [
   { id: 'heatmap', name: 'Heatmap' },
 ];
 
-/** Opens the room of a fight, and shows in it what happened there. */
+/** Shows what happened in the room of a fight. */
 @Component({
   selector: 'app-fight-room',
   imports: [HeatmapStage, ReplayStage],
   template: `
+    @let room = this.room();
     <h2 class="visually-hidden">{{ view().name }}</h2>
     @if (room.hasValue()) {
       @let id = view().id;
@@ -59,23 +59,19 @@ export const ROOM_VIEWS: readonly RoomAnalysis[] = [
 })
 export class FightRoom {
   readonly fight = input.required<Fight>();
-  /** The log that has the fight. */
-  readonly log = input.required<StoredLog>();
+  /** What `openRoom` gives for the fight, or will give. */
+  readonly room = input.required<Resource<Room | undefined>>();
   readonly view = input.required<RoomAnalysis>();
-
-  protected readonly room = resource({
-    params: () => ({ log: this.log(), encounterId: this.fight().encounterId }),
-    loader: ({ params }) => openRoom(params.log, params.encounterId),
-  });
 
   /** Tells why there is nothing to see. */
   protected readonly message = computed(() => {
-    if (this.room.isLoading()) {
+    const room = this.room();
+    if (room.isLoading()) {
       return 'Drawing the room…';
     }
-    if (this.room.error()) {
+    if (room.error()) {
       return 'The room could not be opened. Reload this page to try again.';
     }
-    return this.room.hasValue() ? '' : 'The log does not tell where anybody was in this room.';
+    return room.hasValue() ? '' : 'The log does not tell where anybody was in this room.';
   });
 }

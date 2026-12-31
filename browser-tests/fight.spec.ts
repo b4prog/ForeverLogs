@@ -1,7 +1,39 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { at, hit, MAGE, OTHER_BOSS, unit, WIPE } from '../src/app/combat-log/testing/invented-log';
 import { FILE, importFile } from './invented-file';
 
 const COLUMNS = 'Damage Share Per second Hits Average hit Critical';
+
+/**
+ * Keeps the browser from opening a try, as another tab does while it stores a log. Gives a function that ends
+ * that.
+ */
+async function holdTries(page: Page): Promise<() => Promise<void>> {
+  const hold = await page.evaluateHandle(async () => {
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('foreverlogs');
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+    });
+    const fights = database.transaction('fights', 'readwrite').objectStore('fights');
+    const hold = { isOver: false };
+    // The other requests wait for as long as this one always has a next one.
+    const goOn = () => {
+      if (hold.isOver) {
+        database.close();
+      } else {
+        fights.count().onsuccess = goOn;
+      }
+    };
+    goOn();
+    return hold;
+  });
+  return () =>
+    hold.evaluate((hold) => {
+      hold.isOver = true;
+    });
+}
 
 /** Imports the file, then opens the kill from its log. */
 async function openKill(page: Page, file = FILE): Promise<void> {
@@ -11,7 +43,7 @@ async function openKill(page: Page, file = FILE): Promise<void> {
   await expect(heading).toHaveText('The Deeps');
   // Anywhere on its row.
   await page.getByRole('listitem').filter({ hasText: 'Kill' }).click();
-  await expect(heading).toHaveText('Frost Warden, try 2');
+  await expect(heading).toHaveText('Frost Warden, kill');
 }
 
 test('shows the damage of a try, and of a part of it', async ({ page }) => {
@@ -62,6 +94,66 @@ test('shows the damage of a try, and of a part of it', async ({ page }) => {
     await page.getByRole('button', { name: 'Show whole fight' }).click();
     await expect(page.getByRole('row')).toHaveCount(4);
     await expect(page).toHaveURL(/\/logs\/\d+\/1$/);
+  });
+});
+
+test('stays where it is on the page when the visitor switches to another try', async ({ page }) => {
+  const fights = page.getByRole('navigation', { name: 'Fights against this boss' });
+  // The wipe has two bosses, so its result is longer than the one of the kill.
+  const [end, hitOnOther] = [at(120, WIPE), at(100, hit(unit(MAGE), unit(OTHER_BOSS)))];
+  const lines = FILE.buffer.toString().replace(end, `${hitOnOther}\r\n${end}`);
+  // The window has room for this result on a single line, even if the font of the computer is a wide one.
+  await openKill(page, { ...FILE, buffer: Buffer.from(lines) });
+  for (const view of ['Damage done', 'Replay']) {
+    await test.step(view, async () => {
+      await page.getByRole('link', { name: view }).click();
+      await expect(page.getByRole('heading', { level: 2, name: view })).toBeVisible();
+      // The title is still in sight. Without it, the browser would hide that something above the links moves.
+      const scroll = () =>
+        page.evaluate(() => {
+          window.scrollTo(0, 100);
+          return window.scrollY;
+        });
+      // The page is too short for that until the room of the replay is open.
+      await expect.poll(scroll).toBe(100);
+      const place = await fights.boundingBox();
+      for (const name of ['Try 1', 'Kill']) {
+        await fights.getByRole('link', { name }).click();
+        await expect(page).toHaveTitle(new RegExp(`^Frost Warden, ${name.toLowerCase()}, `));
+        await expect(page.locator('[inert]')).toHaveCount(0);
+        expect(await fights.boundingBox()).toEqual(place);
+      }
+    });
+  }
+});
+
+test('keeps the clicks and the focus out of a try while the next one opens', async ({ page }) => {
+  const heading = page.getByRole('heading', { level: 1 });
+  const nobodyDied = page.getByText('Nobody died in this try.');
+  await openKill(page);
+  await page.getByRole('link', { name: 'Deaths' }).click();
+  const death = page.getByRole('button', { name: 'Morthan Duskweaver' });
+  await death.click();
+  await test.step('click on a link of the kill, which would lead to a moment of it', async () => {
+    const endHold = await holdTries(page);
+    await page.getByRole('link', { name: 'Try 1' }).click();
+    await expect(heading).toHaveText('Frost Warden, try 1');
+    // Presses the mouse on the link, even if nothing happens then.
+    await page.getByText('Watch it in the replay').click({ force: true });
+    await endHold();
+    await expect(nobodyDied).toBeVisible();
+    await expect(page).toHaveURL(/\/0\?show=deaths$/);
+  });
+  await test.step('go back from the kill while something in it has the focus', async () => {
+    await page.getByRole('link', { name: 'Kill' }).click();
+    await death.focus();
+    const endHold = await holdTries(page);
+    await page.goBack();
+    await expect(heading).toHaveText('Frost Warden, try 1');
+    await expect(page.getByRole('link', { name: 'Deaths' })).toBeFocused();
+    await endHold();
+    await expect(nobodyDied).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Deaths' })).toBeFocused();
   });
 });
 

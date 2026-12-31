@@ -13,7 +13,7 @@ const FOLDER = join(__dirname, '../docs');
 const LOGS = [
   {
     file: ONYXIA_FILE,
-    title: 'Onyxia, try 1',
+    title: 'Onyxia, kill',
     height: 880,
     views: [
       { id: 'damage-done', choices: '', content: 'app-time-chart' },
@@ -27,7 +27,7 @@ const LOGS = [
   },
   {
     file: PRIESTESS_FILE,
-    title: 'Priestess of the Eclipse, try 1',
+    title: 'Priestess of the Eclipse, kill',
     height: 1105,
     views: [{ id: 'replay', choices: '&at=107.2', content: 'app-replay-stage' }],
   },
@@ -64,7 +64,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.goto('');
         await page.getByLabel('Import combat logs').setInputFiles(file);
         await page.getByRole('link', { name: `Open ${file.name}` }).click();
-        await page.getByRole('link', { name: 'Try 1' }).click();
+        await page.getByRole('link', { name: 'Kill' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         const address = page.url();
         for (const { id, choices, content } of views) {

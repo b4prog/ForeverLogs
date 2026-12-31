@@ -16,7 +16,7 @@ import { importFile } from './invented-file';
 /** So long that a phone has no room for it next to the result of a try. */
 const LONG_NAME = 'Ice Queen of the Endless Winter';
 
-/** A night in December with a wipe at two bosses, and then a kill of one of them. */
+/** A night in December with a long wipe at two bosses, and then a kill of one of them. */
 function inventNight(day: string) {
   const withIceQueen = (fields: string) =>
     fields.replace('3999,"Frost Warden"', '4000,"Ice Queen"');
@@ -26,9 +26,9 @@ function inventNight(day: string) {
     at(60, START),
     at(90, hit(unit(MAGE), unit(BOSS), { health: 420 })),
     at(100, hit(unit(MAGE), unit(OTHER_BOSS).replace('Ice Queen', LONG_NAME), { health: 840 })),
-    at(120, WIPE),
-    at(300, withIceQueen(START)),
-    at(360, withIceQueen(KILL)),
+    at(700, WIPE),
+    at(900, withIceQueen(START)),
+    at(960, withIceQueen(KILL)),
   ];
   const text = lines.map((line) => `${line}\r\n`.replace('12/24/2026', `12/${day}/2026`)).join('');
   return {
@@ -36,6 +36,16 @@ function inventNight(day: string) {
     mimeType: 'text/plain',
     buffer: Buffer.from(text),
   };
+}
+
+/** Where the text is, because an element can be higher than its text. */
+function measureText(page: Page, text: string) {
+  return page.getByText(text, { exact: true }).evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { left, right, top, bottom } = range.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
 }
 
 /** How the items fill a window of that width. */
@@ -66,10 +76,9 @@ test('imports a log, opens it and deletes it', async ({ page }) => {
     await page.reload();
     await expect(page).toHaveTitle('The Deeps, December 24, 2026 at 20:00 - ForeverLogs');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Frost Warden');
-    await expect(rows).toHaveText(
-      ['Try 1 20:01 1 min 0 s Wipe 42% left', 'Try 2 20:05 1 min 5 s Kill'],
-      { useInnerText: true },
-    );
+    await expect(rows).toHaveText(['Try 1 20:01 1 min 0 s Wipe 42% left', 'Kill 20:05 1 min 5 s'], {
+      useInnerText: true,
+    });
   });
   await test.step('cancel, then delete the log', async () => {
     await page.getByRole('link', { name: 'Back to your logs' }).click();
@@ -109,24 +118,35 @@ test('fills the window, with two columns if there is room', async ({ page }) => 
     await expectColumns(2);
   });
   await test.step('the bosses of a wipe, each on a line of its own next to the result', async () => {
-    /** Where the text is, because an element can be higher than its text. */
-    const boxOf = (text: string) =>
-      page.getByText(text, { exact: true }).evaluate((element) => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        const { left, right, top, bottom } = range.getBoundingClientRect();
-        return { left, right, top, bottom };
-      });
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      const result = await boxOf('Wipe');
-      const first = await boxOf('Frost Warden 42% left');
-      const second = await boxOf(`${LONG_NAME} 84% left`);
+      const result = await measureText(page, 'Wipe');
+      const first = await measureText(page, 'Frost Warden 42% left');
+      const second = await measureText(page, `${LONG_NAME} 84% left`);
       expect(first.left).toBeGreaterThan(result.right);
       expect(second.left).toBe(first.left);
       expect(second.top).toBeGreaterThanOrEqual(first.bottom);
       // The result is at half their height.
       expect(result.top - first.top).toBeCloseTo(second.bottom - result.bottom);
+    }
+  });
+  await test.step('a time of more than 10 minutes, on a single line before the result', async () => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    // Some visitors need more space between letters and words.
+    for (const [letterSpacing, wordSpacing] of [
+      ['0.12em', '0.16em'],
+      ['normal', 'normal'],
+    ] as const) {
+      await page.locator('body').evaluate(
+        ({ style }, spacing) => {
+          Object.assign(style, spacing);
+        },
+        { letterSpacing, wordSpacing },
+      );
+      const time = await measureText(page, '10 min 40 s');
+      const result = await measureText(page, 'Wipe');
+      expect([time.top, time.bottom]).toEqual([result.top, result.bottom]);
+      expect(time.right).toBeLessThan(result.left);
     }
   });
   await test.step('the steps of the guide', async () => {
