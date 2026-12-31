@@ -199,6 +199,27 @@ describe('PlayerReport', () => {
     expect(report.sectionNotes[0]).toBe('Nothing: every result with a goal is good.');
   });
 
+  it('has the elixirs right after the flask, also if the flask is missing', async () => {
+    knowOnly({ ...SPEC, checks: [] });
+    const elixir = after(0, aura('APPLIED', mage, mage, 17538));
+    const both = await render(inventRaid([...EVENTS, elixir]));
+    const names = ['What went well', 'Staying alive', 'Flask', 'Elixirs', 'Food'];
+    expect(both.sections[1]).toEqual(names);
+    const alone = await render(inventRaid([...EVENTS.slice(0, 1), elixir]));
+    expect(alone.sections[0]).toEqual([
+      'What to improve',
+      'Flask: Could be better',
+      'Elixirs',
+      'Potions: Could be better',
+    ]);
+  });
+
+  it('also has the elixirs if the log cannot tell about a flask', async () => {
+    const elixir = after(0, aura('APPLIED', unit(WARLOCK), unit(WARLOCK), 17538));
+    const report = await render(inventRaid([...EVENTS, elixir]), WARLOCK);
+    expect(report.sections.at(-1)).toEqual(['Good to know', 'Elixirs']);
+  });
+
   it('warns about checks that no log has confirmed', async () => {
     knowOnly({ ...SPEC, isFromGuides: true });
     const report = await render(inventRaid(EVENTS));

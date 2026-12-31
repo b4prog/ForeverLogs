@@ -315,15 +315,23 @@ export class PlayerReport {
     ];
   });
 
-  private readonly rows = computed(() =>
-    analyzePlayer(this.raid(), this.player().guid, this.spec()).map((finding, index) =>
-      this.describe(finding, index.toString()),
-    ),
-  );
+  private readonly rows = computed(() => {
+    const findings = analyzePlayer(this.raid(), this.player().guid, this.spec());
+    const flask = findings.find(({ check }) => check.kind === 'flask');
+    return findings.map((finding, index) => {
+      const { check, value, rating } = finding;
+      // Elixirs have no rating, but visitors look for those that the player had next to the flask.
+      const isNextToFlask = check.kind === 'elixirs' && value > 0;
+      return {
+        ...this.describe(finding, index.toString()),
+        listedWith: isNextToFlask ? flask?.rating : rating,
+      };
+    });
+  });
   /** Each result is in one of them. In the first one, those with the worst rating come first. */
   protected readonly sections = computed(() => {
     const rows = this.rows();
-    const rowsWith = (rating?: string) => rows.filter((row) => row.rating === rating);
+    const rowsWith = (rating?: string) => rows.filter(({ listedWith }) => listedWith === rating);
     const improvable = [...rowsWith('poor'), ...rowsWith('fair')];
     return [
       {
