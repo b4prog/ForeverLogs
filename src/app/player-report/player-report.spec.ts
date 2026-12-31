@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   at,
   aura,
@@ -77,9 +77,10 @@ describe('PlayerReport', () => {
     return copy.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  async function render(raid: FightRecord, guid = MAGE) {
+  async function render(raid: FightRecord, guid = MAGE, address = '/') {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await TestBed.inject(Router).navigateByUrl(address);
     const fixture = TestBed.createComponent(PlayerReport);
     fixture.componentRef.setInput('raid', raid);
     fixture.componentRef.setInput(
@@ -163,8 +164,8 @@ describe('PlayerReport', () => {
         'Arcane Intellect: Could be better',
         'Potions: Could be better',
       ],
-      ['What went well', 'Fire Blast', 'Staying alive', 'Flask and elixirs', 'Food'],
-      ['Good to know', 'Overhealing'],
+      ['What went well', 'Fire Blast', 'Staying alive', 'Flask', 'Food'],
+      ['Good to know', 'Overhealing', 'Elixirs'],
     ]);
     expect(report.rows[0]).toBe(
       'Sunder Armor Uptime 50.0% of the time on an enemy Good: 90% or more Needs work',
@@ -176,7 +177,7 @@ describe('PlayerReport', () => {
   it('only has the color of a good result where the site rates it', async () => {
     knowOnly({ ...SPEC, checks: [CURSE, { ...BLAST, isInfo: true }] });
     const report = await render(inventRaid(EVENTS));
-    expect(report.sections.at(-1)).toEqual(['Good to know', 'Fire Blast']);
+    expect(report.sections.at(-1)).toEqual(['Good to know', 'Fire Blast', 'Elixirs']);
     expect(report.colors).toEqual(['var(--gain)', 'var(--gain)', 'var(--text-muted)']);
   });
 
@@ -195,8 +196,28 @@ describe('PlayerReport', () => {
     const potion = after(20, cast(mage, {}, { spell: '17531,"Restore Mana",1' }));
     const report = await render(inventRaid([...EVENTS, potion]));
     expect(report.sections[0]).toEqual(['What to improve']);
-    expect(report.sections.map(([name]) => name)).toEqual(['What to improve', 'What went well']);
-    expect(report.sectionNotes).toEqual(['Nothing: every result with a goal is good.']);
+    expect(report.sectionNotes[0]).toBe('Nothing: every result with a goal is good.');
+  });
+
+  it('has the elixirs right after the flask, also if the flask is missing', async () => {
+    knowOnly({ ...SPEC, checks: [] });
+    const elixir = after(0, aura('APPLIED', mage, mage, 17538));
+    const both = await render(inventRaid([...EVENTS, elixir]));
+    const names = ['What went well', 'Staying alive', 'Flask', 'Elixirs', 'Food'];
+    expect(both.sections[1]).toEqual(names);
+    const alone = await render(inventRaid([...EVENTS.slice(0, 1), elixir]));
+    expect(alone.sections[0]).toEqual([
+      'What to improve',
+      'Flask: Could be better',
+      'Elixirs',
+      'Potions: Could be better',
+    ]);
+  });
+
+  it('also has the elixirs if the log cannot tell about a flask', async () => {
+    const elixir = after(0, aura('APPLIED', unit(WARLOCK), unit(WARLOCK), 17538));
+    const report = await render(inventRaid([...EVENTS, elixir]), WARLOCK);
+    expect(report.sections.at(-1)).toEqual(['Good to know', 'Elixirs']);
   });
 
   it('warns about checks that no log has confirmed', async () => {
@@ -209,10 +230,9 @@ describe('PlayerReport', () => {
     const report = await render(inventRaid(EVENTS), WARLOCK);
     expect(report.spec).toBe('Unknown class');
     expect(report.notes[0]).toMatch(/^The log does not have the talents of Morthan Duskweaver,/);
-    expect(report.sections.flatMap(([, ...rows]) => rows)).toEqual([
-      'Flask and elixirs: Needs work',
-      'Potions: Could be better',
-      'Staying alive',
+    expect(report.sections).toEqual([
+      ['What to improve', 'Potions: Could be better'],
+      ['What went well', 'Staying alive'],
     ]);
   });
 
@@ -225,16 +245,18 @@ describe('PlayerReport', () => {
     expect((await render(inventRaid(EVENTS))).notes.join()).not.toContain('short');
   });
 
-  it('leads to the deaths and to the avoidable damage of the player', async () => {
+  it('leads to the deaths and to the avoidable damage of the player in the whole try', async () => {
     const mechanics = [{ name: 'Ice Rain', hits: [901], avoidableBy: 'all' }] as const;
     vi.spyOn(KNOWN_BOSSES, 'get').mockReturnValue({ name: 'Frost Warden', mechanics });
     const rain = after(10, hit(boss, mage, {}, { spell: '901,"Ice Rain",16' }));
-    const report = await render(inventRaid([rain, after(12, death(mage))]));
+    // Another view showed a part of it before.
+    const address = '/?target=5&from=20&to=40';
+    const report = await render(inventRaid([rain, after(12, death(mage))]), MAGE, address);
     expect(report.links).toEqual([
-      ['Show the deaths', `/?show=deaths&player=${MAGE}`],
+      ['Show the deaths', `/?target=5&show=deaths&player=${MAGE}`],
       [
         'Show the avoidable damage',
-        `/?show=damage-taken&ability=avoidable&by=ability&player=${MAGE}`,
+        `/?target=5&show=damage-taken&ability=avoidable&by=ability&player=${MAGE}`,
       ],
     ]);
     // This player did nothing that a link could show.

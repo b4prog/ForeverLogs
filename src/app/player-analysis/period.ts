@@ -56,8 +56,9 @@ export function findPart(periods: readonly Period[], time: readonly Period[]): n
 
 /** Gives the time around moments that come no later than this one after the other. */
 export function joinMoments(times: readonly number[], pause: number): Period[] {
+  // Each moment takes a millisecond, which is no part of the pause.
   return joinPeriods(
     times.map((time) => ({ from: time, to: time + 1 })),
-    pause,
+    pause - 1,
   );
 }

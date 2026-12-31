@@ -30,8 +30,8 @@ export interface Result {
   time?: readonly Period[];
   /** In the order of time. */
   moments?: readonly Moment[];
-  /** The spells that count, such as the potions that the player drank, as the log has them. */
-  spells?: readonly Spell[];
+  /** The spells that count, such as the potions that the player drank, with their names in the log if it has any. */
+  spells?: readonly Pick<Spell, 'id' | 'name'>[];
   /** The slots of the items without an enchantment: see `CombatantInfoEvent`. */
   slots?: readonly number[];
   /** The damage that it did to the player. */

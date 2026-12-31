@@ -33,6 +33,14 @@ describe('describeFinding', () => {
     ],
     ['uses', USE, { value: 0.5, done: 5, possible: 11 }, '5 of 11 possible uses', '9 or more'],
     [
+      'uses whose goal is a whole number',
+      // The computer gets 55.00000000000001 for it.
+      { ...USE, goal: { good: 0.55, fair: 0.3 } },
+      { value: 0.55, done: 55, possible: 100 },
+      '55 of 100 possible uses',
+      '55 or more',
+    ],
+    [
       'buffs that were used',
       { kind: 'proc', aura: FROSTBOLT, usedBy: FROSTBOLT, ...ADVICE },
       { value: 0.5, done: 5, possible: 10 },
@@ -139,7 +147,14 @@ describe('describeFinding', () => {
       'no flask',
       { kind: 'flask', ...ADVICE },
       { spells: [] },
-      'Neither a flask nor an elixir',
+      'The log shows none at the pull',
+      undefined,
+    ],
+    [
+      'no elixir',
+      { kind: 'elixirs', isInfo: true, ...ADVICE },
+      { spells: [] },
+      'The log shows none at the pull',
       undefined,
     ],
     ['no potion', { kind: 'potions', ...ADVICE }, { done: 0, spells: [] }, 'None', undefined],
@@ -167,8 +182,8 @@ describe('describeFinding', () => {
     });
     const potions = describeResult({ kind: 'potions', ...ADVICE }, { done: 4, spells });
     expect(potions.result).toBe('4 used: Replenish Mana and Healing Potion');
-    const flask = describeResult({ kind: 'flask', ...ADVICE }, { value: 1, spells });
-    expect(flask.result).toBe('Replenish Mana and Healing Potion');
+    const elixirs = describeResult({ kind: 'elixirs', ...ADVICE }, { value: 1, spells });
+    expect(elixirs.result).toBe('Replenish Mana and Healing Potion');
   });
 
   it('has the name of the spell as its title, in the language of the log if it has the spell', () => {
@@ -186,6 +201,8 @@ describe('describeFinding', () => {
     ['Full rage bar', { kind: 'full', resource: 'rage', ...ADVICE }],
     ['Full energy bar', { kind: 'full', resource: 'energy', ...ADVICE }],
     ['Stopped casts', { kind: 'stoppedCasts', ...ADVICE }],
+    ['Flask', { kind: 'flask', ...ADVICE }],
+    ['Elixirs', { kind: 'elixirs', ...ADVICE }],
   ])('has the title "%s" for what is not about a spell', (title, check) => {
     expect(describeResult(check, {}).title).toBe(title);
     expect(describeResult(check, {}).measure).toBeUndefined();

@@ -22,12 +22,15 @@ import { RatingSign } from './rating-sign';
 /** In milliseconds. In a shorter try, a single mistake changes the results a lot. */
 const SHORT_TRY = 60_000;
 
+/** A finding is about the whole try, whatever part of it the other views show. */
+const WHOLE_TRY: Params = { from: null, to: null };
+
 /** The views that tell more about a finding, if there is anything to see. */
 const MORE: Readonly<Partial<Record<CheckKind, { name: string; choices: Params }>>> = {
-  dead: { name: 'Show the deaths', choices: { show: 'deaths' } },
+  dead: { name: 'Show the deaths', choices: { show: 'deaths', ...WHOLE_TRY } },
   avoidable: {
     name: 'Show the avoidable damage',
-    choices: { show: 'damage-taken', ability: 'avoidable', by: 'ability' },
+    choices: { show: 'damage-taken', ability: 'avoidable', by: 'ability', ...WHOLE_TRY },
   },
 };
 
@@ -312,15 +315,23 @@ export class PlayerReport {
     ];
   });
 
-  private readonly rows = computed(() =>
-    analyzePlayer(this.raid(), this.player().guid, this.spec()).map((finding, index) =>
-      this.describe(finding, index.toString()),
-    ),
-  );
+  private readonly rows = computed(() => {
+    const findings = analyzePlayer(this.raid(), this.player().guid, this.spec());
+    const flask = findings.find(({ check }) => check.kind === 'flask');
+    return findings.map((finding, index) => {
+      const { check, value, rating } = finding;
+      // Elixirs have no rating, but visitors look for those that the player had next to the flask.
+      const isNextToFlask = check.kind === 'elixirs' && value > 0;
+      return {
+        ...this.describe(finding, index.toString()),
+        listedWith: isNextToFlask ? flask?.rating : rating,
+      };
+    });
+  });
   /** Each result is in one of them. In the first one, those with the worst rating come first. */
   protected readonly sections = computed(() => {
     const rows = this.rows();
-    const rowsWith = (rating?: string) => rows.filter((row) => row.rating === rating);
+    const rowsWith = (rating?: string) => rows.filter(({ listedWith }) => listedWith === rating);
     const improvable = [...rowsWith('poor'), ...rowsWith('fair')];
     return [
       {
@@ -333,7 +344,7 @@ export class PlayerReport {
       {
         id: 'more',
         name: 'Good to know',
-        text: 'What is right here depends on the fight and on what the raid agreed, so there is no goal.',
+        text: 'What is right here depends on the fight and on the raid, so there is no goal.',
         rows: rowsWith(),
       },
     ]

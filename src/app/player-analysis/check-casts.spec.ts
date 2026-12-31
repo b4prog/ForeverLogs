@@ -193,6 +193,29 @@ describe('checkTiming', () => {
     ]);
   });
 
+  it('takes whom a spell for an area hit, because the log has no target of it', () => {
+    const armor = { name: 'Sunder Armor', ids: [11597] };
+    const wound = hit(mage, boss, {}, { spell: FROSTBOLT });
+    const events = [
+      ...[after(10, debuff('APPLIED', mage, boss)), after(20, debuff('REMOVED', mage, boss))],
+      ...[finish(12, FROSTBOLT), after(12, wound)],
+      // This one hit nobody, and the next ones hit something without the debuff.
+      ...[finish(14, FROSTBOLT), after(15, wound), finish(16, FROSTBOLT)],
+      ...[after(16, hit(mage, warlock, {}, { spell: FROSTBOLT }))],
+      ...[finish(25, FROSTBOLT), after(25, wound)],
+      // Somebody else, or another spell.
+      ...[finish(18, FROSTBOLT), after(18, hit(warlock, boss, {}, { spell: FROSTBOLT }))],
+      ...[after(18, hit(mage, boss, {}, { spell: FIRE_BLAST }))],
+    ];
+    expect(check([{ kind: 'target', aura: armor }], ...events)).toEqual([
+      [12, true],
+      [14, false],
+      [16, false],
+      [18, false],
+      [25, false],
+    ]);
+  });
+
   it('also finds what is on the player, if that is the target', () => {
     const intellect = { name: 'Arcane Intellect', ids: [10157] };
     const events = [
@@ -270,6 +293,42 @@ describe('checkCasting', () => {
     ]);
   });
 
+  it('counts a cast and a channel until an enemy interrupts it', () => {
+    const blizzard = '10187,"Blizzard",16';
+    const events = [
+      ...[after(10, castStart(mage)), after(12, interrupt(boss, mage))],
+      ...[finish(20, blizzard), after(23, interrupt(boss, mage, blizzard))],
+      // The player can cast something else at once, but not after the start of a channel.
+      ...[after(30, castStart(mage)), after(30.5, interrupt(boss, mage))],
+      ...[finish(40, blizzard), after(40.5, interrupt(boss, mage, blizzard))],
+    ];
+    expect(check(...events)).toEqual([
+      [10, 12],
+      [20, 23],
+      [30, 30.5],
+      [40, 41.5],
+    ]);
+  });
+
+  it('counts a channel until its aura ends, such as when an enemy interrupts it', () => {
+    const mindFlay = '18807,"Mind Flay",32';
+    const events = [
+      ...[finish(10, mindFlay, boss), after(10, aura('APPLIED', mage, boss, 18807))],
+      ...[
+        after(12, aura('REMOVED', mage, boss, 18807)),
+        after(12, interrupt(boss, mage, mindFlay)),
+      ],
+    ];
+    expect(check(...events)).toEqual([[10, 12]]);
+  });
+
+  it('does not count the time until an interrupt if the log misses the start of the cast', () => {
+    const late = after(22, interrupt(boss, mage));
+    expect(check(finish(10, FROSTBOLT), late)).toEqual([[10, 11.5]]);
+    // The mage stopped this one before. It takes four seconds at most.
+    expect(check(after(10, castStart(mage)), late)).toEqual([[10, 14]]);
+  });
+
   it('tells nothing about a player who was only alive for a moment', () => {
     expect(check(finish(3), after(9, death(mage)))).toBeUndefined();
   });
@@ -304,6 +363,16 @@ describe('checkStoppedCasts', () => {
     // Nobody casts for so long. So the mage had stopped before.
     const late = inventRaid([after(5, castStart(mage)), after(12, death(mage))]);
     expect(runCheck(STOPPED, late)).toMatchObject({ done: 1, possible: 1 });
+  });
+
+  it('knows which spells take longer', () => {
+    const stops = (spell: string, end: number) => {
+      const start = after(5, castStart(mage, spell));
+      return runCheck(STOPPED, inventRaid([start, after(end, death(mage))]))?.done;
+    };
+    const [pyroblast, soulFire] = ['18809,"Pyroblast",4', '17924,"Soul Fire",4'];
+    expect([stops(pyroblast, 11.5), stops(soulFire, 11.5)]).toEqual([undefined, undefined]);
+    expect([stops(pyroblast, 11.6), stops(FROSTBOLT, 11.5)]).toEqual([1, 1]);
   });
 
   it('still counts a cast that the player finished right before dying', () => {

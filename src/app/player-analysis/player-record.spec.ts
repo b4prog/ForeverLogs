@@ -14,7 +14,14 @@ import {
   WARLOCK,
   WOLF,
 } from '../combat-log/testing/invented-log';
-import { findSpell, findUses, measureDuration, recordPlayer } from './player-record';
+import {
+  findFighting,
+  findSpell,
+  findUses,
+  limitToMelee,
+  measureDuration,
+  recordPlayer,
+} from './player-record';
 import type { Spec } from './spec';
 import { after, inSeconds, inventRaid } from './testing/invented-raid';
 
@@ -91,6 +98,34 @@ describe('recordPlayer', () => {
   it('has nothing about a player who is not in the fight', () => {
     const record = recordPlayer(inventRaid([]), MAGE);
     expect([record.casts, record.lives, record.active]).toEqual([[], [], []]);
+  });
+});
+
+describe('limitToMelee', () => {
+  it('leaves out the time without an enemy that a melee weapon could hit', () => {
+    const attacks = [10, 14, 18].map((second) => after(second, meleeLanded(boss, mage)));
+    const swings = [12, 17, 22].map((second) => after(second, melee(warlock, boss)));
+    const record = recordPlayer(inventRaid([...attacks, ...swings, after(1, cast(mage))]), MAGE);
+    expect(inSeconds(record.active)).toEqual([[0, 60]]);
+    expect(inSeconds(record.attacked)).toEqual([[10, 18.001]]);
+    const close = limitToMelee(record);
+    expect(inSeconds(close.active)).toEqual([[12, 22.001]]);
+    expect(inSeconds(close.attacked)).toEqual([[12, 18.001]]);
+    expect(close.casts).toBe(record.casts);
+  });
+});
+
+describe('findFighting', () => {
+  it('does not depend on the form of the player', () => {
+    const form = { name: 'Ice Form', ids: [10157] };
+    const spec: Spec = {
+      ...{ playerClass: 'Mage', tree: 'Frost', role: 'damage', isMelee: false },
+      ...{ checks: [], form },
+    };
+    const raid = inventRaid([after(10, aura('APPLIED', mage, mage)), after(30, death(mage))]);
+    expect(inSeconds(findFighting(raid, MAGE, spec))).toEqual([[0, 30]]);
+    expect(inSeconds(recordPlayer(raid, MAGE, spec).active)).toEqual([[10, 30]]);
+    expect(findFighting(raid, WARLOCK, { ...spec, isMelee: true })).toEqual([]);
   });
 });
 

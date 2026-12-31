@@ -66,7 +66,7 @@ export interface FailedCast {
 export const AUTO_SHOT = 75;
 
 /** The bolts of Arcane Missiles and of Penance, for each rank. `CastEvent` tells why they matter. */
-const BOLTS: ReadonlySet<number> = new Set([
+export const BOLTS: ReadonlySet<number> = new Set([
   ...[7268, 7269, 7270, 8418, 8419, 10273, 10274, 25346],
   ...[1240723, 1240724, 1240727, 1240730, 1316991, 1316993],
 ]);

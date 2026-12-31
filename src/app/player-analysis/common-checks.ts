@@ -14,7 +14,13 @@ export const COMMON_CHECKS: readonly Check[] = [
   },
   {
     kind: 'flask',
-    advice: 'Have a flask or two elixirs for each try. A flask stays when you die.',
+    advice: 'Have a flask for each try. It lasts two hours, and stays when you die.',
+  },
+  {
+    kind: 'elixirs',
+    isInfo: true,
+    advice:
+      'Several elixirs work at once, also together with a flask. Which ones help you depends on the buffs that the raid gives you.',
   },
   {
     kind: 'food',

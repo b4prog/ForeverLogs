@@ -3,6 +3,7 @@ import './run-typescript.mjs';
 
 const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
 const { analyzePlayer, findAbility } = await import('../src/app/player-analysis/analyze-player');
+const { ELIXIRS, FLASKS } = await import('../src/app/player-analysis/consumables');
 const { FightRecord } = await import('../src/app/player-analysis/fight-record');
 const { findSpec } = await import('../src/app/player-analysis/find-spec');
 const { KNOWN_SPECS } = await import('../src/app/player-analysis/known-specs');
@@ -17,21 +18,20 @@ const RATINGS = ['good', 'fair', 'poor'];
 const QUARTERS = [0.25, 0.5, 0.75];
 
 export class SpecsCheck {
-  /** What the logs have about the players of each specialization. */
+  /** What the logs have about each specialization. It has no players if they only have it in short tries. */
   #findings = new Map();
 
-  /** What English logs call each spell, by its ID. */
+  /** All that English logs call each spell, by its ID. An update of the game can change a name. */
   #names = new Map();
 
   add(fight) {
     // The names in this repository are in English, and the log tells its language with the name of the boss.
     if (fight.name === KNOWN_BOSSES.get(fight.encounterId)?.name) {
-      const spells = fight.events.flatMap(({ spell }) => spell ?? []);
-      spells.forEach(({ id, name }) => this.#names.set(id, name));
+      // Players drink flasks and elixirs before the pull, so the events of the fight can miss them.
+      const spells = [...fight.auras, ...fight.events].flatMap(({ spell }) => spell ?? []);
+      spells.forEach(({ id, name }) => addTo(this.#names, id, name));
     }
-    if (fight.endTime - fight.startTime >= MIN_DURATION) {
-      this.#analyze(new FightRecord(fight));
-    }
+    this.#analyze(new FightRecord(fight));
   }
 
   #analyze(raid) {
@@ -40,9 +40,11 @@ export class SpecsCheck {
       if (spec) {
         const finding = this.#findings.get(spec) ?? createFinding(spec);
         this.#findings.set(spec, finding);
-        finding.players.push(guid);
-        for (const result of analyzePlayer(raid, guid, spec)) {
-          finding.results.get(result.check)?.push(result);
+        if (raid.duration >= MIN_DURATION) {
+          finding.players.push(guid);
+          analyzePlayer(raid, guid, spec).forEach((result) => {
+            finding.results.get(result.check)?.push(result);
+          });
         }
       }
     }
@@ -59,35 +61,46 @@ export class SpecsCheck {
   }
 
   #describeSpec(spec) {
-    const { players, results } = this.#findings.get(spec) ?? createFinding(spec);
-    return players.length > 0
-      ? [
-          `  ${nameSpec(spec)}: ${countPlayers(players)}${describeSource(spec)}`,
-          ...[...results].map(([check, found]) => describeResults(check, found)),
-        ]
-      : [];
+    const finding = this.#findings.get(spec);
+    if (!finding) {
+      return [];
+    }
+    const { players, results } = finding;
+    const lines = [...results].map(([check, found]) => describeResults(check, found));
+    return [
+      `  ${nameSpec(spec)}: ${countPlayers(players)}${describeSource(spec)}`,
+      ...(players.length > 0 ? lines : []),
+    ];
   }
 
-  /** Gives each problem with how many times it was found. */
+  /** Gives each problem with the number of spells that have it. */
   findProblems() {
-    const abilities = KNOWN_SPECS.flatMap(({ checks, form }) => [
-      ...checks.flatMap(listAbilities),
-      ...(form ? [form] : []),
-    ]);
-    return new Map(
-      abilities
-        .filter(({ hasOtherNames }) => !hasOtherNames)
-        .flatMap(({ name, ids }) => this.#findWrongNames(name, ids)),
-    );
+    const problems = new Map();
+    for (const [id, name] of listNames()) {
+      const others = [...(this.#names.get(id) ?? [])].filter((other) => other !== name);
+      others.forEach((other) => {
+        addTo(problems, `Spells that a log calls ${other} instead of ${name}`, id);
+      });
+    }
+    return new Map([...problems].map(([problem, ids]) => [problem, ids.size]));
   }
+}
 
-  #findWrongNames(name, ids) {
-    const others = ids.map((id) => this.#names.get(id)).filter((other) => other && other !== name);
-    return [...new Set(others)].map((other) => [
-      `Ranks of ${name} that a log calls ${other}`,
-      others.filter((wrong) => wrong === other).length,
-    ]);
-  }
+/** Gives the ID of each spell that the analysis knows, with its name. Several specializations can have the same. */
+function listNames() {
+  const abilities = KNOWN_SPECS.flatMap(({ checks, form }) => [
+    ...checks.flatMap(listAbilities),
+    ...(form ? [form] : []),
+  ]);
+  const spells = abilities
+    .filter(({ hasOtherNames }) => !hasOtherNames)
+    .flatMap(({ name, ids }) => ids.map((id) => [id, name]));
+  return [...spells, ...FLASKS, ...ELIXIRS];
+}
+
+/** Adds something to the set that a map has for this key. */
+function addTo(map, key, value) {
+  map.set(key, (map.get(key) ?? new Set()).add(value));
 }
 
 function createFinding({ checks }) {
@@ -100,6 +113,9 @@ function nameSpec({ playerClass, tree, role }) {
 
 /** Many tries of the same few players tell less about a goal than those of many. */
 function countPlayers(players) {
+  if (players.length === 0) {
+    return 'only in tries under a minute';
+  }
   const count = new Set(players).size;
   return `${players.length} times, by ${count === 1 ? '1 player' : `${count} players`}`;
 }

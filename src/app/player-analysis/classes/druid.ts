@@ -256,7 +256,7 @@ const RESTORATION: Spec = {
       ability: NATURES_SWIFTNESS,
       cooldown: { seconds: 180 },
       needs: 104921,
-      goal: { good: 0.5, fair: 0.3 },
+      isInfo: true,
       advice:
         'Together with Healing Touch, it saves a player who is about to die. A macro makes this one key.',
     },

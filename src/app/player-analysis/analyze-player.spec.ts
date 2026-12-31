@@ -1,4 +1,13 @@
-import { cast, combatantInfo, debuff, BOSS, MAGE, unit } from '../combat-log/testing/invented-log';
+import {
+  BOSS,
+  cast,
+  combatantInfo,
+  debuff,
+  MAGE,
+  melee,
+  unit,
+  WARLOCK,
+} from '../combat-log/testing/invented-log';
 import { analyzePlayer, findAbility, findGoal } from './analyze-player';
 import type { Check, UptimeCheck } from './check';
 import type { Spec } from './spec';
@@ -28,9 +37,9 @@ describe('analyzePlayer', () => {
       checks: [CURSE, CASTING],
     };
     const kinds = analyzePlayer(raid, MAGE, spec).map(({ check }) => check.kind);
-    expect(kinds).toEqual(['uptime', 'casting', 'dead', 'flask', 'food', 'potions']);
+    expect(kinds).toEqual(['uptime', 'casting', 'dead', 'flask', 'elixirs', 'food', 'potions']);
     const others = analyzePlayer(raid, MAGE).map(({ check }) => check.kind);
-    expect(others).toEqual(['dead', 'flask', 'food', 'potions']);
+    expect(others).toEqual(['dead', 'flask', 'elixirs', 'food', 'potions']);
   });
 
   it('only runs the checks for the talents of the player', () => {
@@ -46,6 +55,14 @@ describe('analyzePlayer', () => {
     const info = runCheck({ ...CURSE, isInfo: true }, raid);
     expect(info?.value).toBe(0.5);
     expect(info?.rating).toBeUndefined();
+  });
+
+  it('only counts the time next to an enemy for a check that needs one', () => {
+    const swings = [10, 15, 20].map((second) => after(second, melee(unit(WARLOCK), unit(BOSS))));
+    const curse = after(15, debuff('APPLIED', unit(MAGE), unit(BOSS)));
+    const fight = inventRaid([...swings, curse]);
+    expect(runCheck(CURSE, fight)?.value).toBeCloseTo(45 / 60);
+    expect(runCheck({ ...CURSE, isMelee: true }, fight)?.value).toBeCloseTo(5 / 10);
   });
 
   it('has the spell of the check as the log has it', () => {

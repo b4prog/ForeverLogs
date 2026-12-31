@@ -1,7 +1,7 @@
 import { formatDecimal, formatPercentage, formatWhole } from '../fight/format-number';
 import { findAbility, findGoal } from '../player-analysis/analyze-player';
 import type { Check, CheckKind, Goal } from '../player-analysis/check';
-import type { Finding } from '../player-analysis/finding';
+import { type Finding, rate } from '../player-analysis/finding';
 
 /** What a finding tells, in words. */
 export interface FindingText {
@@ -132,8 +132,12 @@ const WORDS: { readonly [Kind in CheckKind]: Words<Kind> } = {
     result: ({ value }) => (value > 0 ? 'Well fed at the pull' : 'Not well fed at the pull'),
   },
   flask: {
-    title: () => 'Flask and elixirs',
-    result: ({ spells = [] }) => listNames(spells) || 'Neither a flask nor an elixir',
+    title: () => 'Flask',
+    result: describeDrinks,
+  },
+  elixirs: {
+    title: () => 'Elixirs',
+    result: describeDrinks,
   },
   potions: {
     title: () => 'Potions',
@@ -175,12 +179,13 @@ function describePart(goal: Goal): string {
   return `${formatWhole(100 * goal.good)}% or ${goal.good < goal.fair ? 'less' : 'more'}`;
 }
 
-/** The goal as a number of times, such as `13 or more`. */
+/** The goal as the last number of times that is still good, such as `13 or more`. */
 function describeCount(goal: Goal, { possible = 0 }: Finding): string {
-  const count = goal.good * possible;
-  return goal.good < goal.fair
-    ? `${formatWhole(Math.floor(count))} or fewer`
-    : `${formatWhole(Math.ceil(count))} or more`;
+  const isLessBetter = goal.good < goal.fair;
+  const count = Math.round(goal.good * possible);
+  const isGood = rate(count / possible, goal) === 'good';
+  const better = isLessBetter ? count - 1 : count + 1;
+  return `${formatWhole(isGood ? count : better)} or ${isLessBetter ? 'fewer' : 'more'}`;
 }
 
 function countOf(done = 0, possible = 0): string {
@@ -190,6 +195,11 @@ function countOf(done = 0, possible = 0): string {
 /** Such as `1 death` or `2 deaths`. */
 function nameCount(count: number, one: string): string {
   return `${formatWhole(count)} ${count === 1 ? one : `${one}s`}`;
+}
+
+/** The log can miss a flask or an elixir from before the recording. */
+function describeDrinks({ spells = [] }: Finding): string {
+  return listNames(spells) || 'The log shows none at the pull';
 }
 
 /** Several ranks of a spell have the same name. */
