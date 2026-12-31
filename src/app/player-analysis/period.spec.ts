@@ -71,4 +71,9 @@ describe('joinMoments', () => {
   it('ends after a moment if the next one comes too late', () => {
     expect(joinMoments([100, 0, 50, 300], 60)).toEqual(list([0, 101], [300, 301]));
   });
+
+  it('measures the pause from one moment to the next one', () => {
+    expect(joinMoments([0, 60], 60)).toEqual(list([0, 61]));
+    expect(joinMoments([0, 61], 60)).toEqual(list([0, 1], [61, 62]));
+  });
 });

@@ -41,8 +41,20 @@ const MAX_SWING_DELAY = 1000;
 /** In milliseconds. A pet that did not hit anything for longer was away, or dead. */
 const MAX_PET_PAUSE = 6000;
 
-/** In milliseconds. Hardly any spell that players cast in a fight takes longer. */
+/** In milliseconds. Only `LONG_CASTS` take longer. */
 const MAX_CAST_TIME = 4000;
+
+/** The IDs of each rank of Pyroblast and Soul Fire. */
+const LONG_CASTS: ReadonlySet<number> = new Set([
+  ...[11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809],
+  ...[6353, 17924],
+]);
+
+/** In milliseconds. They take six seconds, and longer if a hit delays them. */
+const MAX_LONG_CAST_TIME = 6500;
+
+/** In milliseconds. The log can have what a spell for an area hits this long after the cast. */
+const MAX_HIT_DELAY = 100;
 
 /** With fewer of them, nobody can tell how fast a player usually swings. */
 const MIN_SWINGS = 10;
@@ -112,7 +124,9 @@ function isMet(record: PlayerRecord, cast: Cast, condition: Condition): boolean 
     case 'buff':
       return hasBuffAt(record, condition, cast.from);
     case 'target':
-      return isOnTarget(record, condition, cast.target?.guid ?? '', cast.time);
+      return findTargets(record, cast).some((guid) =>
+        isOnTarget(record, condition, guid, cast.time),
+      );
     case 'comboPoints':
       return (cast.comboPoints ?? 0) >= condition.points;
     default:
@@ -120,19 +134,35 @@ function isMet(record: PlayerRecord, cast: Cast, condition: Condition): boolean 
   }
 }
 
+/** Finds whom a cast was for. The log only tells whom a spell for an area hit: see `CastEvent`. */
+function findTargets({ raid, guid }: PlayerRecord, { target, spell, time }: Cast): string[] {
+  if (target) {
+    return [target.guid];
+  }
+  const hits = raid.damage.filter((hit) => hit.player === guid && hit.spell?.id === spell.id);
+  return hits
+    .filter((hit) => time <= hit.time && hit.time <= time + MAX_HIT_DELAY)
+    .flatMap((hit) => hit.target?.guid ?? []);
+}
+
 export function checkCasting(record: PlayerRecord): Result | undefined {
   const { casts, active: time } = record;
   if (measurePeriods(time) < MIN_TIME) {
     return undefined;
   }
-  const spells = casts.filter((cast) => cast.isFinished && keepsBusy(cast));
+  const spells = casts.filter((cast) => (cast.isFinished || cast.interrupt) && keepsBusy(cast));
   const periods = joinPeriods(
-    spells.map((cast) => ({
-      from: cast.from,
-      to: Math.max(cast.from + GLOBAL_COOLDOWN, cast.time, findChannelEnd(record, cast)),
-    })),
+    spells.map((cast) => ({ from: cast.from, to: findEnd(record, cast) })),
   );
   return { value: findPart(periods, time), periods, time };
+}
+
+/** Tells until when a cast kept the player busy. After an interrupt, nobody expects the next one at once. */
+function findEnd(record: PlayerRecord, cast: Cast): number {
+  return (
+    cast.interrupt?.time ??
+    Math.max(cast.from + GLOBAL_COOLDOWN, cast.time, findChannelEnd(record, cast))
+  );
 }
 
 /** Whether the player cannot cast anything else meanwhile. */
@@ -169,9 +199,14 @@ function findCutOff({ casts, lives }: PlayerRecord): Set<Cast> {
   return new Set(
     deaths.flatMap(({ end }) => {
       const last = casts.filter((cast) => cast.from <= end && keepsBusy(cast)).at(-1);
-      return last && !last.isFinished && end - last.from <= MAX_CAST_TIME ? last : [];
+      return last && !last.isFinished && end - last.from <= findMaxTime(last) ? last : [];
     }),
   );
+}
+
+/** Tells how long a cast can take, in milliseconds. */
+function findMaxTime({ spell }: Cast): number {
+  return LONG_CASTS.has(spell.id) ? MAX_LONG_CAST_TIME : MAX_CAST_TIME;
 }
 
 export function checkAttacking(record: PlayerRecord, check: AttackingCheck): Result | undefined {

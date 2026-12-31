@@ -30,14 +30,16 @@ export interface Result {
   time?: readonly Period[];
   /** In the order of time. */
   moments?: readonly Moment[];
-  /** The spells that count, such as the potions that the player drank, as the log has them. */
-  spells?: readonly Spell[];
+  /** The spells that count, such as the potions that the player drank, with their names in the log if it has any. */
+  spells?: readonly Pick<Spell, 'id' | 'name'>[];
   /** The slots of the items without an enchantment: see `CombatantInfoEvent`. */
   slots?: readonly number[];
   /** The damage that it did to the player. */
   damage?: number;
   /** What the average player of the raid has, in the unit of `done`. */
   average?: number;
+  /** Whether the log can miss something that would make it better. Then the site shows the result, but does not rate it. */
+  isUncertain?: boolean;
 }
 
 /** A check with its result. */
@@ -45,7 +47,7 @@ export interface Finding extends Result {
   check: Check;
   /** The spell that the check is about, as the log has it. Missing if the log does not have it. */
   spell?: Spell;
-  /** Missing if the site only informs about it. */
+  /** Missing if the site only informs about it, or if the log cannot tell it for sure. */
   rating?: Rating;
 }
 

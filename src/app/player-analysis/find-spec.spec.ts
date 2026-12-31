@@ -1,8 +1,17 @@
-import { aura, cast, combatantInfo, MAGE, unit, WARLOCK } from '../combat-log/testing/invented-log';
+import {
+  aura,
+  BOSS,
+  cast,
+  combatantInfo,
+  MAGE,
+  melee,
+  unit,
+  WARLOCK,
+} from '../combat-log/testing/invented-log';
 import { findPoints, findSpec } from './find-spec';
 import { after, inventRaid } from './testing/invented-raid';
 
-const [mage, warlock] = [unit(MAGE), unit(WARLOCK)];
+const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 /** What the log has for the class. */
 const [MAGES, DRUIDS, PALADINS, PRIESTS] = [1482, 1484, 1486, 1487];
 const [CAT_FORM, BEAR_FORM] = [768, 9634];
@@ -12,12 +21,29 @@ const [FIRE, FROST, FERAL] = [105781, 105762, 104938];
 const [HOLY_PALADIN, HOLY_PRIEST] = [105320, 105851];
 
 describe('findSpec', () => {
-  /** Finds the tree and the role of a player with these talents. */
-  function find(specializationId: number, nodes: Record<number, number>, ...events: string[]) {
+  /** Finds the tree and the role of a player with these talents. Somebody hits the boss this often, every 5 seconds. */
+  function find(
+    specializationId: number,
+    nodes: Record<number, number>,
+    events: readonly string[] = [],
+    hits = 13,
+  ) {
     const talents = Object.entries(nodes).map(([node, rank]) => [Number(node), rank] as const);
     const info = after(0, combatantInfo(MAGE, specializationId, [], MAGE, { talents }));
-    const spec = findSpec(inventRaid([info, ...events]), MAGE);
+    const fighting = Array.from({ length: hits }, (_, index) =>
+      after(5 * index, melee(warlock, boss)),
+    );
+    const spec = findSpec(inventRaid([info, ...events], { fighting }), MAGE);
     return spec && `${spec.tree} ${spec.playerClass}, ${spec.role}`;
+  }
+
+  /** The player changes to Cat Form after some time as a bear. */
+  function changeForm(second: number): string[] {
+    return [
+      after(0, aura('APPLIED', mage, mage, BEAR_FORM)),
+      after(second, aura('REMOVED', mage, mage, BEAR_FORM)),
+      after(second + 1, aura('APPLIED', mage, mage, CAT_FORM)),
+    ];
   }
 
   it('takes the tree with the most points', () => {
@@ -30,14 +56,17 @@ describe('findSpec', () => {
     expect(find(PRIESTS, { [HOLY_PRIEST]: 5 })).toBe('Holy Priest, healer');
   });
 
-  it('takes the role whose form lasted longer', () => {
-    const change = (second: number, form: number, change = 'APPLIED') =>
-      after(second, aura(change, mage, mage, form));
-    const asBear = [change(0, BEAR_FORM), change(40, BEAR_FORM, 'REMOVED'), change(41, CAT_FORM)];
-    const asCat = [change(0, BEAR_FORM), change(20, BEAR_FORM, 'REMOVED'), change(21, CAT_FORM)];
-    expect(find(DRUIDS, { [FERAL]: 5 }, ...asBear)).toBe('Feral Druid, tank');
-    expect(find(DRUIDS, { [FERAL]: 5 }, ...asCat)).toBe('Feral Druid, damage');
+  it('takes the role in whose form the player fought longer', () => {
+    expect(find(DRUIDS, { [FERAL]: 5 }, changeForm(40))).toBe('Feral Druid, tank');
+    expect(find(DRUIDS, { [FERAL]: 5 }, changeForm(20))).toBe('Feral Druid, damage');
     expect(find(DRUIDS, { [FERAL]: 5 })).toBe('Feral Druid, damage');
+  });
+
+  it('does not count the form that a player has without an enemy', () => {
+    expect(find(DRUIDS, { [FERAL]: 5 }, changeForm(20), 5)).toBe('Feral Druid, tank');
+    // Nobody ever hit an enemy next to them here.
+    expect(find(DRUIDS, { [FERAL]: 5 }, changeForm(40), 0)).toBe('Feral Druid, tank');
+    expect(find(DRUIDS, { [FERAL]: 5 }, changeForm(20), 0)).toBe('Feral Druid, damage');
   });
 
   it('knows nothing without the talents or the class', () => {

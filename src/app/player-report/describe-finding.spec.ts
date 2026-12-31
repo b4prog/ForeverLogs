@@ -33,6 +33,14 @@ describe('describeFinding', () => {
     ],
     ['uses', USE, { value: 0.5, done: 5, possible: 11 }, '5 of 11 possible uses', '9 or more'],
     [
+      'uses whose goal is a whole number',
+      // The computer gets 55.00000000000001 for it.
+      { ...USE, goal: { good: 0.55, fair: 0.3 } },
+      { value: 0.55, done: 55, possible: 100 },
+      '55 of 100 possible uses',
+      '55 or more',
+    ],
+    [
       'buffs that were used',
       { kind: 'proc', aura: FROSTBOLT, usedBy: FROSTBOLT, ...ADVICE },
       { value: 0.5, done: 5, possible: 10 },
@@ -139,7 +147,21 @@ describe('describeFinding', () => {
       'no flask',
       { kind: 'flask', ...ADVICE },
       { spells: [] },
-      'Neither a flask nor an elixir',
+      'Neither a flask nor an elixir at the pull',
+      undefined,
+    ],
+    [
+      'an elixir, if the log can miss another one',
+      { kind: 'flask', ...ADVICE },
+      { spells: [{ id: 901, name: 'Shadow Power' }], isUncertain: true },
+      'The log shows Shadow Power at the pull, but it can miss some',
+      undefined,
+    ],
+    [
+      'no flask, if the log can miss one',
+      { kind: 'flask', ...ADVICE },
+      { spells: [], isUncertain: true },
+      'The log shows none at the pull, but it can miss some',
       undefined,
     ],
     ['no potion', { kind: 'potions', ...ADVICE }, { done: 0, spells: [] }, 'None', undefined],

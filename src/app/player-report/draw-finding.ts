@@ -9,12 +9,14 @@ interface PeriodTexts {
   rest: string;
   /** Whether it is bad if it was there. */
   isBad?: boolean;
+  /** Whether it goes on in the time that does not count, such as a cooldown. */
+  goesOn?: boolean;
 }
 
 /** Only for the checks that measure a time. */
 const PERIOD_TEXTS: Readonly<Partial<Record<CheckKind, PeriodTexts>>> = {
   uptime: { there: 'active', rest: 'missing' },
-  use: { there: 'not ready again yet', rest: 'ready, but not used' },
+  use: { there: 'not ready again yet', rest: 'ready, but not used', goesOn: true },
   casting: { there: 'casting', rest: 'no cast' },
   attacking: { there: 'attacking', rest: 'no attack' },
   pet: { there: 'attacking', rest: 'no attack' },
@@ -67,11 +69,11 @@ interface Times {
 /** Divides the whole fight into what was good, what was bad and what does not count. */
 function listStates(
   { periods, time, isRated }: Times,
-  { there, rest, isBad = false }: PeriodTexts,
+  { there, rest, isBad = false, goesOn = false }: PeriodTexts,
   duration: number,
 ): State[] {
   const whole = [{ from: 0, to: duration }];
-  const present = overlapPeriods(periods, isBad ? time : whole);
+  const present = overlapPeriods(periods, goesOn ? whole : time);
   const absent = removePeriods(time, present);
   const states: State[] = [
     ...present.map((period) => ({ ...period, isGood: !isBad, text: there })),

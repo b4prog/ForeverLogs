@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   at,
   aura,
@@ -77,9 +77,10 @@ describe('PlayerReport', () => {
     return copy.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  async function render(raid: FightRecord, guid = MAGE) {
+  async function render(raid: FightRecord, guid = MAGE, address = '/') {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await TestBed.inject(Router).navigateByUrl(address);
     const fixture = TestBed.createComponent(PlayerReport);
     fixture.componentRef.setInput('raid', raid);
     fixture.componentRef.setInput(
@@ -209,10 +210,11 @@ describe('PlayerReport', () => {
     const report = await render(inventRaid(EVENTS), WARLOCK);
     expect(report.spec).toBe('Unknown class');
     expect(report.notes[0]).toMatch(/^The log does not have the talents of Morthan Duskweaver,/);
-    expect(report.sections.flatMap(([, ...rows]) => rows)).toEqual([
-      'Flask and elixirs: Needs work',
-      'Potions: Could be better',
-      'Staying alive',
+    expect(report.sections).toEqual([
+      ['What to improve', 'Potions: Could be better'],
+      ['What went well', 'Staying alive'],
+      // The log can miss a flask or an elixir.
+      ['Good to know', 'Flask and elixirs'],
     ]);
   });
 
@@ -225,16 +227,18 @@ describe('PlayerReport', () => {
     expect((await render(inventRaid(EVENTS))).notes.join()).not.toContain('short');
   });
 
-  it('leads to the deaths and to the avoidable damage of the player', async () => {
+  it('leads to the deaths and to the avoidable damage of the player in the whole try', async () => {
     const mechanics = [{ name: 'Ice Rain', hits: [901], avoidableBy: 'all' }] as const;
     vi.spyOn(KNOWN_BOSSES, 'get').mockReturnValue({ name: 'Frost Warden', mechanics });
     const rain = after(10, hit(boss, mage, {}, { spell: '901,"Ice Rain",16' }));
-    const report = await render(inventRaid([rain, after(12, death(mage))]));
+    // Another view showed a part of it before.
+    const address = '/?target=5&from=20&to=40';
+    const report = await render(inventRaid([rain, after(12, death(mage))]), MAGE, address);
     expect(report.links).toEqual([
-      ['Show the deaths', `/?show=deaths&player=${MAGE}`],
+      ['Show the deaths', `/?target=5&show=deaths&player=${MAGE}`],
       [
         'Show the avoidable damage',
-        `/?show=damage-taken&ability=avoidable&by=ability&player=${MAGE}`,
+        `/?target=5&show=damage-taken&ability=avoidable&by=ability&player=${MAGE}`,
       ],
     ]);
     // This player did nothing that a link could show.

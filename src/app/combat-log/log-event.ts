@@ -287,7 +287,7 @@ export interface CastEvent extends TimedEvent {
   type: 'SPELL_CAST_SUCCESS';
   /** Missing when the log does not tell who did it. */
   source?: Unit;
-  /** Missing for a spell without a target. */
+  /** Missing for a spell without a target, and for one that hits an area, such as Cone of Cold. */
   target?: Unit;
   spell: Spell;
   /** The source, even when `source` is missing. */
@@ -464,7 +464,8 @@ export interface CombatantInfoEvent extends TimedEvent {
   gear: (GearItem | undefined)[];
   /**
    * Some of the auras that the player already had. Many are missing, even among the raid buffs. The spell
-   * 1243969 is there for each player who ate, and no other event ever tells about food.
+   * 1243969 is there for each player who ate, and no other event ever tells about food. Some elixirs are always
+   * there, such as Elixir of the Mongoose, and others never, such as Greater Mageblood Elixir.
    */
   auras: { casterGuid: string; spellId: number }[];
 }

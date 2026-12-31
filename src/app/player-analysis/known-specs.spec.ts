@@ -99,7 +99,12 @@ describe('KNOWN_SPECS', () => {
 
 describe('consumables', () => {
   it('has each of them in a single list', () => {
-    const ids = [...FLASKS, ...ELIXIRS, ...POTIONS];
+    const ids = [...FLASKS.keys(), ...ELIXIRS.keys(), ...POTIONS];
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('has a name for each flask and each elixir', () => {
+    const names = [...FLASKS.values(), ...ELIXIRS.values()];
+    expect(names.filter((name) => !/^[A-Z][A-Za-z' ]+$/.test(name))).toEqual([]);
   });
 });

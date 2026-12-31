@@ -73,6 +73,10 @@ const KEEP_CURSE: Check = {
   isShared: true,
   advice: 'A curse helps the whole raid. Agree on which warlock keeps which one there.',
 };
+const PET: Check = {
+  kind: 'pet',
+  advice: 'Your demon does a large part of your damage. Send it to the next enemy at once.',
+};
 const USE_AMPLIFY_CURSE: Check = {
   kind: 'use',
   ability: AMPLIFY_CURSE,
@@ -152,16 +156,16 @@ const DEMONOLOGY: Spec = {
       kind: 'proc',
       aura: DECIMATION,
       usedBy: SOUL_FIRE,
+      isKept: true,
       needs: 105897,
-      goal: { good: 0.7, fair: 0.5 },
+      // The guides disagree on whether it is better than Shadow Bolt.
+      isInfo: true,
       advice:
-        'When the boss is below 35% of its health, your other spells make Soul Fire much faster. Cast it within 10 seconds.',
+        'If the target is below 35% of its health, your other spells make Soul Fire faster for 10 seconds. It fits best into a build with fire spells.',
     },
-    {
-      kind: 'pet',
-      excludedBy: 105900,
-      advice: 'Your demon does a large part of your damage. Send it to the next enemy at once.',
-    },
+    // Demonic Sacrifice gives up the demon for a buff. But with Soul Link, which needs that talent, players keep one.
+    { ...PET, excludedBy: 105900 },
+    { ...PET, needs: 105892 },
     USE_AMPLIFY_CURSE,
     KEEP_CURSE,
     STOPPED_CASTS,

@@ -40,6 +40,11 @@ interface AnyCheck {
   needs?: number;
   /** The node of a talent. Players who have it do not get this check. */
   excludedBy?: number;
+  /**
+   * Whether it needs an enemy next to the player, such as an attack with a melee weapon. Only for a specialization that
+   * also fights from a distance.
+   */
+  isMelee?: true;
 }
 
 /** How much of the time something was there, such as a curse on the boss. */
@@ -77,6 +82,8 @@ export interface ProcCheck extends AnyCheck {
   kind: 'proc';
   aura: Ability;
   usedBy: Ability;
+  /** Whether the player keeps the buff after such a cast, until its time is over. Then nothing gets lost if it is renewed. */
+  isKept?: true;
 }
 
 /** What has to be there for a good cast. */

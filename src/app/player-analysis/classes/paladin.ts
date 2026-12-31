@@ -139,10 +139,11 @@ const HOLY: Spec = {
       kind: 'proc',
       aura: INFUSION_OF_LIGHT,
       usedBy: HOLY_LIGHT,
+      isKept: true,
       needs: 110873,
       isInfo: true,
       advice:
-        'It makes your next Holy Light faster. If somebody lost a lot of health, this is the moment for it.',
+        'For 15 seconds, it makes your Holy Light faster. If somebody lost a lot of health, this is the moment for it.',
     },
     SHOW_LAY_ON_HANDS,
     ...HEALING,

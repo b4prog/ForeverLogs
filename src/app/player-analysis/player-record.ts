@@ -30,11 +30,9 @@ export interface PlayerRecord {
   attacked: readonly Period[];
 }
 
-/** Finds what a player did. Only somebody who fights in melee has to be next to an enemy. */
+/** Finds what a player did. */
 export function recordPlayer(raid: FightRecord, guid: string, spec?: Spec): PlayerRecord {
-  const lives = raid.tracks.get(guid)?.lives ?? [];
-  const alive = lives.map(({ start, end }) => ({ from: start, to: end }));
-  const fighting = overlapPeriods(alive, spec?.isMelee ? raid.fightingClose : raid.fighting);
+  const fighting = findFighting(raid, guid, spec);
   const inForm = raid.findBuff(guid, spec?.form);
   const active = inForm.length > 0 ? overlapPeriods(fighting, inForm) : fighting;
   const attacked = joinMoments(raid.attacks.get(guid) ?? [], MAX_ATTACK_PAUSE);
@@ -46,9 +44,26 @@ export function recordPlayer(raid: FightRecord, guid: string, spec?: Spec): Play
     casts: raid.casts.filter(({ source }) => source?.guid === guid),
     auras: raid.auras.filter(({ target }) => target.guid === guid),
     given: raid.auras.filter(({ source }) => source?.guid === guid),
-    lives,
+    lives: raid.tracks.get(guid)?.lives ?? [],
     active,
     attacked: overlapPeriods(attacked, active),
+  };
+}
+
+/** Finds when a player was alive and could hurt an enemy. Only somebody who fights in melee has to be next to it. */
+export function findFighting(raid: FightRecord, guid: string, spec?: Spec): Period[] {
+  const lives = raid.tracks.get(guid)?.lives ?? [];
+  const alive = lives.map(({ start, end }) => ({ from: start, to: end }));
+  return overlapPeriods(alive, spec?.isMelee ? raid.fightingClose : raid.fighting);
+}
+
+/** Leaves out the time without an enemy that a melee weapon could hit. */
+export function limitToMelee(record: PlayerRecord): PlayerRecord {
+  const { raid, active, attacked } = record;
+  return {
+    ...record,
+    active: overlapPeriods(active, raid.fightingClose),
+    attacked: overlapPeriods(attacked, raid.fightingClose),
   };
 }
 

@@ -36,7 +36,16 @@ describe('drawFinding', () => {
     expect(timeline?.summary).toBe('missing 0:00 to 0:10');
     expect(readAll(timeline)).toEqual([
       '0:00 to 0:10 missing',
-      '0:10 to 1:30 active',
+      '0:10 to 1:20 active',
+      '1:20 to 1:40 does not count',
+    ]);
+  });
+
+  it('shows a cooldown until its end, also when no other use counts anymore', () => {
+    const timeline = draw(USE, { periods: [{ from: 75_000, to: 90_000 }], moments: [moment(75)] });
+    expect(readAll(timeline)).toEqual([
+      '0:00 to 1:15 ready, but not used',
+      '1:15 to 1:30 not ready again yet',
       '1:30 to 1:40 does not count',
     ]);
   });

@@ -14,7 +14,7 @@ import { checkAvoidable, checkDead } from './check-survival';
 import { COMMON_CHECKS } from './common-checks';
 import type { FightRecord } from './fight-record';
 import { type Finding, rate, type Rating, type Result } from './finding';
-import { findSpell, type PlayerRecord, recordPlayer } from './player-record';
+import { findSpell, limitToMelee, type PlayerRecord, recordPlayer } from './player-record';
 import type { Spec } from './spec';
 
 /** What makes the results of a kind of check, and what a good one is. */
@@ -51,17 +51,18 @@ const METHODS: { readonly [Kind in CheckKind]: Method<Kind> } = {
 /** Runs the checks of a specialization for a player, and those for everybody. The most important one comes first. */
 export function analyzePlayer(raid: FightRecord, guid: string, spec?: Spec): Finding[] {
   const record = recordPlayer(raid, guid, spec);
+  const melee = limitToMelee(record);
   return [...(spec?.checks ?? []), ...COMMON_CHECKS]
     .filter((check) => isFor(check, record))
     .flatMap((check) => {
-      const result = run(record, check);
+      const result = run(check.isMelee ? melee : record, check);
       const ability = findAbility(check);
       return result
         ? {
             ...result,
             check,
             spell: ability && findSpell(record, ability),
-            rating: check.isInfo ? undefined : judge(check, result),
+            rating: check.isInfo || result.isUncertain ? undefined : judge(check, result),
           }
         : [];
     });

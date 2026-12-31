@@ -1,11 +1,19 @@
-import { aura, cast, combatantInfo, MAGE, unit, WARLOCK } from '../combat-log/testing/invented-log';
+import {
+  aura,
+  cast,
+  combatantInfo,
+  death,
+  MAGE,
+  unit,
+  WARLOCK,
+} from '../combat-log/testing/invented-log';
 import type { Check, CheckKind } from './check';
 import { ELIXIRS, FLASKS, POTIONS, WELL_FED } from './consumables';
 import { after, inventRaid, runCheck } from './testing/invented-raid';
 
 const [mage, warlock] = [unit(MAGE), unit(WARLOCK)];
-const [flask = 0] = FLASKS;
-const [elixir = 0, otherElixir = 0] = ELIXIRS;
+const [flask = 0] = FLASKS.keys();
+const [elixir = 0, otherElixir = 0] = ELIXIRS.keys();
 const [potion = 0, otherPotion = 0] = POTIONS;
 
 function check(kind: Extract<CheckKind, 'food' | 'flask' | 'potions' | 'enchants'>) {
@@ -27,27 +35,58 @@ describe('checkFood', () => {
 });
 
 describe('checkFlask', () => {
-  function find(...spells: number[]) {
-    const events = spells.map((spell) => after(0, aura('APPLIED', mage, mage, spell)));
+  /** When a player dies, the log has the end of every elixir. */
+  const dies = after(40, death(mage));
+
+  /** The player starts to have the effect of this drink. */
+  function drink(spell: number, second = 0): string {
+    return after(second, aura('APPLIED', mage, mage, spell));
+  }
+
+  /** The log lists these at the pull. */
+  function list(...spells: number[]): string {
+    return after(0, combatantInfo(MAGE, 1482, spells));
+  }
+
+  function find(...events: string[]) {
     const finding = check('flask')(...events);
     return [finding?.rating, ...(finding?.spells ?? []).map(({ id }) => id)];
   }
 
   it('is content with a flask or with two elixirs', () => {
-    expect(find(elixir, flask)).toEqual(['good', flask, elixir]);
-    expect(find(elixir, 10157, otherElixir)).toEqual(['good', elixir, otherElixir]);
-    expect(find(elixir)).toEqual(['fair', elixir]);
-    expect(find(10157)).toEqual(['poor']);
+    expect(find(drink(elixir), drink(flask))).toEqual(['good', flask, elixir]);
+    const both = [drink(elixir), drink(10157), drink(otherElixir)];
+    expect(find(...both)).toEqual(['good', elixir, otherElixir]);
+    expect(find(drink(elixir), dies)).toEqual(['fair', elixir]);
+    expect(find(drink(10157), dies)).toEqual(['poor']);
   });
 
-  it('counts an elixir once, however often the player drank it', () => {
-    const drink = [
-      after(0, aura('APPLIED', mage, mage, elixir)),
-      after(20, aura('REMOVED', mage, mage, elixir)),
-      after(30, aura('APPLIED', mage, mage, elixir)),
-    ];
-    expect(check('flask')(...drink)).toMatchObject({ value: 0.5 });
-    expect(check('flask')(...drink)?.spells).toHaveLength(1);
+  it('also knows those that the log only lists at the pull, by their English names', () => {
+    expect(find(list(10157, flask))).toEqual(['good', flask]);
+    expect(find(list(elixir, otherElixir))).toEqual(['good', elixir, otherElixir]);
+    const [name, listed] = [ELIXIRS.get(elixir), check('flask')(list(elixir), drink(flask))];
+    // The log names this flask like any other aura of the tests.
+    expect(listed?.spells?.map((spell) => spell.name)).toEqual(['Arcane Intellect', name]);
+  });
+
+  it('counts an elixir once, although the log lists it and the player drank it again', () => {
+    const again = [drink(elixir, 2), after(20, aura('REMOVED', mage, mage, elixir))];
+    expect(find(list(elixir, elixir), ...again, drink(elixir, 30), dies)).toEqual(['fair', elixir]);
+  });
+
+  it('only counts what the player drank up to five seconds after the pull', () => {
+    expect(find(drink(flask, 5))).toEqual(['good', flask]);
+    expect(find(drink(flask, 5.1), dies)).toEqual(['poor']);
+    // The player had this one from before the pull.
+    const end = after(30, aura('REMOVED', mage, mage, flask));
+    expect(find(end)).toEqual(['good', flask]);
+  });
+
+  it('does not rate somebody who did not die, because the log can miss some', () => {
+    expect(check('flask')()).toMatchObject({ value: 0, isUncertain: true, rating: undefined });
+    expect(check('flask')(list(elixir))).toMatchObject({ value: 0.5, rating: undefined });
+    expect(check('flask')(list(elixir), after(40, death(warlock)))?.rating).toBeUndefined();
+    expect(check('flask')(dies)).toMatchObject({ value: 0, isUncertain: false, rating: 'poor' });
   });
 });
 

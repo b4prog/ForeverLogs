@@ -2,6 +2,7 @@ import {
   aura,
   BOSS,
   cast,
+  castStart,
   death,
   debuff,
   MAGE,
@@ -128,12 +129,21 @@ describe('checkProc', () => {
   ];
 
   /** Tells when each buff was used or lost, in seconds. */
-  function check(...events: string[]) {
-    const finding = runCheck(PROC, inventRaid(events));
+  function run(proc: ProcCheck, events: readonly string[]) {
+    const finding = runCheck(proc, inventRaid(events));
     const moments = finding?.moments?.map(({ time, from, isGood }) => [
       ...[from / 1000, time / 1000, isGood ? 'used' : 'lost'],
     ]);
     return finding && { done: finding.done, possible: finding.possible, moments };
+  }
+
+  function check(...events: string[]) {
+    return run(PROC, events);
+  }
+
+  /** The buff stays after a cast. */
+  function checkKept(...events: string[]) {
+    return run({ ...PROC, isKept: true }, events);
   }
 
   it('tells which buffs were used before they ended', () => {
@@ -165,15 +175,43 @@ describe('checkProc', () => {
     ]);
   });
 
-  it('waits for the first bolt of a channel, but not for a later cast', () => {
-    expect(check(after(10, gained), after(12, lost), after(13, frostbolt))?.done).toBe(1);
-    expect(check(after(10, gained), after(12, lost), after(14, frostbolt))?.done).toBe(0);
+  it('does not take a cast after the end for a use', () => {
+    expect(check(after(10, gained), after(12, lost), after(12.1, frostbolt))?.done).toBe(1);
+    expect(check(after(10, gained), after(12, lost), after(12.2, frostbolt))?.done).toBe(0);
+  });
+
+  it('waits for the first bolt of a channel whose start the log does not have', () => {
+    const missiles: ProcCheck = { ...PROC, usedBy: { name: 'Arcane Missiles', ids: [10274] } };
+    const bolt = cast(mage, {}, { spell: '10274,"Arcane Missiles",64' });
+    const channel = [after(10, gained), after(12, lost)];
+    expect(run(missiles, [...channel, after(13, bolt)])?.done).toBe(1);
+    expect(run(missiles, [...channel, after(14, bolt)])?.done).toBe(0);
+  });
+
+  it('counts a buff that stays once, with the first cast that started meanwhile', () => {
+    const buff = [after(10, gained), after(20, renewed), after(35, lost)];
+    const casts = [
+      // This one starts too early for it, and the next one in time.
+      ...[after(9, castStart(mage)), after(12, frostbolt)],
+      ...[after(14, castStart(mage)), after(16, frostbolt), after(30, frostbolt)],
+    ];
+    expect(checkKept(...buff, ...casts)).toEqual({
+      done: 1,
+      possible: 1,
+      moments: [[10, 16, 'used']],
+    });
+    const late = [after(34, castStart(mage)), after(36, frostbolt)];
+    expect(checkKept(...buff, ...late)?.moments).toEqual([[10, 36, 'used']]);
+    expect(checkKept(...buff, ...casts.slice(0, 2))?.moments).toEqual([[10, 35, 'lost']]);
+    expect(checkKept(...buff, after(36, frostbolt))?.moments).toEqual([[10, 35, 'lost']]);
   });
 
   it('does not count a buff that the end of the fight or a death cut off', () => {
     expect(check(after(50, gained))).toBeUndefined();
     expect(check(after(50, gained), after(55, death(mage)), after(55.05, lost))).toBeUndefined();
     expect(check(after(1, frostbolt))).toBeUndefined();
+    expect(checkKept(after(50, gained))).toBeUndefined();
+    expect(checkKept(after(50, gained), after(52, frostbolt))?.done).toBe(1);
   });
 });
 

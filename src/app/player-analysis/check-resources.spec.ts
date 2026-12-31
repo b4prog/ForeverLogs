@@ -1,6 +1,7 @@
 import {
   BOSS,
   cast,
+  combatantInfo,
   death,
   heal,
   MAGE,
@@ -20,8 +21,12 @@ function castWith(second: number, power: string): string {
 }
 
 describe('checkFull', () => {
+  function run(resource: 'rage' | 'energy', events: readonly string[]) {
+    return runCheck({ kind: 'full', resource, ...ADVICE }, inventRaid(events));
+  }
+
   function check(resource: 'rage' | 'energy', ...events: string[]) {
-    const finding = runCheck({ kind: 'full', resource, ...ADVICE }, inventRaid(events));
+    const finding = run(resource, events);
     return finding && [finding.value, ...(inSeconds(finding.periods) ?? [])];
   }
 
@@ -49,9 +54,23 @@ describe('checkFull', () => {
     expect(check('energy', ...events)).toEqual([6 / 33, [6, 12]]);
   });
 
-  it('only counts the resource that it is about', () => {
-    expect(check('rage', castWith(6, '3,100,100,0'))).toEqual([0]);
-    expect(check('energy', castWith(6, '0,1000,1000,0'))).toEqual([0]);
+  it('only counts the time in which the player has this resource', () => {
+    const events = [
+      ...[castWith(6, '3,100,100,0'), castWith(20, '1,1000,1000,0')],
+      ...[castWith(30, '1,500,1000,0'), castWith(40, '3,100,100,0')],
+    ];
+    expect(check('rage', ...events)).toEqual([0.5, [20, 30]]);
+    expect(inSeconds(run('rage', events)?.time)).toEqual([[20, 40]]);
+    expect(inSeconds(run('energy', events)?.time)).toEqual([
+      [0, 20],
+      [40, 60],
+    ]);
+  });
+
+  it('tells nothing about a player who never has this resource, or if the log does not tell', () => {
+    expect(check('rage', castWith(6, '3,100,100,0'))).toBeUndefined();
+    expect(check('energy', castWith(6, '0,1000,1000,0'))).toBeUndefined();
+    expect(check('rage', after(0, combatantInfo(MAGE, 1482, [])))).toBeUndefined();
   });
 });
 

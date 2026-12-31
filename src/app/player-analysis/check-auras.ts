@@ -1,4 +1,5 @@
 import type { AuraSpan } from '../combat-log/find-auras';
+import { BOLTS, type Cast } from '../combat-log/find-casts';
 import type {
   Ability,
   BuffCondition,
@@ -17,7 +18,10 @@ export const MIN_TIME = 10_000;
 /** In milliseconds. The log can have the end of a buff this long after the cast that used it. */
 const MAX_DELAY = 100;
 
-/** In milliseconds. A channel uses a buff at its start, and its first bolt comes this much later at most. */
+/**
+ * In milliseconds. A channel uses a buff at its start. If the log only has its bolts, the first one comes this much
+ * later at most.
+ */
 const MAX_FIRST_BOLT = 1200;
 
 export function checkUptime(record: PlayerRecord, check: UptimeCheck): Result | undefined {
@@ -89,23 +93,45 @@ function isThereAt(spans: readonly AuraSpan[], stacks: number, time: number): bo
   );
 }
 
-/** Each time that the player gets the buff counts, also if the player still had it from before. */
-export function checkProc(record: PlayerRecord, { aura, usedBy }: ProcCheck): Result | undefined {
-  const uses = findUses(record, usedBy).map(({ time }) => time);
-  const moments = record.auras.filter(hasAura(aura)).flatMap((span) => {
-    const { spell, from, to, renewals } = span;
-    const starts = [from, ...renewals];
-    const lost = renewals.map((time, index) => ({
-      time,
-      from: starts[index] ?? from,
-      isGood: false,
-      spell,
-    }));
-    const isUsed = uses.some((time) => to - MAX_DELAY <= time && time <= to + MAX_FIRST_BOLT);
-    const last = { time: to, from: starts.at(-1) ?? from, isGood: isUsed, spell };
-    return isUsed || !isCutOff(record, to) ? [...lost, last] : lost;
-  });
+export function checkProc(record: PlayerRecord, check: ProcCheck): Result | undefined {
+  const uses = findUses(record, check.usedBy);
+  const list = check.isKept ? listKept : listUsedUp;
+  const moments = record.auras
+    .filter(hasAura(check.aura))
+    .flatMap((span) => list(record, span, uses));
   return moments.length > 0 ? countGood(moments) : undefined;
+}
+
+/** Each time that the player gets the buff counts, also if the player still had it from before. */
+function listUsedUp(record: PlayerRecord, span: AuraSpan, uses: readonly Cast[]): Moment[] {
+  const { spell, from, to, renewals } = span;
+  const starts = [from, ...renewals];
+  const lost = renewals.map((time, index) => ({
+    time,
+    from: starts[index] ?? from,
+    isGood: false,
+    spell,
+  }));
+  const isUsed = uses.some((use) => endsBuff(use, to));
+  const last = { time: to, from: starts.at(-1) ?? from, isGood: isUsed, spell };
+  return isUsed || !isCutOff(record, to) ? [...lost, last] : lost;
+}
+
+/** Whether a cast used up the buff that ended at this time. */
+function endsBuff({ time, spell }: Cast, end: number): boolean {
+  const delay = BOLTS.has(spell.id) ? MAX_FIRST_BOLT : MAX_DELAY;
+  return end - MAX_DELAY <= time && time <= end + delay;
+}
+
+/** A buff that a cast does not use up only counts once, however often it was renewed. It helps a cast that starts. */
+function listKept(
+  record: PlayerRecord,
+  { spell, from, to }: AuraSpan,
+  uses: readonly Cast[],
+): Moment[] {
+  const use = uses.find((cast) => from <= cast.from && cast.from <= to);
+  const moment = { time: use?.time ?? to, from, isGood: use !== undefined, spell };
+  return use || !isCutOff(record, to) ? [moment] : [];
 }
 
 /** Whether the player died then, or whether the fight was over. */

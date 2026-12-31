@@ -22,12 +22,15 @@ import { RatingSign } from './rating-sign';
 /** In milliseconds. In a shorter try, a single mistake changes the results a lot. */
 const SHORT_TRY = 60_000;
 
+/** A finding is about the whole try, whatever part of it the other views show. */
+const WHOLE_TRY: Params = { from: null, to: null };
+
 /** The views that tell more about a finding, if there is anything to see. */
 const MORE: Readonly<Partial<Record<CheckKind, { name: string; choices: Params }>>> = {
-  dead: { name: 'Show the deaths', choices: { show: 'deaths' } },
+  dead: { name: 'Show the deaths', choices: { show: 'deaths', ...WHOLE_TRY } },
   avoidable: {
     name: 'Show the avoidable damage',
-    choices: { show: 'damage-taken', ability: 'avoidable', by: 'ability' },
+    choices: { show: 'damage-taken', ability: 'avoidable', by: 'ability', ...WHOLE_TRY },
   },
 };
 
@@ -333,7 +336,7 @@ export class PlayerReport {
       {
         id: 'more',
         name: 'Good to know',
-        text: 'What is right here depends on the fight and on what the raid agreed, so there is no goal.',
+        text: 'What is right here depends on the fight and on what the raid agreed, or the log cannot tell it for sure. So there is no goal.',
         rows: rowsWith(),
       },
     ]
