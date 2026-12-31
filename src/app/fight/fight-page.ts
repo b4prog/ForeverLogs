@@ -66,7 +66,7 @@ interface Shown {
   ],
   template: `
     @if (log(); as log) {
-      <a [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
+      <a class="back" [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
     }
     @if (summary(); as summary) {
       <h1>{{ nameFight(summary) }}</h1>
@@ -77,7 +77,7 @@ interface Shown {
         </nav>
       }
       @if (fight(); as fight) {
-        <nav #nav aria-label="Analyses of this try">
+        <nav #nav class="views glass" aria-label="Analyses of this try">
           @for (link of links(); track link.id) {
             <a
               [routerLink]="[]"
@@ -143,13 +143,19 @@ interface Shown {
     .facts {
       max-width: none;
     }
-    /* The text of the first link is in line with the rest of the page. */
-    nav {
-      margin: 2rem -0.5rem 1.5rem;
-    }
     .tries {
-      margin: 1.5rem 0 0;
+      margin-top: 1.5rem;
       font-weight: 400;
+    }
+    /* All of them are on a single line of glass if the window has room for that. */
+    .views {
+      gap: 0;
+      width: fit-content;
+      margin-block: 1.5rem;
+      padding: 0.25rem;
+    }
+    .views a {
+      border-radius: 0.75rem;
     }
     /*
      * Fades the try before, while the next one opens. It starts late, because most open so fast that it

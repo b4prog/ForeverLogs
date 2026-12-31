@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -54,7 +55,15 @@ const NAMES = -1;
   selector: 'app-meter-table',
   imports: [ClassIcon, RouterLink, SpellIcon, TimeStrip],
   template: `
-    <div #region role="region" tabindex="-1" [attr.aria-label]="label()">
+    <div
+      #region
+      class="glass"
+      role="region"
+      tabindex="-1"
+      [class.scrolled]="isScrolled()"
+      [attr.aria-label]="label()"
+      (scroll)="isScrolled.set(region.scrollLeft > 0)"
+    >
       <table>
         <caption class="visually-hidden">
           {{
@@ -149,9 +158,6 @@ const NAMES = -1;
     div {
       container-type: inline-size;
       overflow-x: auto;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     table {
       width: 100%;
@@ -172,8 +178,12 @@ const NAMES = -1;
       z-index: 1;
       width: 45%;
       padding-left: 1.25rem;
-      background: var(--surface);
       text-align: left;
+    }
+    /* Now they cover the other columns, so nothing must shine through. */
+    .scrolled th:first-child {
+      background: linear-gradient(var(--row, transparent) 0 0) var(--surface);
+      box-shadow: 1px 0 var(--border);
     }
     th:last-child,
     td:last-child {
@@ -185,6 +195,13 @@ const NAMES = -1;
     }
     tbody tr {
       border-top: 1px solid var(--border);
+    }
+    /* Leads the eye from a name to its numbers. A row with a timeline has two lines. */
+    tbody tr:hover,
+    tr:has(+ .timeline:hover),
+    tr:has(+ .timeline):hover + .timeline {
+      --row: var(--hover);
+      background: var(--row);
     }
     tfoot tr {
       border-top: 2px solid var(--border);
@@ -304,6 +321,9 @@ export class MeterTable<Row extends MeterRow> {
   readonly total = input<Row>();
   /** The part of the fight that the timelines do not dim. Missing for the whole fight. */
   readonly range = input<TimeRange>();
+
+  /** The names cover a part of the other columns. */
+  protected readonly isScrolled = signal(false);
 
   protected readonly names = NAMES;
   /** The titles of the columns. Unlike the columns, they stay the same when only the values change. */

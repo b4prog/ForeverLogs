@@ -25,6 +25,7 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
   selector: 'app-import-panel',
   imports: [RouterLink],
   host: {
+    class: 'glass',
     '(document:dragover)': 'allowDrop($event)',
     '(document:drop)': 'importDropped($event)',
   },
@@ -104,9 +105,8 @@ const PROBLEMS: Readonly<Record<ImportProblem, string>> = {
       display: block;
       margin-block: 0 2.5rem;
       padding: 1.25rem;
-      border: 2px dashed var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
+      border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+      box-shadow: 0 0.5rem 1.75rem var(--shade);
     }
     .line,
     .choose {

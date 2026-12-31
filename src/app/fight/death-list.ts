@@ -38,7 +38,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
     <div #region role="region" tabindex="-1" aria-label="Deaths">
       <p role="status">{{ nothing() }}</p>
       @if (deaths().length > 0) {
-        <ol>
+        <ol class="glass">
           @for (death of deaths(); track death.id) {
             <li>
               <div class="death">
@@ -96,9 +96,6 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
     ol {
       margin: 0;
       padding: 0;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
       list-style: none;
       overflow: hidden;
       /* Nothing must stick out, because it would be cut off. */
@@ -116,7 +113,7 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
       font-variant-numeric: tabular-nums;
     }
     .death:hover {
-      background: var(--page);
+      background: var(--hover);
     }
     .player {
       display: flex;

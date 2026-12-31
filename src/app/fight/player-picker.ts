@@ -21,7 +21,7 @@ import { namePlayer } from './name-player';
         <span class="label">{{ label() }}</span>
         <span class="field">{{ count() }}</span>
       </summary>
-      <div class="panel">
+      <div class="panel floating">
         <fieldset>
           <legend>{{ hasLimit() ? 'Up to ' + max() + ' players' : 'Players' }}</legend>
           @for (player of players(); track player.guid) {
@@ -85,32 +85,36 @@ import { namePlayer } from './name-player';
       box-sizing: border-box;
       align-items: center;
       justify-content: space-between;
-      height: 2.125rem;
-      padding: 0 0.5rem;
+      height: 2.25rem;
+      padding: 0 0.9375rem 0 0.75rem;
       border: 1px solid var(--text-muted);
-      border-radius: 0.375rem;
-      background: var(--surface);
+      border-radius: 0.625rem;
+      background: var(--field);
     }
-    /* The empty text after the slash is for screen readers, which already tell whether it is open. */
+    summary:hover .field {
+      background: var(--border);
+    }
+    /* The arrow of the list. */
     .field::after {
-      content: '▾';
-      content: '▾' / '';
-      font-size: 1.25rem;
+      width: 0.375rem;
+      height: 0.375rem;
+      margin-top: -0.25rem;
+      border: solid var(--text);
+      border-width: 0 2px 2px 0;
+      content: '';
+      rotate: 45deg;
     }
     /* Above the chart and the names of the table, which stay in sight while it scrolls. */
     .panel {
       position: absolute;
       z-index: 3;
-      top: calc(100% + 0.25rem);
+      top: calc(100% + 0.375rem);
       left: 0;
       box-sizing: border-box;
       min-width: 100%;
       max-height: 22rem;
       padding: 0.75rem;
       overflow-y: auto;
-      border: 1px solid var(--text-muted);
-      border-radius: 0.375rem;
-      background: var(--surface);
     }
     fieldset {
       min-width: 0;
@@ -143,13 +147,17 @@ import { namePlayer } from './name-player';
     button {
       display: grid;
       position: absolute;
-      right: 1.75rem;
-      bottom: 0.25rem;
+      right: 2rem;
+      bottom: 0.3125rem;
       place-items: center;
       width: 1.625rem;
       height: 1.625rem;
       padding: 0;
       border-color: transparent;
+      background: none;
+    }
+    button:hover {
+      background: var(--border);
     }
     svg {
       width: 0.75rem;

@@ -34,7 +34,7 @@ import { GoogleAnalytics } from './google-analytics';
       padding-block: 0.75rem;
       padding-inline: max(clamp(1rem, 2vw, 2rem), (100% - 96rem) / 2);
       border-bottom: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--glass);
     }
     p {
       max-width: 44rem;

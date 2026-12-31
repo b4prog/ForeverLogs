@@ -194,6 +194,26 @@ test('never hides the title that has the focus behind the names, on a narrow scr
   expect(namesOverNumbers).toEqual([]);
 });
 
+test('lets nothing shine through the names while the table is scrolled', async ({ page }) => {
+  await openKill(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const table = page.getByRole('region', { name: /^Damage done by player/ });
+  const names = page.getByRole('rowheader');
+  const [glass, solid] = [/^rgba\(0, 0, 0, 0\)$/, /^rgb\(/];
+  for (const [distance, background] of [
+    [0, glass],
+    [40, solid],
+    [0, glass],
+  ] as const) {
+    await table.evaluate((element, left) => {
+      element.scrollTo(left, 0);
+    }, distance);
+    for (const name of await names.all()) {
+      await expect(name).toHaveCSS('background-color', background);
+    }
+  }
+});
+
 test('sorts by a title that is partly out of sight, with the mouse', async ({ page }) => {
   await openKill(page);
   await page.setViewportSize({ width: 320, height: 640 });
@@ -434,12 +454,11 @@ test('zooms into the room of a replay, and gives it the place of the panels', as
       element.scrollTo(0, 0);
     });
     const corner = await boxOf(view);
-    await page.mouse.move(corner.x + 1, corner.y + 1);
-    await page.keyboard.down('Control');
-    for (let turn = 0; turn < 3; turn += 1) {
-      await page.mouse.wheel(0, -100);
+    // The view does not scroll if its very corner stays in place. That corner is round, so no mouse gets there.
+    const turn = { ctrlKey: true, deltaY: -100, clientX: corner.x, clientY: corner.y };
+    for (let count = 0; count < 3; count += 1) {
+      await view.dispatchEvent('wheel', turn);
     }
-    await page.keyboard.up('Control');
     await expect(page.getByRole('button', { name: '575%' })).toBeVisible();
     const before = await middle();
     await raid.click();

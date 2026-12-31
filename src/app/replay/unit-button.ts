@@ -22,7 +22,7 @@ import { UnitBars } from './unit-bars';
       text-align: left;
     }
     button:hover {
-      background: var(--page);
+      background: var(--hover);
     }
     button[aria-pressed='true'] {
       --frame: var(--link);

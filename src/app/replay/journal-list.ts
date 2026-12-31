@@ -34,7 +34,7 @@ const LEAD = 3000;
 @Component({
   selector: 'app-journal-list',
   imports: [PanelHeading, SpellIcon, WipeText],
-  host: { '[class.minimized]': 'isMinimized()' },
+  host: { class: 'glass', '[class.minimized]': 'isMinimized()' },
   template: `
     <app-panel-heading name="Journal" [(isMinimized)]="isMinimized">
       @if (!isMinimized() && canFilter()) {
@@ -114,9 +114,6 @@ const LEAD = 3000;
       flex-direction: column;
       gap: 0.5rem;
       padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
     }
     p,
     label,
@@ -181,7 +178,7 @@ const LEAD = 3000;
     li:hover,
     h4:hover,
     .current {
-      background: var(--page);
+      background: var(--hover);
     }
     /* A border, because the high contrast mode of Windows would remove a background. */
     .current::before {
@@ -214,7 +211,7 @@ const LEAD = 3000;
     }
     /* The colors of the classes are for marks. Only with a part of the text color, all of them can be read. */
     .name {
-      color: color-mix(in srgb, var(--class), var(--text) 25%);
+      color: color-mix(in srgb, var(--class), var(--text) 35%);
     }
   `,
 })

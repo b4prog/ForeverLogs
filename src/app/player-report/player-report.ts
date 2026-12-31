@@ -74,7 +74,7 @@ const MORE: Readonly<Partial<Record<CheckKind, { name: string; choices: Params }
           <p class="note">{{ section.text }}</p>
         }
         @if (section.rows.length > 0) {
-          <div class="box">
+          <div class="box glass">
             @if (section.hasStrips) {
               <div class="times" aria-hidden="true">
                 @for (time of times(); track time) {
@@ -198,9 +198,6 @@ const MORE: Readonly<Partial<Record<CheckKind, { name: string; choices: Params }
     }
     .box {
       margin-top: 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
       font-variant-numeric: tabular-nums;
     }
     .times {

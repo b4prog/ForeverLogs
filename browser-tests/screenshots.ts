@@ -74,11 +74,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
           // The room of the replay opens later than the rest. Without it, the page is too short to scroll.
           await expect(page.locator(content)).toBeVisible();
           await page.getByRole('navigation', { name: 'Analyses of this try' }).evaluate((links) => {
-            links.style.scrollMarginTop = '1rem';
+            const root = document.documentElement.style;
+            // The header has the number of the version, so each new one would need other pictures.
+            root.setProperty('--header-position', 'static');
+            root.setProperty('scroll-padding-top', '1rem');
             links.scrollIntoView();
           });
           await waitForIcons(page);
-          await page.screenshot({ path: join(FOLDER, `${id}-${colorScheme}.png`) });
+          // Not as PNG, which cannot compress the soft light behind the page.
+          const path = join(FOLDER, `${id}-${colorScheme}.webp`);
+          await page.screenshot({ path, quality: 90 });
         }
       });
     }

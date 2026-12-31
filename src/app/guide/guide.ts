@@ -12,7 +12,7 @@ import { ConsentSetting } from '../analytics/consent-setting';
       file is what ForeverLogs reads.
     </p>
     <ol>
-      <li>
+      <li class="glass">
         <h2>Turn on Advanced Combat Logging</h2>
         <p>
           In the game, open <b>Options</b>, then <b>System</b>, then <b>Network</b>, and tick
@@ -20,7 +20,7 @@ import { ConsentSetting } from '../analytics/consent-setting';
           it, the log does not contain anyone’s health or position.
         </p>
       </li>
-      <li>
+      <li class="glass">
         <h2>Start recording</h2>
         <p>
           Before the first boss, type <code>/combatlog</code> in the chat. The game answers “Combat
@@ -28,7 +28,7 @@ import { ConsentSetting } from '../analytics/consent-setting';
         </p>
         <p>Recording ends when you log out, so start it again for every raid.</p>
       </li>
-      <li>
+      <li class="glass">
         <h2>Find the file</h2>
         <p>
           The file is in the <b>Logs</b> folder of the game. Unless you installed the game somewhere
@@ -45,19 +45,25 @@ import { ConsentSetting } from '../analytics/consent-setting';
           example, <code>WoWCombatLog-010327_203000.txt</code> started on January 3, 2027 at 20:30.
         </p>
       </li>
-      <li>
+      <li class="glass">
         <h2>Import the file</h2>
         <p>
           On the <a routerLink="/">home page</a>, choose <b>Import combat logs</b> and select the
           file. You can select several at once.
         </p>
-        <p>
-          Then open the log to see each wipe and kill, boss by boss. Open one of them to see the
-          damage and the healing of each player, what hurt the raid, which buffs and debuffs were
-          active, who cast what, and what led to each death. You can also watch a replay of the
-          whole fight. If the log has other fights against the same boss, the links next to
-          <b>Fights</b> open them in the same view.
-        </p>
+      </li>
+    </ol>
+    <h2>Explore a fight</h2>
+    <p>
+      Open a log to see each wipe and kill, boss by boss. Then open one of them to see the damage
+      and the healing of each player, what hurt the raid, which buffs and debuffs were active, who
+      cast what, and what led to each death. You can also watch a replay of the whole fight. If the
+      log has other fights against the same boss, the links next to
+      <b>Fights</b> open them in the same view.
+    </p>
+    <div class="topics">
+      <section class="glass">
+        <h3>Player analysis</h3>
         <p>
           The <b>Player analysis</b> tells each player what to improve. It opens with the one who
           recorded the log, and has all others too. The log has their talents, so ForeverLogs knows
@@ -72,6 +78,9 @@ import { ConsentSetting } from '../analytics/consent-setting';
           when something was missing. ForeverLogs knows some specializations only from guides so
           far. For these, the analysis says so.
         </p>
+      </section>
+      <section class="glass">
+        <h3>Charts</h3>
         <p>
           To compare up to six players, tick them under <b>Compare on the chart</b>. The chart then
           has a line for each of them, and the table stays the same. Point at a name above the chart
@@ -83,12 +92,18 @@ import { ConsentSetting } from '../analytics/consent-setting';
           with <b>Avoidable damage</b> if the boss has any: what players do not take if they stand
           and move well, such as a pool on the ground.
         </p>
+      </section>
+      <section class="glass">
+        <h3>Heatmap</h3>
         <p>
           The <b>Heatmap</b> colors the room by how much time the raid spent in each place, from
           green for less to red for the most. Tick some names under <b>Players</b> to see only where
           those were. To see only a part of the fight, first drag over that part on the chart of the
           damage or the healing.
         </p>
+      </section>
+      <section class="glass">
+        <h3>Replay</h3>
         <p>
           In the replay, click on a player or a boss, on the drawing or on its bars. Below the raid
           and the journal, you then see what it has done so far with each ability: the healing of a
@@ -106,6 +121,17 @@ import { ConsentSetting } from '../analytics/consent-setting';
           neither areas nor phases.
         </p>
         <p>
+          The button at the top of the raid or the journal minimizes it, which leaves more room for
+          the other one. If you minimize both on a wide screen, the drawing becomes larger.
+        </p>
+        <p>
+          To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse
+          while you hold Ctrl or ⌘. Then drag the room to move it.
+        </p>
+      </section>
+      <section class="glass">
+        <h3>Journal</h3>
+        <p>
           The <b>Journal</b> of a replay tells what happened in the fight: what the boss did, whom
           it hit, and what killed each player. Click on a line to go to 3 seconds before it in the
           replay, and see how it came to that. Tick <b>Only what cost a life</b> to leave out the
@@ -118,58 +144,89 @@ import { ConsentSetting } from '../analytics/consent-setting';
           and what it started with, and then counts what cost lives before. Click on a name to go to
           the first time that it cost a life.
         </p>
+      </section>
+    </div>
+    <div class="notes">
+      <section class="glass">
+        <h2>Your logs stay on your computer</h2>
         <p>
-          The button at the top of the raid or the journal minimizes it, which leaves more room for
-          the other one. If you minimize both on a wide screen, the drawing becomes larger.
+          ForeverLogs reads and keeps your logs in your browser, without an account or an upload.
+          The browser can delete them if you do not visit this site for a while, so keep the files
+          too.
         </p>
         <p>
-          To zoom into the room of a replay or a heatmap, use its buttons, or the wheel of the mouse
-          while you hold Ctrl or ⌘. Then drag the room to move it.
+          The icons of the spells and the classes come from another site, Wowhead. As with any
+          picture on the web, Wowhead sees your internet address and which icons your browser loads.
+          For a new spell, it also gets the number that the game gave to that spell. It never gets
+          your log, a character name or the page that you look at.
         </p>
-      </li>
-    </ol>
-    <h2>Your logs stay on your computer</h2>
-    <p>
-      ForeverLogs reads and keeps your logs in your browser, without an account or an upload. The
-      browser can delete them if you do not visit this site for a while, so keep the files too.
-    </p>
-    <p>
-      The icons of the spells and the classes come from another site, Wowhead. As with any picture
-      on the web, Wowhead sees your internet address and which icons your browser loads. For a new
-      spell, it also gets the number that the game gave to that spell. It never gets your log, a
-      character name or the page that you look at.
-    </p>
-    <p>
-      A combat log contains the character names of everyone in the raid. Keep that in mind if you
-      share the file.
-    </p>
-    <app-consent-setting />
+        <p>
+          A combat log contains the character names of everyone in the raid. Keep that in mind if
+          you share the file.
+        </p>
+      </section>
+      <app-consent-setting class="glass" />
+    </div>
   `,
   styles: `
     p {
       max-width: 44rem;
     }
-    /* Two steps next to each other if there is room for them. */
-    ol {
+    /* Two cards next to each other if there is room for them. No grid, because some are much higher. */
+    ol,
+    .topics {
+      margin-block: 1.75rem 2.5rem;
+      padding: 0;
+      columns: 34rem;
+      column-gap: 1.25rem;
+    }
+    li,
+    .topics section {
+      margin-bottom: 1.25rem;
+      break-inside: avoid;
+    }
+    .notes {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
-      gap: 1.75rem 3rem;
-      margin-block: 2.5rem 1.75rem;
-      padding: 0;
+      gap: 1.25rem;
     }
-    /* The number of the step is in this margin. */
+    .glass {
+      padding: 1.25rem 1.5rem;
+    }
+    /* An empty style, because Safari does not tell screen readers of a list without one. */
     li {
-      margin-left: 1.75rem;
+      position: relative;
+      counter-increment: step;
+      list-style-type: '';
     }
-    li::marker {
-      color: var(--accent);
-      font-size: 1.25rem;
+    /* The number of the step, in a circle next to its name. */
+    li::before {
+      position: absolute;
+      top: 1.0625rem;
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--surface);
       font-weight: 700;
+      content: counter(step);
     }
     li h2 {
-      margin-block: 0 0.5rem;
+      margin-left: 2.75rem;
     }
-    li p,
+    .glass > :first-child {
+      margin-top: 0;
+    }
+    .glass > :last-child {
+      margin-bottom: 0;
+    }
+    /* Without Google Analytics, there is nothing to set. */
+    app-consent-setting:empty {
+      display: none;
+    }
+    .glass p,
     dl {
       margin-block: 0.75rem;
     }

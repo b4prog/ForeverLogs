@@ -47,7 +47,7 @@ import type { StoredLog } from './stored-log';
       <ul>
         @for (log of choices.logs(); track log.startTime) {
           @let dateId = 'date-' + log.startTime;
-          <li>
+          <li class="glass">
             <h3>
               <a [routerLink]="['/logs', log.startTime]" [attr.aria-describedby]="dateId">{{
                 nameRaids(log)
@@ -101,10 +101,10 @@ import type { StoredLog } from './stored-log';
       grid-template-columns: 1fr auto;
       gap: 0 1rem;
       align-items: center;
-      padding: 0.75rem 1.25rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: var(--surface);
+      padding: 0.875rem 1.25rem;
+    }
+    li:hover {
+      background: var(--thick-glass);
     }
     h3,
     li p {
@@ -130,6 +130,15 @@ import type { StoredLog } from './stored-log';
       position: relative;
       grid-area: 1 / 2 / span 2;
       margin-right: -0.5rem;
+    }
+    /* A card comes a bit closer when the visitor points at it. */
+    @media (prefers-reduced-motion: no-preference) {
+      li {
+        transition: translate 0.15s;
+      }
+      li:hover {
+        translate: 0 -0.125rem;
+      }
     }
     @media (max-width: 26rem) {
       .choices,
