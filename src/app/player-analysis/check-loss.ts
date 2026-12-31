@@ -13,7 +13,8 @@ const MIN_AMOUNT = 0.5;
  * Estimates how much got lost of all that a player had at the pull, got since then or had no room for. The log only
  * tells it for some spells, so this compares what the player got while the bar was full with what usually comes. For
  * rage and energy, that is off by about a tenth of the loss in most tries. For mana it can be off by more, and tells
- * too little rather than too much.
+ * too little rather than too much. What got lost without an enemy does not count. What the player got then does,
+ * because it can still be of use later.
  */
 export function checkLoss(
   record: PlayerRecord,
@@ -35,30 +36,16 @@ export function checkLoss(
     .sort((one, other) => one.from - other.from);
   const done = addUp(losses);
   // A change of the stance costs a part of what the player had. What there was no room for comes on top of it.
-  const possible = addUpGains(steps, expect, time) + addUp(losses.filter((loss) => !loss.isChange));
+  const possible = addUpGains(steps, expect) + addUp(losses.filter((loss) => !loss.isChange));
   return possible > 0 ? { value: done / possible, done, possible, losses, time } : undefined;
 }
 
-/**
- * Adds up what a player had in the time that counts: what was there when it began, and what came since then. What came
- * and went in a pause is no part of that, but what was left at its end is.
- */
-function addUpGains(
-  steps: readonly ResourceStep[],
-  expect: Expectation,
-  time: readonly Period[],
-): number {
-  let had = 0;
-  let saved = steps[0]?.before ?? 0;
-  for (const step of steps) {
-    if (time.some(({ from, to }) => step.from < to && from < step.to)) {
-      had += Math.max(0, saved) + step.given + estimateGain(step, expect(step));
-      saved = 0;
-    } else {
-      saved += step.after - step.before;
-    }
-  }
-  return had;
+/** Adds up what a player had in the whole fight: what was there at first, and what came since then. */
+function addUpGains(steps: readonly ResourceStep[], expect: Expectation): number {
+  return steps.reduce(
+    (sum, step) => sum + step.given + estimateGain(step, expect(step)),
+    steps[0]?.before ?? 0,
+  );
 }
 
 /**
@@ -74,16 +61,18 @@ function estimateGain(step: ResourceStep, expected: number): number {
 
 /**
  * Finds what a player had no room for in a step, and since when the bar was full. What comes back steadily fills it up
- * first. Everything else comes with the event at the end.
+ * first. Everything else comes with the event at the end. If a change of the stance cost some in between, it looks as if
+ * less than nothing came. That is no overflow.
  */
 function listOverflows(step: ResourceStep, expected: number, isSteady: boolean): Loss[] {
-  const { from, to, before, spent, after, max, missed } = step;
-  const lost = after >= max ? Math.max(0, expected - gainOf(step)) : 0;
+  const { from, to, before, spent, after, max, given, missed } = step;
+  const lost = after >= max ? Math.max(0, expected - Math.max(0, gainOf(step))) : 0;
   if (isSteady) {
     const start = lost > 0 ? to - Math.round((lost / expected) * (to - from)) : to;
     return [overflow(start, to, lost), overflow(to, to, missed)];
   }
-  const start = before - spent >= max && after >= max ? from : to;
+  // If the event could give some, the bar was not full before it.
+  const start = before - spent >= max && after >= max && given === 0 ? from : to;
   return [overflow(start, to, 0), overflow(to, to, lost + missed)];
 }
 
@@ -120,8 +109,8 @@ function joinLosses(losses: readonly Loss[]): Loss[] {
 }
 
 /**
- * Finds what each change of the stance or the form cost. Some talents save a part of it. If the log has no state
- * between two changes, the first one gets what both of them cost.
+ * Finds what the changes of the stance or the form cost. Some talents save a part of it. If the log has no state between
+ * two changes, the last one gets what both of them cost.
  */
 function listChanges(
   record: PlayerRecord,
@@ -132,18 +121,11 @@ function listChanges(
     .filter(({ spell, to }) => ids.includes(spell.id) && !isCutOff(record, to))
     .map(({ to }) => to)
     .sort((one, other) => one - other);
-  const drops = new Set(steps.filter((step) => gainOf(step) < 0));
-  const changes: Loss[] = [];
-  for (const time of ends) {
-    const [drop] = [...drops]
-      .filter(({ from, to }) => from <= time && time <= to)
-      .sort((one, other) => gainOf(one) - gainOf(other));
-    if (drop) {
-      drops.delete(drop);
-      changes.push({ from: time, to: time, amount: -gainOf(drop), isChange: true });
-    }
-  }
-  return changes;
+  return steps.flatMap((step) => {
+    const time = ends.filter((end) => step.from <= end && end <= step.to).at(-1);
+    const amount = Math.max(0, -gainOf(step));
+    return time === undefined ? [] : [{ from: time, to: time, amount, isChange: true }];
+  });
 }
 
 function addUp(losses: readonly Loss[]): number {

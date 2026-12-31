@@ -237,14 +237,15 @@ describe('checkLoss with rage', () => {
   });
 
   it('knows that the bar is not full right after a cast', () => {
-    const refill = energize(mage, '30.0000,7.0000,1,100', powerOf('rage', FULL));
     const events = [
-      ...[show(0, 100, 100, 30), show(0.1, 70, 100), after(5, refill), show(10, 100, 100, 30)],
-      ...[after(12, refill), show(14, ...FULL)],
+      ...[show(0, 100, 100, 30), show(0.1, 70, 100), swing(2, [80, 100])],
+      after(5, energize(mage, '20.0000,7.0000,1,100', powerOf('rage', FULL))),
+      ...[show(10, 100, 100, 6), swing(12, FULL), show(14, ...FULL)],
     ];
+    // The last swing still found room for 6 of its 10.
     expect(listLosses(run({ resource: 'rage' }, events))).toEqual([
       [5, 10, 7],
-      [12, 14, 7],
+      [12, 14, 4],
     ]);
   });
 
@@ -290,19 +291,15 @@ describe('checkLoss with rage', () => {
     expect(run({ resource: 'rage' }, events)?.possible).toBeCloseTo(50 + 4 + 4 + 46);
   });
 
-  it('leaves out what came and went without an enemy, but not what was left', () => {
-    const fighting = [10, 15, 20, 30, 35, 45, 50].map((second) =>
-      after(second, hit(warlock, boss)),
-    );
+  it('counts all that the player had in the fight, also without an enemy', () => {
+    const fighting = [10, 15, 20].map((second) => after(second, hit(warlock, boss)));
     const events = [
-      ...[show(0, 80, 100), show(9, 30, 100), show(15, 40, 100), show(21, 40, 100)],
-      ...[show(24, 90, 100), show(26, 20, 100), show(29, 60, 100), show(34, 70, 100)],
-      ...[show(36, 70, 100), show(40, 90, 100), show(44, 45, 100), show(49, 50, 100)],
-      show(51, 50, 100),
+      ...[show(0, 80, 100), show(5, 90, 100), show(9, 30, 100), show(15, 40, 100)],
+      ...[show(25, 20, 100), show(30, 70, 100)],
     ];
-    // There were 30 at first. The first pause left 20 more than before, and the second one 25 less.
-    const possible = 30 + 10 + 20 + 10 + 5;
-    expect(run({ resource: 'rage' }, events, { fighting })?.possible).toBeCloseTo(possible);
+    const finding = run({ resource: 'rage' }, events, { fighting });
+    expect(finding?.time).toEqual([{ from: 10_000, to: 20_001 }]);
+    expect(finding?.possible).toBeCloseTo(80 + 10 + 10 + 50);
   });
 
   describe('after a change of the stance', () => {
@@ -316,8 +313,7 @@ describe('checkLoss with rage', () => {
 
     it('finds what it cost', () => {
       const events = [
-        ...[after(1, aura('APPLIED', mage, mage, FIRST_STANCE)), show(5, 62, 100)],
-        // Something else took 2 before that.
+        ...[after(1, aura('APPLIED', mage, mage, FIRST_STANCE)), show(5, 60, 100)],
         ...[after(10, aura('REMOVED', mage, mage, FIRST_STANCE)), show(10, 60, 100)],
         after(10, heal(warlock, mage, {}, powerOf('rage', [25, 100]))),
         ...[after(10, aura('APPLIED', mage, mage, SECOND_STANCE)), show(15, 25, 100)],
@@ -334,7 +330,7 @@ describe('checkLoss with rage', () => {
         { from: 10_000, to: 10_000, amount: 35, isChange: true },
         { from: 20_000, to: 20_000, amount: 20, isChange: true },
       ]);
-      expect(finding).toMatchObject({ done: 55, possible: 62 });
+      expect(finding).toMatchObject({ done: 55, possible: 60 });
     });
 
     it('does not count anything twice if the log has no state between two changes', () => {
@@ -347,8 +343,49 @@ describe('checkLoss with rage', () => {
         show(20, 25, 100),
       ];
       const finding = run(CHANGE, events);
-      expect(finding?.losses).toEqual([{ from: 10_000, to: 10_000, amount: 35, isChange: true }]);
+      expect(finding?.losses).toEqual([{ from: 11_000, to: 11_000, amount: 35, isChange: true }]);
       expect(finding).toMatchObject({ done: 35, possible: 60 });
+    });
+
+    it('finds what each change cost if one follows the other at once', () => {
+      const events = [
+        ...[show(5, 30, 100), after(10, aura('APPLIED', mage, mage, SECOND_STANCE))],
+        ...[after(10, aura('REMOVED', mage, mage, FIRST_STANCE)), show(10, 25, 100)],
+        after(10, energize(mage, '75.0000,0.0000,1,100', powerOf('rage', FULL))),
+        ...[after(11, aura('REMOVED', mage, mage, SECOND_STANCE)), show(11, 25, 100)],
+        show(20, 25, 100),
+      ];
+      const finding = run(CHANGE, events);
+      expect(listLosses(finding)).toEqual([
+        [10, 10, 5],
+        [11, 11, 75],
+      ]);
+      expect(finding?.possible).toBeCloseTo(30 + 75);
+    });
+
+    it('is no overflow, even if something fills the bar before the log shows what was left', () => {
+      const refill = (second: number, amount: number) =>
+        after(second, energize(mage, `${amount.toFixed(4)},0.0000,1,100`, powerOf('rage', FULL)));
+      const events = [
+        ...[show(0, 0, 100), swing(2, [10, 100]), refill(4, 90), swing(6, FULL)],
+        ...[after(8, aura('REMOVED', mage, mage, FIRST_STANCE)), refill(10, 75), swing(12, FULL)],
+      ];
+      const finding = run(CHANGE, events);
+      expect(listLosses(finding)).toEqual([
+        [4, 6, 10],
+        [8, 8, 75],
+        [10, 12, 10],
+      ]);
+      expect(finding?.possible).toBeCloseTo(10 + 90 + 75 + 20);
+    });
+
+    it('can cost what the player got in the last moment that counts', () => {
+      const events = [
+        ...[show(0, 25, 100), show(10, 25, 100)],
+        after(10, energize(mage, '75.0000,0.0000,1,100', powerOf('rage', FULL))),
+        ...[after(10, aura('REMOVED', mage, mage, FIRST_STANCE)), show(10, 25, 100)],
+      ];
+      expect(run(CHANGE, events)).toMatchObject({ done: 75, possible: 100 });
     });
 
     it('is no change if the player dies, or if the fight is over', () => {

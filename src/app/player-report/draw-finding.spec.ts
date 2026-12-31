@@ -114,12 +114,14 @@ describe('drawFinding', () => {
     it('puts together what is too close to each other to see it', () => {
       const losses = [
         ...[lose(5, 10, 9), lose(10, 10, 5), lose(10, 10, 45, true), lose(10.9, 13, 6)],
-        ...[lose(13, 13, 20, true), lose(99.5, 99.5, 3), lose(100, 100, 4)],
+        ...[lose(13, 13, 20, true), lose(20, 30, 8), lose(24, 24, 60, true)],
+        ...[lose(99.5, 99.5, 3), lose(100, 100, 4)],
       ];
       expect(readAll(draw(LOSS, { losses })).filter((text) => text.includes('about'))).toEqual([
         '0:05 to 0:10 full bar, about 9 rage lost',
         '0:10 to 0:13 full bar and change of stance, about 11 and 45 rage lost',
         '0:13 to 0:14 change of stance, about 20 rage lost',
+        '0:20 to 0:30 full bar and change of stance, about 8 and 60 rage lost',
         '1:39 to 1:40 full bar, about 7 rage lost',
       ]);
     });

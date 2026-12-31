@@ -126,7 +126,7 @@ function placeLosses(losses: readonly Loss[], duration: number): LossPart[] {
     const to = Math.max(loss.to, from + MIN_LOSS);
     const last = parts.at(-1);
     if (last && from < last.to) {
-      last.to = to;
+      last.to = Math.max(last.to, to);
       last.shown.push(loss);
     } else {
       parts.push({ from, to, shown: [loss] });
