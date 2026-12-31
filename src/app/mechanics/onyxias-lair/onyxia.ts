@@ -1,8 +1,12 @@
 import type { KnownBoss } from '../mechanic';
 
+/** Onyxia herself, by the ID of the creature. */
+const HERSELF = '10184';
+
 /**
- * Her breath in Classic, which has an ID for each piece of its way through the room. In WoW Forever, the breath has
- * other IDs, so perhaps no log has these. The numbers in between are no breaths.
+ * Her breath in Classic, which has an ID for each piece of its way through the room. She still has it in WoW Forever,
+ * for a raid that hides in the tunnel to the entrance. No log has all of the pieces. The numbers in between are no
+ * breaths.
  */
 const CLASSIC_BREATH: readonly number[] = [
   ...[17097, 18609],
@@ -18,43 +22,55 @@ const CLASSIC_BREATH: readonly number[] = [
 
 export const ONYXIA: KnownBoss = {
   name: 'Onyxia',
-  isFromGuides: true,
   mechanics: [
     {
       name: 'Flame Breath',
       signal: { kind: 'cast', spells: [18435] },
       hits: [18435],
       avoidableBy: 'others',
+      areas: [{ kind: 'cone', angle: 60, reach: 45 }],
     },
+    // Nobody but her target stood in its way yet, so no log tells how wide it is.
     {
       name: 'Wing Buffet',
       signal: { kind: 'cast', spells: [18500] },
       hits: [18500],
       avoidableBy: 'others',
     },
+    // It goes on to whoever is the closest, also beside her, so it has no area.
     { name: 'Cleave', hits: [19983], avoidableBy: 'others' },
-    { name: 'Tail Sweep', hits: [15847], avoidableBy: 'all' },
-    // From the air, on a player and whoever is near them.
-    { name: 'Fireball', signal: { kind: 'cast', spells: [18392] }, hits: [18392] },
-    // From the air, all the way through the room.
+    {
+      name: 'Tail Sweep',
+      signal: { kind: 'cast', spells: [15847] },
+      hits: [15847],
+      avoidableBy: 'all',
+      areas: [{ kind: 'cone', angle: 70, reach: 30, isBehind: true }],
+    },
+    // On the tank, once she is back on the ground.
+    { name: 'Knock Away', signal: { kind: 'cast', spells: [19633] }, hits: [19633] },
+    // From the air, on a player and whoever is near them. It takes about a second to get there.
+    {
+      name: 'Fireball',
+      signal: { kind: 'cast', spells: [18392], lasts: 1200 },
+      hits: [18392],
+      areas: [{ kind: 'circle', radius: 12, around: 'target' }],
+    },
+    // From the air, all the way through the room. It has no area: it missed players who were closer to her way than
+    // others whom it hit.
     {
       name: 'Breath',
-      signal: { kind: 'cast', spells: [1297517] },
+      signal: { kind: 'cast', spells: [1297517, 21131] },
       hits: [1297588, ...CLASSIC_BREATH],
       avoidableBy: 'all',
     },
-    // On whoever was in the way of the breath, or stands in the fire that it leaves.
-    {
-      name: 'Engulfing Flames',
-      signal: { kind: 'aura', on: 'player', spells: [1297589] },
-      hits: [1297589],
-      avoidableBy: 'all',
-    },
-    // From Classic too.
+    // On whoever the breath hit, for 6 seconds. No log has any damage of it.
+    { name: 'Engulfing Flames', signal: { kind: 'aura', on: 'player', spells: [1297589] } },
+    // She casts it right after each breath, but it has hurt nobody yet. The IDs are from Classic.
     { name: 'Heated Ground', hits: countIds(22191, 22202), avoidableBy: 'all' },
     // The whole raid runs away in fear.
     { name: 'Bellowing Roar', signal: { kind: 'cast', spells: [22686] } },
-    // From the cracks in the ground, after a Bellowing Roar.
+    // From the cracks in the ground, up to 2 seconds after a Bellowing Roar. The log does not tell where they are, and
+    // it hit players all over the room.
     { name: 'Lava Eruption', hits: [1297431], avoidableBy: 'all' },
     // Around an Onyxian Lair Guard.
     {
@@ -62,13 +78,28 @@ export const ONYXIA: KnownBoss = {
       signal: { kind: 'cast', spells: [1298428] },
       hits: [1298428],
       avoidableBy: 'all',
+      areas: [{ kind: 'circle', radius: 12 }],
     },
     // Of a guard. For 10 seconds, its attacks also hurt whoever is near the tank.
     {
       name: 'Ignite Weapon',
       signal: { kind: 'cast', spells: [1298437], lasts: 10_000 },
       hits: [1298438],
+      avoidableBy: 'others',
     },
+    // A player whom she attacks and who is too far away, such as after the death of the tanks. That happens at once, but
+    // nobody would see it if it was not there for a second.
+    {
+      name: 'Summon Player',
+      signal: { kind: 'cast', on: 'player', spells: [20279], lasts: 1000 },
+    },
+  ],
+  phases: [
+    { name: 'On the ground' },
+    // She walks to the end of the cave first, and only attacks half a minute later.
+    { name: 'In the air', start: { kind: 'health', creature: HERSELF, below: 0.65 } },
+    // Her first roar, at 40% health. She goes on to roar until the end.
+    { name: 'Back on the ground', start: { kind: 'cast', spell: 22686 } },
   ],
 };
 

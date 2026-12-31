@@ -138,6 +138,18 @@ describe('describeBosses', () => {
       { signal: CAST, hits: [911], areas: [{ kind: 'cone', angle: 30, reach: 40 }] },
     ],
     [
+      'Cone of 30 yards behind the enemy, 70° to each side<br>Who gets hit',
+      {
+        signal: CAST,
+        hits: [911],
+        areas: [{ kind: 'cone', angle: 70, reach: 30, isBehind: true }],
+      },
+    ],
+    [
+      'Circle with a radius of 12 yards around its target<br>Who gets hit',
+      { signal: CAST, hits: [911], areas: [{ kind: 'circle', radius: 12, around: 'target' }] },
+    ],
+    [
       'Circle with a radius of 9.5 yards around the enemy<br>Who gets hit',
       { signal: AURA, hits: [911], areas: [{ kind: 'circle', radius: 9.5 }] },
     ],
@@ -182,6 +194,10 @@ describe('describeBosses', () => {
     ['An enemy casts 901', { kind: 'cast', spell: 901 }],
     ['Creature 41 joins the fight', { kind: 'joins', creature: '41' }],
     ['No creature 41 or 42 is alive any longer', { kind: 'dead', creatures: ['41', '42'] }],
+    [
+      'Creature 41 has less than 65% of its health',
+      { kind: 'health', creature: '41', below: 0.65 },
+    ],
   ])('tells what starts a phase: %s', (text, start) => {
     const phases = [{ name: 'Ice', start }];
     expect(readTable(describeBoss({ phases }), 'Phase')).toEqual([['Ice', text]]);

@@ -167,8 +167,10 @@ function describeArea(area: MechanicArea, signal: Signal | undefined): string {
       const time = area.isOnlyAtEnd ? ' when it ends' : '';
       return `${kind} with a radius of ${area.radius.toString()} yards ${describeMiddle(area, signal)}${time}`;
     }
-    case 'cone':
-      return `Cone of ${area.reach.toString()} yards in front of the enemy, ${area.angle.toString()}° to each side`;
+    case 'cone': {
+      const side = area.isBehind ? 'behind' : 'in front of';
+      return `Cone of ${area.reach.toString()} yards ${side} the enemy, ${area.angle.toString()}° to each side`;
+    }
     default:
       return assertNever(area);
   }
@@ -177,6 +179,9 @@ function describeArea(area: MechanicArea, signal: Signal | undefined): string {
 function describeMiddle({ around }: Circle, signal: Signal | undefined): string {
   if (signal?.kind === 'ground' || signal?.kind === 'pool') {
     return 'on the ground';
+  }
+  if (around === 'target') {
+    return 'around its target';
   }
   return isCarried(signal) && !around ? 'around the player' : 'around the enemy';
 }
@@ -200,6 +205,8 @@ function describeStart(start: PhaseStart | undefined): string {
       return `Creature ${start.creature} joins the fight`;
     case 'dead':
       return `No creature ${anyOf(start.creatures)} is alive any longer`;
+    case 'health':
+      return `Creature ${start.creature} has less than ${(100 * start.below).toString()}% of its health`;
     case undefined:
       return 'The fight starts';
     default:

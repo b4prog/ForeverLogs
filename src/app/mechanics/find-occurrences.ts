@@ -46,6 +46,8 @@ export interface Occurrence {
   unit?: Unit;
   /** Who gave the aura. */
   source?: Unit;
+  /** At whom an enemy casts it. Missing if the log does not tell, and if this is `unit`. */
+  target?: Unit;
   /** Where the log has `source` first. A statue is still there, which nobody can hurt and which never moves. */
   sourcePlace?: Place;
   /** Where it stays. Missing if it moves with `unit`, and if the log does not tell. */
@@ -72,6 +74,27 @@ export function findAreaHits(
 ): MechanicHit[] {
   const lastTime = mechanic.signal?.kind === 'cast' ? to + MAX_AREA_DELAY : Infinity;
   return hits.filter(({ time, spell }) => time <= lastTime && (spells?.includes(spell.id) ?? true));
+}
+
+/**
+ * Finds where the middle of an area is: at a place where it stays, or else where a unit is. What an enemy casts at a
+ * player goes wherever that player does. This finds nothing if the log does not tell.
+ */
+export function findMiddle(
+  { unit, source, target, place }: Occurrence,
+  area: MechanicArea,
+): { place?: Place; unit?: Unit } {
+  const around = area.kind === 'circle' ? area.around : undefined;
+  switch (around) {
+    case 'caster':
+      return { place, unit: source };
+    case 'target':
+      return { unit: target };
+    case undefined:
+      return { place, unit };
+    default:
+      return assertNever(around);
+  }
 }
 
 /** An occurrence that still gets its hits. */
@@ -192,13 +215,14 @@ function readCast(
   { on, lasts = 0 }: CastSignal,
   { duration, deaths }: Findings,
 ): Found {
-  const { spell, from, time: activeFrom, source, target, place, isFinished, interrupt } = cast;
-  const unit = on === 'player' ? target : source;
+  const { spell, from, time: activeFrom, source, place, isFinished, interrupt } = cast;
+  const [unit, target] = on === 'player' ? [cast.target] : [source, cast.target];
   const death = deaths.find(({ player, time }) => player === unit?.guid && time >= from);
   const end = isFinished ? Math.min(activeFrom + lasts, death?.time ?? duration) : from;
   const to = interrupt?.time ?? end;
   const isStopped = !isFinished;
-  return { spell, from, activeFrom, to, unit, place, stacks: [], hits: [], isStopped, interrupt };
+  const times = { from, activeFrom, to };
+  return { spell, ...times, unit, target, place, stacks: [], hits: [], isStopped, interrupt };
 }
 
 /** Whether a hit can belong to it. It cannot if it is over for too long. */

@@ -212,6 +212,25 @@ describe('findPhases', () => {
     ]);
   });
 
+  it('starts a phase when a creature first has less than a part of its health', () => {
+    const start = { kind: 'health', creature: creatureId(BOSS), below: 0.65 } as const;
+    const known = { ...FROST_WARDEN, phases: [{ name: 'Ground' }, { name: 'Air', start }] };
+    const hurt = (target: string, health: number) => hit(mage, target, { health, maxHealth: 1000 });
+    const lines = [
+      at(100, START),
+      at(105, hurt(queen, 100)),
+      at(110, hurt(boss, 650)),
+      at(120, hurt(boss, 649)),
+      at(125, hurt(boss, 700)),
+      at(130, hurt(boss, 600)),
+    ];
+    expect(summarize(known, ...lines)).toEqual([
+      ['Ground', 0, 20],
+      ['Air', 20, 60],
+    ]);
+    expect(summarize(known, ...lines.slice(0, 3))).toEqual([['Ground', 0, 60]]);
+  });
+
   it('finds none if the site does not know the boss or its phases', () => {
     const lines = [at(100, START), ...shell(110, 120)];
     expect(summarize(undefined, ...lines)).toEqual([]);
