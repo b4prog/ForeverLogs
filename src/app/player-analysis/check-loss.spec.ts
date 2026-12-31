@@ -313,7 +313,8 @@ describe('checkLoss with rage', () => {
 
     it('finds what it cost', () => {
       const events = [
-        ...[after(1, aura('APPLIED', mage, mage, FIRST_STANCE)), show(5, 60, 100)],
+        ...[after(1, aura('APPLIED', mage, mage, FIRST_STANCE)), show(5, 62, 100)],
+        // Something else took 2 before that.
         ...[after(10, aura('REMOVED', mage, mage, FIRST_STANCE)), show(10, 60, 100)],
         after(10, heal(warlock, mage, {}, powerOf('rage', [25, 100]))),
         ...[after(10, aura('APPLIED', mage, mage, SECOND_STANCE)), show(15, 25, 100)],
@@ -330,7 +331,7 @@ describe('checkLoss with rage', () => {
         { from: 10_000, to: 10_000, amount: 35, isChange: true },
         { from: 20_000, to: 20_000, amount: 20, isChange: true },
       ]);
-      expect(finding).toMatchObject({ done: 55, possible: 60 });
+      expect(finding).toMatchObject({ done: 55, possible: 62 });
     });
 
     it('does not count anything twice if the log has no state between two changes', () => {

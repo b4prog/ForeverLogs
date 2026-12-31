@@ -109,8 +109,9 @@ function joinLosses(losses: readonly Loss[]): Loss[] {
 }
 
 /**
- * Finds what the changes of the stance or the form cost. Some talents save a part of it. If the log has no state between
- * two changes, the last one gets what both of them cost.
+ * Finds what each change of the stance or the form cost. Some talents save a part of it. If the log has no state between
+ * two changes, the last one gets what both of them cost. If there are several drops at a change, something else took the
+ * smaller ones.
  */
 function listChanges(
   record: PlayerRecord,
@@ -121,11 +122,14 @@ function listChanges(
     .filter(({ spell, to }) => ids.includes(spell.id) && !isCutOff(record, to))
     .map(({ to }) => to)
     .sort((one, other) => one - other);
-  return steps.flatMap((step) => {
+  const costs = new Map<number, number>();
+  for (const step of steps) {
     const time = ends.filter((end) => step.from <= end && end <= step.to).at(-1);
-    const amount = Math.max(0, -gainOf(step));
-    return time === undefined ? [] : [{ from: time, to: time, amount, isChange: true }];
-  });
+    if (time !== undefined) {
+      costs.set(time, Math.max(-gainOf(step), costs.get(time) ?? 0));
+    }
+  }
+  return [...costs].map(([time, amount]) => ({ from: time, to: time, amount, isChange: true }));
 }
 
 function addUp(losses: readonly Loss[]): number {
