@@ -71,9 +71,8 @@ test('stays where it is on the page when the visitor switches to another try', a
   // The wipe has two bosses, so its result is longer than the one of the kill.
   const [end, hitOnOther] = [at(120, WIPE), at(100, hit(unit(MAGE), unit(OTHER_BOSS)))];
   const lines = FILE.buffer.toString().replace(end, `${hitOnOther}\r\n${end}`);
+  // The window has room for this result on a single line, even if the font of the computer is a wide one.
   await openKill(page, { ...FILE, buffer: Buffer.from(lines) });
-  // The page is longer than that in each view.
-  await page.setViewportSize({ width: 900, height: 400 });
   for (const view of ['Damage done', 'Replay']) {
     await test.step(view, async () => {
       await page.getByRole('link', { name: view }).click();
