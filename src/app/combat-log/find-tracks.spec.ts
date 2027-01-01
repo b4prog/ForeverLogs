@@ -330,8 +330,35 @@ describe('findTracks', () => {
     expect(describeLives(tracks, MAGE)).toEqual(['0 to 3 †, 2', '8 to 60, 1']);
   });
 
-  it('keeps a player dead who dies again without a sign of life in between', () => {
-    const tracks = find(at(101, cast(mage)), at(110, death(mage)), at(120, death(mage)));
+  it.each([
+    ['a spell', hit(boss, mage, { x: 10, health: 0 }, { amount: 2000, overkill: 1200 })],
+    [
+      'a melee hit',
+      meleeLanded(boss, mage, { amount: 2000, overkill: 1200 }, { x: 10, health: 0 }),
+    ],
+  ])('knows that a player came back to life if %s kills them again', (_, blow) => {
+    const tracks = find(
+      at(101, cast(mage)),
+      at(110, death(mage)),
+      at(130, blow),
+      at(130.5, death(mage)),
+    );
+    expect(describeLives(tracks, MAGE)).toEqual(['0 to 10 †, 2', '30 to 30.5 †, 1']);
+    const [, life] = tracks.find(({ guid }) => guid === MAGE)?.lives ?? [];
+    expect(life?.samples).toMatchObject([{ time: 30_000, x: 10, health: 0 }]);
+  });
+
+  it.each([
+    ['anything in between', cast(warlock)],
+    ['any health that a hit could take', hit(boss, mage, { health: 0 }, { amount: 2000 })],
+    ['any health, whatever they killed', melee(mage, boss, { overkill: 1200 }, { health: 0 })],
+  ])('keeps a player dead who dies again without %s', (_, event) => {
+    const tracks = find(
+      at(101, cast(mage)),
+      at(110, death(mage)),
+      at(115, event),
+      at(120, death(mage)),
+    );
     expect(describeLives(tracks, MAGE)).toEqual(['0 to 10 †, 2']);
   });
 
@@ -340,9 +367,11 @@ describe('findTracks', () => {
     expect(describeLives(tracks, MAGE)).toEqual(['0 to 60, 2']);
   });
 
-  it('does not show a creature that was dead from the start', () => {
-    const tracks = find(at(101, hitImp({ health: 0 })));
-    expect(describeLives(tracks, IMP)).toEqual([]);
+  it.each([
+    ['was dead from the start', hitImp({ health: 0 })],
+    ['dies from the first hit', hit(mage, imp, { level: 62, health: 0 }, { overkill: 50 })],
+  ])('does not show a creature that %s', (_, event) => {
+    expect(describeLives(find(at(101, event)), IMP)).toEqual([]);
   });
 
   it('counts a death just after the end of the fight as at the end', () => {
