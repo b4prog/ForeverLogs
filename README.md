@@ -110,17 +110,6 @@ Every change merged into `main` is published to GitHub Pages as soon as its chec
 
 GitHub Pages only serves files, so the address of a page comes after a `#`, as in `/ForeverLogs/#/guide`. This is what makes refreshing or sharing any page work.
 
-## Contributing
-
-1. Create a branch and keep it to one topic.
-2. If you change the app, raise its version with `make version`. [AGENTS.md](AGENTS.md) tells by how much.
-3. Run `make check` before you push.
-4. Start each commit message with its type, for example `[fix] Count absorbed hits once`.
-5. Open a pull request. CI runs the same checks.
-6. Comment `@coderabbitai review` on it to start the [CodeRabbit](https://docs.coderabbit.ai/) review, which is not automatic while the repository has fewer than 10 stars. CodeRabbit approves the pull request once it has reviewed the latest commit, its comments are resolved and its own checks pass. If you push again and no review starts, repeat the comment.
-
-The coding rules are in [AGENTS.md](AGENTS.md). They apply to people and coding agents alike.
-
 ## License
 
 ForeverLogs is available under the [MIT License](LICENSE).
