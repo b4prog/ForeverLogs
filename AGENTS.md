@@ -125,6 +125,8 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - GitHub Pages serves the site as static files under `/ForeverLogs/`. Keep the address of a page after the `#`, and the address of a file relative.
 - The router opens every link that starts with `#` as a page. To jump to a part of a page, focus it from a button, as "Skip to content" does. If it is on another page, give the `routerLink` a `fragment`, as "Learn more" does.
 - The home page has the import and the list of logs, and nothing else. Explanations belong in the guide.
+- Search engines only know the home page, because the address of any other page is after the `#`. They show its title and its description from `src/index.html`. `src/app/app.routes.ts` has the same title, so always change both. What they must not quote, such as the question about cookies, has `data-nosnippet`, which only works on a `div`, a `section` or a `span`.
+- Never remove `google-site-verification` from `src/index.html`. It proves to Google Search Console whose site this is, and Google checks it regularly. It tells Google nothing about visitors.
 - The page grows with the window, up to `96rem`. Let a list use that width with more columns. Only running text stops at `44rem`, because longer lines are hard to read.
 - Take colors from the variables in `src/styles.css`, which have a light and a dark value. Check the contrast of a new color in both themes, also with each light behind the page at its full strength, because it shines through the glass.
 - A card has the class `glass`. What lies on top of something else, such as a dialog or the header, has the class `floating`. Only `floating` blurs what is behind it, because a replay would have to blur a card again for each picture.

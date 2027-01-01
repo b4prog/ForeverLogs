@@ -10,7 +10,8 @@ export const routes: (Routes[number] & { data: CountedPage })[] = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'ForeverLogs',
+    // As in index.html, which has the title until the site starts.
+    title: 'ForeverLogs - WoW Forever raid log analyzer, no upload',
     data: { countedAs: 'home' },
     loadComponent: () => import('./home/home').then((module) => module.Home),
   },

@@ -21,6 +21,24 @@ test.describe('without JavaScript', () => {
   });
 });
 
+test('has the title that search engines show, before and after it starts', async ({ page }) => {
+  await page.route('**/main-*.js', (route) => route.abort());
+  await page.goto('');
+  const title = 'ForeverLogs - WoW Forever raid log analyzer, no upload';
+  await expect(page).toHaveTitle(title);
+  await page.unrouteAll();
+  await page.reload();
+  await expect(page.getByText('Import combat logs')).toBeVisible();
+  await expect(page).toHaveTitle(title);
+});
+
+test('proves to Google Search Console whose site it is', async ({ page }) => {
+  await page.goto('');
+  await expect(page.getByText('Import combat logs')).toBeVisible();
+  const proof = page.locator('head > meta[name="google-site-verification"]');
+  await expect(proof).toHaveAttribute('content', /^[\w-]{43}$/);
+});
+
 test('opens a page that did not load once the visitor reloads it', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 1 });
   await page.route('**/chunk-*.js', (route) => route.abort());
@@ -35,5 +53,5 @@ test('opens a page that did not load once the visitor reloads it', async ({ page
   await page.reload();
   await expect(heading).toHaveText('Record a combat log');
   await page.goBack();
-  await expect(heading).toHaveText('Raid logs');
+  await expect(heading).toHaveText('World of Warcraft Forever raid logs');
 });

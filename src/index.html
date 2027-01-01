@@ -2,14 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>ForeverLogs</title>
+    <!-- Search engines show the title and the description. app.routes.ts has the same title. -->
+    <title>ForeverLogs - WoW Forever raid log analyzer, no upload</title>
     <!-- Relative, so that the same build works at any address, such as /ForeverLogs/. -->
     <base href="./" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Analyze World of Warcraft Forever raid logs entirely in your browser."
+      content="Analyze your World of Warcraft Forever raid logs in your browser: wipes, deaths, avoidable damage, replays and advice for each player. No account, no upload."
     />
+    <!-- Proves to Google Search Console whose site this is. Google checks it regularly, so it has to stay. -->
+    <meta name="google-site-verification" content="tOdb3VoRMRrCYCqhqp33ZRs2K8N2u7R4tXyka6TC0io" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <script>
       // Apply the saved theme before the first paint. ThemeStore reads it from here and saves it.
