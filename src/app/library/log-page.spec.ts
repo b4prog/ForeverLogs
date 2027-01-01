@@ -5,6 +5,7 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import type { Boss } from '../combat-log/fight';
 import { saveLog } from './log-database';
 import { LogPage } from './log-page';
+import { LOG_SOURCE, type LogSource } from './log-source';
 import type { FightSummary } from './stored-log';
 
 describe('LogPage', () => {
@@ -31,8 +32,9 @@ describe('LogPage', () => {
     return { guid: name, name, health, maxHealth: 10_000 };
   }
 
-  async function render(address = startTime.toString()) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  async function render(address = startTime.toString(), source?: LogSource) {
+    const shared = source ? [{ provide: LOG_SOURCE, useValue: source }] : [];
+    TestBed.configureTestingModule({ providers: [provideRouter([]), ...shared] });
     const fixture = TestBed.createComponent(LogPage);
     fixture.componentRef.setInput('startTime', address);
     fixture.detectChanges();
@@ -50,7 +52,9 @@ describe('LogPage', () => {
         const heading = page.querySelector(`#${link.getAttribute('aria-describedby') ?? ''}`);
         return [heading?.textContent, link.textContent.trim(), link.getAttribute('href')];
       }),
-      encounters: texts(page, 'h2'),
+      /** What is above the heading. */
+      top: texts(page, '.top > a, app-share-button > button'),
+      encounters: texts(page, 'h2:not(dialog *)'),
       /** What each row says, for each encounter. */
       tries: [...page.querySelectorAll('ol')].map((list) =>
         [...list.querySelectorAll('li')].map((row) => texts(row, 'a, span:not(:has(span))')),
@@ -134,6 +138,24 @@ describe('LogPage', () => {
     await store(fight(5, 125, { bosses }));
     const page = await render();
     expect(page.tries).toEqual([[['Try 1', '21:05', '2 min 5 s', 'Wipe', ...health]]]);
+  });
+
+  it('leads back to the other logs, and shares this one', async () => {
+    await store(fight(5, 125, {}));
+    const page = await render();
+    expect(page.top).toEqual(['Back to your logs', 'Share this log']);
+  });
+
+  it('does neither in a file that somebody shared', async () => {
+    const log = { startTime, fileSize: 1, fights: [fight(5, 125, {})] };
+    const page = await render(startTime.toString(), {
+      isSharedFile: true,
+      listLogs: () => Promise.resolve([log]),
+      openFight: () => Promise.reject(new Error('Nobody opens a try here')),
+    });
+    expect(page.heading).toBe('The Deeps');
+    expect(page.top).toEqual([]);
+    expect(page.tries).toEqual([[['Try 1', '21:05', '2 min 5 s', 'Wipe', 'No boss was hurt']]]);
   });
 
   it('names the log in the title of the browser tab', async () => {

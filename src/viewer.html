@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- tools/build-viewer.mjs puts the files that this page names into the page itself. Nobody who gets it has them. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ForeverLogs</title>
+    <!-- No base address as in index.html: a file on a disk could not change its own address then. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // As in index.html.
+      try {
+        const theme = localStorage.getItem('foreverlogs.theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.style.colorScheme = theme;
+        }
+      } catch {
+        // The browser blocks storage: follow the system theme.
+      }
+    </script>
+  </head>
+  <body>
+    <app-root>
+      <!-- The viewer removes this when it starts. -->
+      <p class="lead starting">
+        This raid log is opening. If this text stays, open the file in a browser that is up to date,
+        with JavaScript on. If that does not help, the file is not complete: ask for it again.
+      </p>
+    </app-root>
+    <!-- The log goes here. -->
+    <!-- After the log. So the viewer does not start if the end of the file is missing. -->
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

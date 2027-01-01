@@ -1,11 +1,13 @@
-import { computed, resource, Service } from '@angular/core';
-import { deleteLog, listLogs } from './log-database';
+import { computed, inject, resource, Service } from '@angular/core';
+import { deleteLog } from './log-database';
+import { LOG_SOURCE } from './log-source';
 import type { StoredLog } from './stored-log';
 
-/** The logs that this browser keeps. */
+/** The logs that this browser keeps, or the one in a shared file. */
 @Service()
 export class LogLibrary {
-  private readonly stored = resource({ loader: () => listLogs() });
+  private readonly source = inject(LOG_SOURCE);
+  private readonly stored = resource({ loader: () => this.source.listLogs() });
 
   /** The newest first. There is none if the site could not read them. */
   readonly logs = computed(() =>
@@ -18,7 +20,7 @@ export class LogLibrary {
   /** Whether the browser did not let the site read the logs. */
   readonly hasFailed = computed(() => this.stored.status() === 'error');
 
-  /** Gives the log of the recording that started at this time, if this browser has it. */
+  /** Gives the log of the recording that started at this time, if there is one. */
   find(startTime: number): StoredLog | undefined {
     return this.logs().find((log) => log.startTime === startTime);
   }
@@ -28,7 +30,7 @@ export class LogLibrary {
     this.stored.reload();
   }
 
-  /** Deletes a log and its fights. */
+  /** Deletes a log and its fights from this browser. */
   async delete({ startTime }: StoredLog): Promise<void> {
     await deleteLog(startTime);
     this.stored.update((logs) => logs?.filter((log) => log.startTime !== startTime));

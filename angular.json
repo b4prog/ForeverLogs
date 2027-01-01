@@ -23,6 +23,10 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "viewer.html",
+                "input": "dist-viewer"
               }
             ],
             "styles": ["src/styles.css"]
@@ -51,6 +55,23 @@
           },
           "defaultConfiguration": "production"
         },
+        "viewer": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": { "base": "dist-viewer", "browser": "" },
+            "browser": "src/viewer.ts",
+            "index": false,
+            "tsConfig": "tsconfig.app.json",
+            "styles": ["src/styles.css"],
+            "budgets": [
+              {
+                "type": "initial",
+                "maximumWarning": "800kB",
+                "maximumError": "1MB"
+              }
+            ]
+          }
+        },
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
@@ -66,7 +87,11 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "setupFiles": ["src/testing/block-network.ts", "src/testing/no-resize-observer.ts"]
+            "setupFiles": [
+              "src/testing/block-network.ts",
+              "src/testing/dialog.ts",
+              "src/testing/no-resize-observer.ts"
+            ]
           }
         }
       }

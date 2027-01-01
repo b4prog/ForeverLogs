@@ -25,12 +25,18 @@ $(MODULES): package.json package-lock.json
 .PHONY: install
 install: $(MODULES) ## Install the dependencies
 
+.PHONY: viewer
+viewer: $(MODULES) ## Build the page that shows a shared log into dist-viewer/
+	npx ng run forever-logs:viewer
+	node tools/build-viewer.mjs
+
+# The site has the viewer among its files. While this runs, a change does not reach the viewer.
 .PHONY: start
-start: $(MODULES) ## Serve the site on http://localhost:4200 and reload on changes
+start: viewer ## Serve the site on http://localhost:4200 and reload on changes
 	npx ng serve
 
 .PHONY: build
-build: $(MODULES) ## Build the site into dist/
+build: viewer ## Build the site into dist/
 	npx ng build
 
 .PHONY: test
@@ -98,4 +104,4 @@ spell-icons: $(MODULES) ## Add the spells of your own logs to the list of icons
 
 .PHONY: clean
 clean: ## Remove every generated file, dependencies included
-	rm -rf .angular coverage dist node_modules out-tsc test-results
+	rm -rf .angular coverage dist dist-viewer node_modules out-tsc test-results

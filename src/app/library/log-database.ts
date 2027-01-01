@@ -79,6 +79,11 @@ export async function deleteLog(startTime: number): Promise<void> {
 
 /** Reads a fight of a stored log. The position is the one in `StoredLog.fights`. */
 export async function openFight(startTime: number, position: number): Promise<Fight> {
+  return unpackFight(await readPackedFight(startTime, position));
+}
+
+/** Gives what `packFight` made of a fight of a stored log. */
+export async function readPackedFight(startTime: number, position: number): Promise<ArrayBuffer> {
   const fight = await access(
     'readonly',
     (stores) =>
@@ -87,7 +92,7 @@ export async function openFight(startTime: number, position: number): Promise<Fi
   if (!fight) {
     throw new Error('The browser does not have this fight');
   }
-  return unpackFight(fight);
+  return fight;
 }
 
 /**

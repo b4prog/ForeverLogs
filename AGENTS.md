@@ -5,6 +5,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 ## Privacy and content
 
 - Never commit a combat log, or a player name or GUID taken from one. Logs contain real player names. `WoWCombatLog/` holds local sample logs and is ignored by git.
+- The same goes for a log that somebody shared from the site. Its file has the same names and lines.
 - Test data must be invented or anonymized.
 - Never send log content anywhere. Reading, storing and analyzing a log all happen in the browser. The only exceptions are the ID of a spell, which `src/app/spell-icon/` sends to Wowhead to get its icon, and the name of the icon of a spell or a class, which loads its picture from there. Never send anything else with them, such as a cookie or the address of the page. Google Analytics gets no log content at all: see [Analytics](#analytics).
 - Never add Blizzard artwork or other game files to the repository. The icons of spells and classes come from Wowhead when a visitor needs them. The only exception is the pictures of the README in `docs/`, which show the site with these icons.
@@ -67,6 +68,16 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - After a change to a specialization, run `make check-logs`. It compares the names of its spells with the local logs, and lists how the results of its players spread. A goal is good if skilled players reach it, and others often do not. If nearly everybody or nearly nobody does, look for a mistake first.
 - A specialization that no log has confirmed yet has `isFromGuides`. As soon as a local log has such a player, `make check-logs` mentions that. Then correct its checks and goals, and remove `isFromGuides` once the results make sense.
 - Test the logic with an invented specialization, so that a corrected ID never breaks a test.
+
+## Shared logs
+
+- `src/app/share/` makes a file of a log or of a single try, which shows it without the site: the viewer with the fights in it. `src/viewer.ts` starts the viewer, `src/app/viewer/` has its routes, and `tools/build-viewer.mjs` puts all of it into one page.
+- The viewer only has the pages that show a log. It must have neither the import nor the guide nor Google Analytics, and it must contact nobody but Wowhead for the icons. So what it imports must not lead to these, and `src/app/layout/` has what it shares with the site.
+- The pages of a log get it from `LOG_SOURCE`, which is the database of the browser on the site, and the page itself in a shared file. Hide what only the site can do if `isSharedFile` is true.
+- A shared file opens from a disk. So its page must not have a base address, and nothing in it can load another file of the site, such as a picture.
+- The log comes before the script in the page. If the end of the file is missing, the viewer does not start, and the page keeps the text that tells what to do.
+- A tab that is still open from before an update puts its log into the new viewer. So the place for the log in `src/viewer.html` stays the same, and the viewer must read what earlier versions of the site wrote there, as the site does with the logs that they stored.
+- A single try keeps its numbers in `numbers`, because the file has nothing of the other tries.
 
 ## Spell icons
 

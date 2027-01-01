@@ -1,18 +1,25 @@
 import { Component, computed, effect, inject, input, numberAttribute } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { ShareButton } from '../share/share-button';
 import { countTries, formatStart, nameLog, nameRaids, UNREADABLE_LOGS } from './describe-log';
 import { describeHealth, formatDuration, formatPull, nameResult, nameTry } from './describe-try';
 import { LogLibrary } from './log-library';
+import { LOG_SOURCE } from './log-source';
 import { groupTries } from './stored-log';
 
 /** Lists the tries of a stored log, boss by boss. */
 @Component({
   selector: 'app-log-page',
-  imports: [RouterLink],
+  imports: [RouterLink, ShareButton],
   template: `
     @if (log(); as log) {
-      <a class="back" routerLink="/">Back to your logs</a>
+      @if (!isSharedFile) {
+        <div class="top">
+          <a class="back" routerLink="/">Back to your logs</a>
+          <app-share-button [log]="log" />
+        </div>
+      }
       <h1>{{ nameRaids(log) }}</h1>
       <p class="lead">{{ formatStart(log) }} · {{ countTries(log) }}</p>
       <div class="encounters">
@@ -146,6 +153,7 @@ import { groupTries } from './stored-log';
 })
 export class LogPage {
   protected readonly library = inject(LogLibrary);
+  protected readonly isSharedFile = inject(LOG_SOURCE).isSharedFile;
   protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;
   protected readonly formatStart = formatStart;

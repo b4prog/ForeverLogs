@@ -25,6 +25,7 @@ ForeverLogs is a web page that analyzes World of Warcraft Forever raid combat lo
 - **Read what happened in a try:** next to the replay, a journal tells phase by phase what the boss did, whom it hit and what killed each player. For a wipe, it first sums up what cost lives, and tells when the raid fell apart. Click on a line to see that moment in the replay, or show only what cost a life. For a boss that the site does not know yet, the journal only has the deaths.
 - **See where players stood:** the heatmap colors the room from green to red, by how much time the whole raid, or the players that you choose, spent in each place.
 - **Keep your logs:** imported logs stay in your browser, where you can sort them, filter them by raid and by boss, open them again or delete them.
+- **Share a log or a single try:** as one small file, which others open in their browser with the same views, without the site and even offline. Your browser makes the file, so nothing is uploaded. It has the character names of everyone in the raid.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/players-dark.webp">
@@ -59,6 +60,7 @@ make start
 | `make install`         | Install the dependencies                                         |
 | `make start`           | Serve the site and reload on changes                             |
 | `make build`           | Build the site into `dist/`                                      |
+| `make viewer`          | Build the page of a shared log into `dist-viewer/`               |
 | `make test`            | Run the unit tests once                                          |
 | `make test-watch`      | Run the unit tests again on every change                         |
 | `make test-browser`    | Test the built site in Google Chrome                             |
@@ -97,6 +99,12 @@ The site shows the icon of each spell next to its name. The pictures belong to B
 ### Class icons
 
 The site shows the icon of the class next to the name of a player. As with the spells, the browser of the visitor loads the picture from Wowhead. Without Wowhead, each class has a drawing of our own from `src/app/class-icon/`.
+
+### Shared logs
+
+A shared log is a single page without any other file, so it opens from a disk. `make viewer` builds the part of the site that shows a log into such a page, `viewer.html`, and `make start` and `make build` do that first, because the site has this page among its files. When a visitor shares a log, the browser loads the page, puts the fights into it and saves it. A shared log always stays as it was when somebody saved it, also if the site changes.
+
+It has real player names, as the combat log does. So git ignores any file named `ForeverLogs-*.html`, which is how the site calls them.
 
 ### Deployment
 
