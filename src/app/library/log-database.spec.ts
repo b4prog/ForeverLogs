@@ -1,9 +1,17 @@
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { FightFinder } from '../combat-log/fight-finder';
 import { LogReader } from '../combat-log/log-reader';
-import { packFight } from '../combat-log/pack-fight';
+import { packFight, unpackFight } from '../combat-log/pack-fight';
 import { at, KILL, START, WIPE } from '../combat-log/testing/invented-log';
-import { deleteLog, findLog, listLogs, openFight, saveLog } from './log-database';
+import {
+  deleteLog,
+  findLog,
+  listLogs,
+  openFight,
+  type PackedLog,
+  readPackedLog,
+  saveLog,
+} from './log-database';
 import type { StoredLog } from './stored-log';
 
 describe('log database', () => {
@@ -84,6 +92,26 @@ describe('log database', () => {
     expect(await openFight(monday, 0)).toMatchObject({ result: 'kill' });
     await expect(openFight(monday, 1)).rejects.toThrow('does not have this fight');
     expect(await openFight(tuesday, 0)).toMatchObject({ result: 'wipe' });
+  });
+
+  it('reads a log with all its fights, even if another tab replaces it meanwhile', async () => {
+    const [wipe, kill] = [
+      await pack(at(10, START), at(40, WIPE)),
+      await pack(at(100, START), at(160, KILL)),
+    ];
+    const readResults = async ({ fights }: PackedLog) =>
+      (await Promise.all(fights.map(unpackFight))).map(({ result }) => result);
+    await saveLog(storedLog(tuesday), [kill]);
+    await saveLog(storedLog(monday), [wipe, kill]);
+    const [before] = await Promise.all([
+      readPackedLog(monday),
+      saveLog(storedLog(monday, 2000), [kill, wipe, wipe]),
+    ]);
+    expect(before.log).toEqual(storedLog(monday));
+    expect(await readResults(before)).toEqual(['wipe', 'kill']);
+    const after = await readPackedLog(monday);
+    expect(after.log).toEqual(storedLog(monday, 2000));
+    expect(await readResults(after)).toEqual(['kill', 'wipe', 'wipe']);
   });
 
   it.each([1000, 2000])('keeps a log of 2000 bytes instead of one of %i', async (fileSize) => {

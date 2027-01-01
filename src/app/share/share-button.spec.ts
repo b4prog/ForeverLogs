@@ -16,9 +16,9 @@ describe('ShareButton', () => {
   /** Almost as large as the real one. */
   const viewer = `${' '.repeat(740_000)}<!-- The log goes here. -->`;
 
-  async function render(shared?: Try) {
+  async function render(shared?: Try, shown = log) {
     const fixture = TestBed.createComponent(ShareButton);
-    fixture.componentRef.setInput('log', log);
+    fixture.componentRef.setInput('log', shown);
     fixture.componentRef.setInput('only', shared);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
@@ -112,6 +112,18 @@ describe('ShareButton', () => {
     expect(saved).toEqual([]);
     await button.click('Share this log');
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares the log as the browser has it, not an older version that this tab still shows', async () => {
+    serve(viewer);
+    const { saved } = watchSaves();
+    // Another tab imported the rest of the recording after this one had listed the logs.
+    const unfinished = fights.map((fight) => ({ ...fight, result: 'unfinished' as const }));
+    const [shown] = findTries(unfinished, 0);
+    const button = await render(shown, { ...log, fileSize: 0, fights: unfinished });
+    await button.click('Share this try');
+    await button.click('Save file');
+    expect(saved).toEqual(['ForeverLogs-2026-12-24-Frost-Warden-kill.html']);
   });
 
   it('explains that there is no connection, and tries again when the visitor does', async () => {

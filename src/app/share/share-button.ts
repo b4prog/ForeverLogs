@@ -80,7 +80,7 @@ export class ShareButton {
   /** Starts as soon as the dialog is open, so that the browser can save the file right after the click. */
   protected readonly file = resource({
     params: () => (this.isOpen() ? { log: this.log(), only: this.only() } : undefined),
-    loader: ({ params: { log, only } }) => makeFile(log, only),
+    loader: ({ params: { log, only } }) => makeFile(log.startTime, only?.position),
   });
   /** While the browser tries again, the resource still has the old error. */
   protected readonly hasFailed = computed(
