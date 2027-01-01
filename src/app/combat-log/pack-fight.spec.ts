@@ -58,6 +58,17 @@ describe('packFight', () => {
     expect(await unpackFight(await packFight(found))).toEqual(found.fight);
   });
 
+  it('gives back the class of a player whom the log only listed at an earlier pull', async () => {
+    const found = readFight(
+      at(1, combatantInfo(MAGE, 1482)),
+      at(100, START),
+      at(101, mageHitsBoss),
+      at(160, KILL),
+    );
+    expect(found.fight.players).toMatchObject([{ guid: MAGE, playerClass: 'Mage' }]);
+    expect(await unpackFight(await packFight(found))).toEqual(found.fight);
+  });
+
   it('gives back a fight whose end is missing', async () => {
     const found = readFight(
       at(10, START),

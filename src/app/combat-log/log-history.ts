@@ -1,7 +1,20 @@
 import { assertNever } from '../shared/assert-never';
-import type { Fight } from './fight';
+import type { Fight, PlayerClass } from './fight';
 import type { AuraEvent, LogEvent, WorldMarkerPlacedEvent } from './log-event';
 import { isPlayer, namedUnits } from './unit';
+
+/** The class of each specialization. There is no 1483 in any known log. */
+const CLASSES: ReadonlyMap<number, PlayerClass> = new Map([
+  [1482, 'Mage'],
+  [1484, 'Druid'],
+  [1485, 'Hunter'],
+  [1486, 'Paladin'],
+  [1487, 'Priest'],
+  [1488, 'Rogue'],
+  [1489, 'Shaman'],
+  [1490, 'Warlock'],
+  [1491, 'Warrior'],
+]);
 
 /**
  * Mind Control and Subjugate Demon. Whoever casts one of them controls the target, which the log does
@@ -27,6 +40,7 @@ const NO_CONTEXT: FightContext = {
 export class LogHistory {
   private instanceNames: Map<number, string | undefined>;
   private playerNames: Map<string, string | undefined>;
+  private playerClasses: Map<string, PlayerClass | undefined>;
   private owners: Map<string, string>;
   private auras: Map<string, AuraEvent>;
   private markers: Map<number, WorldMarkerPlacedEvent>;
@@ -36,6 +50,9 @@ export class LogHistory {
   constructor(context = NO_CONTEXT) {
     this.instanceNames = new Map([[context.instanceId, context.instanceName]]);
     this.playerNames = new Map(context.players.map(({ guid, name }) => [guid, name]));
+    this.playerClasses = new Map(
+      context.players.map(({ guid, playerClass }) => [guid, playerClass]),
+    );
     this.owners = new Map(context.owners);
     this.auras = new Map(context.auras.map((aura) => [auraKey(aura), aura]));
     this.markers = new Map(context.markers.map((marker) => [marker.marker, marker]));
@@ -46,6 +63,7 @@ export class LogHistory {
     const copy = new LogHistory();
     copy.instanceNames = new Map(this.instanceNames);
     copy.playerNames = new Map(this.playerNames);
+    copy.playerClasses = new Map(this.playerClasses);
     copy.owners = new Map(this.owners);
     copy.auras = new Map(this.auras);
     copy.markers = new Map(this.markers);
@@ -76,6 +94,14 @@ export class LogHistory {
     return this.playerNames.get(guid);
   }
 
+  /**
+   * The log only tells the class of who is there at a pull. For somebody who comes later, this is from an earlier one,
+   * because a player never changes the class.
+   */
+  playerClass(guid: string): PlayerClass | undefined {
+    return this.playerClasses.get(guid);
+  }
+
   /** The unit that controls this one, or that did last. */
   owner(guid: string): string | undefined {
     return this.owners.get(guid);
@@ -89,6 +115,9 @@ export class LogHistory {
     }
     if (event.kind === 'zoneChange' || event.kind === 'encounterStart') {
       this.nameInstance(event.instanceId);
+    }
+    if (event.kind === 'combatantInfo') {
+      this.playerClasses.set(event.playerGuid, CLASSES.get(event.specializationId));
     }
     if (event.kind === 'aura') {
       this.addAura(event);

@@ -8,7 +8,7 @@ export interface Player {
   guid: string;
   /** As in `Unit`. Missing when the log does not name the player before the end of the fight. */
   name?: string;
-  /** Missing if the log does not have it, or for a class that the site does not know. */
+  /** Missing when the log does not tell it before the end of the fight, or for a class that the site does not know. */
   playerClass?: PlayerClass;
 }
 
@@ -28,8 +28,8 @@ export type FightResult = 'kill' | 'wipe' | 'unfinished';
  * A try at an encounter, from the pull to the kill or the wipe.
  *
  * The site keeps the fights of a log and drops the rest. So a fight also has everything from before the
- * pull that the analysis needs: names, owners, auras and markers. It stores all of that with the lines
- * of the fight, as `pack-fight.ts` explains.
+ * pull that the analysis needs: names, classes, owners, auras and markers. It stores all of that with the
+ * lines of the fight, as `pack-fight.ts` explains.
  */
 export interface Fight extends Encounter {
   instanceId: number;

@@ -455,7 +455,7 @@ export interface GearItem {
   temporaryEnchantId?: number;
 }
 
-/** A player at the start of an encounter. */
+/** A player at the start of an encounter. There is none for a player who only comes after the pull. */
 export interface CombatantInfoEvent extends TimedEvent {
   kind: 'combatantInfo';
   type: 'COMBATANT_INFO';

@@ -291,6 +291,31 @@ describe('FightFinder', () => {
       ]);
     });
 
+    describe('whom the log does not list, because they came after the pull', () => {
+      const list = combatantInfo(MAGE, 1482);
+
+      /** The class of the mage in each of two tries with these events. */
+      function findClasses(first: string, second: string) {
+        const fights = findFights(
+          at(10, START),
+          at(11, first),
+          at(40, WIPE),
+          at(100, START),
+          at(101, second),
+          at(160, KILL),
+        );
+        return fights.map(({ players }) => players.find(({ guid }) => guid === MAGE)?.playerClass);
+      }
+
+      it('have the class that the log told at an earlier pull', () => {
+        expect(findClasses(list, mageHitsBoss)).toEqual(['Mage', 'Mage']);
+      });
+
+      it('have no class if the log only tells it at a later pull', () => {
+        expect(findClasses(mageHitsBoss, list)).toEqual([undefined, 'Mage']);
+      });
+    });
+
     it.each([
       [1482, 'Mage'],
       [1483, undefined],

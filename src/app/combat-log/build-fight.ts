@@ -1,20 +1,7 @@
-import type { Boss, Fight, FightResult, Player, PlayerClass } from './fight';
+import type { Boss, Fight, FightResult, Player } from './fight';
 import type { EncounterEndEvent, EncounterStartEvent, LogEvent, UnitState } from './log-event';
 import type { LogHistory } from './log-history';
 import { isControlledByPlayer, isCreature, isRaidMember, namedUnits } from './unit';
-
-/** The class of each specialization. There is no 1483 in any known log. */
-const CLASSES: ReadonlyMap<number, PlayerClass> = new Map([
-  [1482, 'Mage'],
-  [1484, 'Druid'],
-  [1485, 'Hunter'],
-  [1486, 'Paladin'],
-  [1487, 'Priest'],
-  [1488, 'Rogue'],
-  [1489, 'Shaman'],
-  [1490, 'Warlock'],
-  [1491, 'Warrior'],
-]);
 
 const BOSS_LEVEL = 63;
 
@@ -59,7 +46,7 @@ export function buildFight(record: FightRecord): FoundFight | undefined {
   const units = new Set(events.flatMap(findUnits));
   const auras = history.activeAuras.filter((aura) => units.has(aura.target.guid));
   const markers = history.placedMarkers.filter((marker) => marker.instanceId === start.instanceId);
-  // The events can name a player, or tell the owner of a pet.
+  // The events can tell the name and the class of a player, or the owner of a pet.
   events.forEach((event) => {
     history.add(event);
   });
@@ -122,21 +109,21 @@ function findUnits(event: LogEvent): string[] {
   return guids;
 }
 
-/** The log lists the raid with the class of each player. Someone who is not in that list still counts. */
+/** The log lists the raid at the pull. Someone who is not in that list still counts, such as who comes later. */
 function findPlayers(events: LogEvent[], history: LogHistory): Player[] {
-  const classes = new Map<string, PlayerClass | undefined>();
+  const guids = new Set<string>();
   for (const event of events) {
     if (event.kind === 'combatantInfo') {
-      classes.set(event.playerGuid, CLASSES.get(event.specializationId));
+      guids.add(event.playerGuid);
     }
     for (const { guid } of namedUnits(event).filter(isRaidMember)) {
-      classes.set(guid, classes.get(guid));
+      guids.add(guid);
     }
   }
-  return [...classes].map(([guid, playerClass]) => ({
+  return [...guids].map((guid) => ({
     guid,
     name: history.playerName(guid),
-    playerClass,
+    playerClass: history.playerClass(guid),
   }));
 }
 
