@@ -1,6 +1,9 @@
 import type { Room } from './room';
 
-/** A cave of ice with pillars of rock, and a ruin in the east. */
+/**
+ * A cave of ice with pillars of rock, and a ruin in the east. The long straight edges that maps show there are
+ * only seams between their pictures: in the logs, players walk across them.
+ */
 const CHILLHOWL: Room = {
   frame: { south: 752.1, north: 879.2, east: 141.7, west: 332.3 },
   floor: [
@@ -63,10 +66,6 @@ const CHILLHOWL: Room = {
       861, 156.5, 862, 160, 861, 162, 855, 163.7, 853, 161.5, 851.7, 159.3, 852.8, 155.5, 855.5,
       154.5, 858.5, 154,
     ],
-  ],
-  steps: [
-    [752.1, 204, 821.4, 204, 821.6, 188.5],
-    [752.1, 164.8, 803.8, 164.8, 803.8, 142],
   ],
 };
 
