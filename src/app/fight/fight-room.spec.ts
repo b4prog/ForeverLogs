@@ -7,6 +7,7 @@ import { packFight } from '../combat-log/pack-fight';
 import { at, BOSS, cast, hit, KILL, MAGE, START, unit } from '../combat-log/testing/invented-log';
 import { readFight } from '../combat-log/testing/read-fight';
 import { saveLog } from '../library/log-database';
+import { LOG_SOURCE } from '../library/log-source';
 import { summarize } from '../library/stored-log';
 import { openRoom } from '../room/open-room';
 import { FightRoom, ROOM_VIEWS } from './fight-room';
@@ -22,7 +23,7 @@ describe('FightRoom', () => {
     await saveLog(log, isStored ? [await packFight(found)] : []);
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const room = TestBed.runInInjectionContext(() =>
-      resource({ loader: () => openRoom(log, fight.encounterId) }),
+      resource({ loader: () => openRoom(TestBed.inject(LOG_SOURCE), log, fight.encounterId) }),
     );
     const fixture = TestBed.createComponent(FightRoom);
     fixture.componentRef.setInput('fight', fight);

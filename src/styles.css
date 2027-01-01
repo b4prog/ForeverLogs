@@ -286,6 +286,15 @@ nav a[aria-current] {
   text-underline-offset: 0.375em;
 }
 
+/* The line above the title of a page: the way back, and what the visitor can do with the page. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
 /* Leads to the page above this one. The arrow has no line below it, and is empty for screen readers. */
 .back::before {
   display: inline-block;
@@ -326,6 +335,30 @@ button:hover {
 
 .button:hover {
   background: color-mix(in srgb, var(--accent), var(--text) 20%);
+}
+
+dialog.floating {
+  box-sizing: border-box;
+  max-width: min(30rem, 100% - 2rem);
+  padding: 1.5rem;
+  border-radius: 1rem;
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+dialog .answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
 }
 
 :focus-visible {

@@ -28,6 +28,7 @@ describe('App', () => {
       links,
       release: page.querySelector<HTMLAnchorElement>('header a[href*="/releases/"]'),
       heading: () => page.querySelector('main h1')?.textContent,
+      skipHeader: () => page.querySelector('button')?.click(),
       currentLinks: () =>
         links.filter((link) => link.ariaCurrent === 'page').map((link) => link.textContent),
       async follow(name: string) {
@@ -95,6 +96,12 @@ describe('App', () => {
     router.resetConfig(config);
     await app.follow('Guide');
     expect(app.heading()).toBe('Record a combat log');
+  });
+
+  it('leads past the header', async () => {
+    const app = await open('');
+    app.skipHeader();
+    expect(document.activeElement).toBe(app.main);
   });
 
   it('moves the focus to a page opened from a link, but not to the first page', async () => {

@@ -12,6 +12,12 @@ const LOGS = 'logs';
 /** Has what `packFight` gave, by the start of the recording and the position of the fight in the log. */
 const FIGHTS = 'fights';
 
+/** A stored log with what `packFight` gave for each of its fights. */
+export interface PackedLog {
+  log: StoredLog;
+  fights: ArrayBuffer[];
+}
+
 /** Gives the logs that this browser keeps, the oldest first. */
 export function listLogs(): Promise<StoredLog[]> {
   return access(
@@ -65,8 +71,13 @@ function replaceLog(stores: IDBTransaction, log: StoredLog, fights: ArrayBuffer[
 }
 
 function deleteFights(stores: IDBTransaction, startTime: number): void {
+  stores.objectStore(FIGHTS).delete(allFights(startTime));
+}
+
+/** The keys of all fights of a log, whatever their position. */
+function allFights(startTime: number): IDBKeyRange {
   // An array comes after every number.
-  stores.objectStore(FIGHTS).delete(IDBKeyRange.bound([startTime], [startTime, []]));
+  return IDBKeyRange.bound([startTime], [startTime, []]);
 }
 
 /** Deletes a log and its fights. */
@@ -88,6 +99,25 @@ export async function openFight(startTime: number, position: number): Promise<Fi
     throw new Error('The browser does not have this fight');
   }
   return unpackFight(fight);
+}
+
+/**
+ * Reads a log and all its fights in the same transaction. Otherwise, another tab could replace the log in between, and
+ * the fights would be from a longer version of it.
+ */
+export async function readPackedLog(startTime: number): Promise<PackedLog> {
+  const fights: ArrayBuffer[] = [];
+  const log = await access('readonly', (stores) => {
+    const request = stores.objectStore(FIGHTS).getAll(allFights(startTime));
+    request.onsuccess = () => {
+      fights.push(...(request.result as ArrayBuffer[]));
+    };
+    return getLog(stores, startTime);
+  });
+  if (!log) {
+    throw new Error('The browser does not have this log');
+  }
+  return { log, fights };
 }
 
 /**

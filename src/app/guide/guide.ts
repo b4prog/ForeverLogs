@@ -151,6 +151,19 @@ import { ConsentSetting } from '../analytics/consent-setting';
           what cost lives before. Click on a name to go to the first time that it cost a life.
         </p>
       </section>
+      <section class="glass">
+        <h3>Share</h3>
+        <p>
+          To show others a log or a single try, choose <b>Share</b> at its top. You get a file that
+          is much smaller than the log of the game. Send it to them as you like. It opens in their
+          browser and has the same views as this site. They do not need this site for that, nor a
+          connection, except for the icons.
+        </p>
+        <p>
+          Your browser makes the file, without an upload. It has what the game recorded in the
+          fights that you share, and nothing of your other logs.
+        </p>
+      </section>
     </div>
     <div class="notes">
       <section class="glass">
@@ -167,8 +180,8 @@ import { ConsentSetting } from '../analytics/consent-setting';
           your log, a character name or the page that you look at.
         </p>
         <p>
-          A combat log contains the character names of everyone in the raid. Keep that in mind if
-          you share the file.
+          A combat log contains the character names of everyone in the raid, and so does a file that
+          you share from this site. Keep that in mind before you send one.
         </p>
       </section>
       <app-consent-setting class="glass" />

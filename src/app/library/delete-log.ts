@@ -33,7 +33,7 @@ import type { StoredLog } from './stored-log';
           <b>Your browser could not delete this log. Reload this page, then try again.</b>
         </p>
       }
-      <div>
+      <div class="answers">
         <!-- The first button gets the focus, so that pressing Enter twice does not delete the log. -->
         <button type="button" (click)="dialog.close()">Cancel</button>
         <button type="button" class="button" (click)="delete(dialog)">Delete</button>
@@ -63,26 +63,6 @@ import type { StoredLog } from './stored-log';
       stroke-linecap: round;
       stroke-linejoin: round;
       stroke-width: 1.75;
-    }
-    dialog {
-      box-sizing: border-box;
-      max-width: min(30rem, 100% - 2rem);
-      padding: 1.5rem;
-      border-radius: 1rem;
-      color: var(--text);
-    }
-    dialog::backdrop {
-      background: rgb(0 0 0 / 45%);
-    }
-    h2 {
-      margin-top: 0;
-    }
-    div {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      justify-content: flex-end;
-      margin-top: 1.5rem;
     }
     /* Red instead of the color of the other buttons, because it deletes something. */
     .button {

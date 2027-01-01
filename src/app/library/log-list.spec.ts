@@ -6,16 +6,6 @@ import { LogLibrary } from './log-library';
 import { LogList } from './log-list';
 import type { FightSummary, StoredLog } from './stored-log';
 
-// jsdom does not have these methods.
-Object.assign(HTMLDialogElement.prototype, {
-  showModal(this: HTMLDialogElement) {
-    this.open = true;
-  },
-  close(this: HTMLDialogElement) {
-    this.open = false;
-  },
-});
-
 describe('LogList', () => {
   function storedLog(day: number, fights: Partial<FightSummary>[]): StoredLog {
     return {

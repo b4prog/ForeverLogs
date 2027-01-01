@@ -1,7 +1,21 @@
 import type { Fight } from '../combat-log/fight';
 
+/** What tells a try at a boss from the others in the same log. */
+export interface TryNumbers {
+  /** Counts the tries at this boss, from 1. */
+  number: number;
+  /** Counts the kills of this boss, from 1. Missing for the only one, and for a try that is no kill. */
+  killNumber?: number;
+}
+
 /** What the site shows of a fight without opening it. */
-export type FightSummary = Omit<Fight, 'players' | 'owners' | 'auras' | 'markers' | 'events'>;
+export interface FightSummary extends Omit<
+  Fight,
+  'players' | 'owners' | 'auras' | 'markers' | 'events'
+> {
+  /** Only for a try that somebody shared without the others of its log, which could not tell its numbers then. */
+  numbers?: TryNumbers;
+}
 
 /** A log that this browser keeps, without what happened in its fights. */
 export interface StoredLog {
@@ -31,11 +45,7 @@ export function summarize(fight: Fight): FightSummary {
 }
 
 /** A try at a boss. */
-export interface Try extends FightSummary {
-  /** Counts the tries at this boss, from 1. */
-  number: number;
-  /** Counts the kills of this boss, from 1. Missing for the only one, and for a try that is no kill. */
-  killNumber?: number;
+export interface Try extends FightSummary, TryNumbers {
   /** The position of the fight in the log. */
   position: number;
 }
@@ -65,11 +75,12 @@ export function findTries(fights: readonly FightSummary[], position: number): Tr
 }
 
 /** Numbers the tries at a boss, in the order of the night. */
-function numberTries(fights: readonly Omit<Try, 'number' | 'killNumber'>[]): Try[] {
+function numberTries(fights: readonly Omit<Try, keyof TryNumbers>[]): Try[] {
   const kills = fights.filter(({ result }) => result === 'kill');
   return fights.map((fight, index) => ({
     ...fight,
     number: index + 1,
     killNumber: kills.length > 1 && kills.includes(fight) ? kills.indexOf(fight) + 1 : undefined,
+    ...fight.numbers,
   }));
 }

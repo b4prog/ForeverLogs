@@ -17,11 +17,12 @@ import { RouterLink } from '@angular/router';
 import type { Fight } from '../combat-log/fight';
 import { formatStart, nameRaids, UNREADABLE_LOGS } from '../library/describe-log';
 import { describeTry, nameFight, nameTry } from '../library/describe-try';
-import { openFight } from '../library/log-database';
 import { LogLibrary } from '../library/log-library';
+import { LOG_SOURCE } from '../library/log-source';
 import { findTries } from '../library/stored-log';
 import { PlayerReports } from '../player-report/player-reports';
 import { openRoom } from '../room/open-room';
+import { ShareButton } from '../share/share-button';
 import { ActionMeter } from './action-meter';
 import { ACTION_VIEWS } from './action-view';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
@@ -63,10 +64,19 @@ interface Shown {
     LinkGroup,
     PlayerReports,
     RouterLink,
+    ShareButton,
   ],
   template: `
     @if (log(); as log) {
-      <a class="back" [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
+      <div class="top">
+        <!-- A shared file can have this try alone. -->
+        @if (!source.isSharedFile || log.fights.length > 1) {
+          <a class="back" [routerLink]="['/logs', log.startTime]">Back to {{ nameRaids(log) }}</a>
+        }
+        @if (!source.isSharedFile && summary(); as summary) {
+          <app-share-button [log]="log" [only]="summary" />
+        }
+      </div>
     }
     @if (summary(); as summary) {
       <h1>{{ nameFight(summary) }}</h1>
@@ -117,8 +127,13 @@ interface Shown {
         </div>
       } @else if (opening.error()) {
         <p>
-          This browser could not open the try. If that happens again, delete the log and import its
-          file again.
+          This browser could not open the try.
+          @if (source.isSharedFile) {
+            Open the file in a newer browser. If that does not help either, the file is damaged: ask
+            for it again.
+          } @else {
+            If that happens again, delete the log and import its file again.
+          }
         </p>
       }
     } @else if (library.hasFailed()) {
@@ -170,6 +185,7 @@ interface Shown {
 export class FightPage {
   protected readonly players = PLAYERS;
   protected readonly library = inject(LogLibrary);
+  protected readonly source = inject(LOG_SOURCE);
   protected readonly unreadable = UNREADABLE_LOGS;
   protected readonly nameRaids = nameRaids;
   protected readonly nameFight = nameFight;
@@ -249,7 +265,7 @@ export class FightPage {
 
   protected readonly opening = resource({
     params: () => ({ startTime: this.startTime(), position: this.position() }),
-    loader: ({ params }) => openFight(params.startTime, params.position),
+    loader: ({ params }) => this.source.openFight(params.startTime, params.position),
   });
   /**
    * What the page shows. While another try opens, this still is the view of the one before. Otherwise, the page
@@ -283,7 +299,7 @@ export class FightPage {
   /** Only opens for a view that needs it, and stays open for the next try. */
   protected readonly room = resource({
     params: () => this.place(),
-    loader: ({ params }) => openRoom(params.log, params.encounterId),
+    loader: ({ params }) => openRoom(this.source, params.log, params.encounterId),
   });
 
   constructor() {

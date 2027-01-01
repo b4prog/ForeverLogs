@@ -1,6 +1,7 @@
 # Combat logs hold real player names: never commit them.
 /WoWCombatLog/
 WoWCombatLog*.txt
+ForeverLogs-*.html
 
 # Dependencies
 /node_modules/
@@ -9,6 +10,7 @@ WoWCombatLog*.txt
 /.angular/
 /coverage/
 /dist/
+/dist-viewer/
 /out-tsc/
 /test-results/
 

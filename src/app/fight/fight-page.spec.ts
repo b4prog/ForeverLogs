@@ -27,9 +27,12 @@ import { summarize } from '../library/stored-log';
 import { DAMAGE_TAKEN } from './analysis';
 import { FightPage } from './fight-page';
 
+/** The heading of the view. The page also has one in the dialog that shares the try. */
+const HEADING = 'h2:not(dialog *)';
+
 /** What the page shows: the try, the view, its total, and whether the visitor can use it. */
 function readPage(page: HTMLElement): string {
-  const texts = ['h1', 'h2', 'app-fight-meter tfoot td'].map((selector) =>
+  const texts = ['h1', HEADING, 'app-fight-meter tfoot td'].map((selector) =>
     page.querySelector(selector)?.textContent.trim(),
   );
   const isInert = [...page.querySelectorAll('div')].some(({ inert }) => inert);
@@ -84,8 +87,9 @@ describe('FightPage', () => {
       heading: text('h1'),
       lead: text('.lead'),
       damage: text('app-fight-meter tfoot td'),
-      message: text('p:not(.lead)'),
+      message: text('p:not(.lead, dialog *)'),
       fights: page.querySelectorAll('nav.tries a').length,
+      share: text('app-share-button > button'),
       links: [...page.querySelectorAll('a')].map((link) => [
         link.textContent.trim(),
         link.getAttribute('href'),
@@ -154,7 +158,7 @@ describe('FightPage', () => {
         observer.disconnect();
         return states;
       },
-      heading: () => page.querySelector('h2')?.textContent,
+      heading: () => page.querySelector(HEADING)?.textContent,
       alert: () => page.querySelector('[role=alert]')?.textContent.trim(),
       analyses: () => links().map(({ textContent }) => textContent),
       current: () =>
@@ -224,6 +228,7 @@ describe('FightPage', () => {
     expect(page.textBeforeLoading).toBe('');
     expect(page).toMatchObject({ heading, lead: `${summary} · ${formatStart(fight)}`, damage });
     expect(page.links[0]).toEqual(['Back to The Deeps', `/logs/${startTime.toString()}`]);
+    expect(page.share).toBe('Share this try');
     expect(TestBed.inject(Title).getTitle()).toBe(`${heading}, damage done - ForeverLogs`);
   });
 
@@ -500,6 +505,7 @@ describe('FightPage', () => {
     const page = await render(position, address);
     expect(page.textBeforeLoading).toBe('');
     expect(page.heading).toBe('Try not found');
+    expect(page.share).toBeUndefined();
     expect(TestBed.inject(Title).getTitle()).toBe('Try - ForeverLogs');
     expect(page.links.at(-1)).toEqual(['Go to your logs', '/']);
   });
