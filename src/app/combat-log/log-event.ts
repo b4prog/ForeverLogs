@@ -123,7 +123,7 @@ interface Damage extends UnitEvent {
   amount: number;
   /** What the hit was worth before armor, critical damage and any other change. */
   baseAmount: number;
-  /** The part of `amount` that exceeded the health of the target. */
+  /** The part of `amount` that exceeded the health of the target. A hit on somebody who is already dead has none. */
   overkill: number;
   /** Bits, as in `Spell`. */
   school: number;
@@ -455,7 +455,7 @@ export interface GearItem {
   temporaryEnchantId?: number;
 }
 
-/** A player at the start of an encounter. */
+/** A player at the start of an encounter. There is none for a player who only comes after the pull. */
 export interface CombatantInfoEvent extends TimedEvent {
   kind: 'combatantInfo';
   type: 'COMBATANT_INFO';

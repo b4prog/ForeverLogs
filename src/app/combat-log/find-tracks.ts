@@ -1,5 +1,6 @@
 import { assertNever } from '../shared/assert-never';
 import type { Fight } from './fight';
+import { isDamageTaken, readDamage } from './find-damage';
 import { findHealthBefore } from './find-deaths';
 import { timeInFight } from './hit';
 import type { LogEvent, StateEvent, UnitState } from './log-event';
@@ -112,7 +113,7 @@ class TrackFinder {
   private addState(event: StateEvent, time: number): void {
     const { state } = event;
     const track = this.tracks.get(state.guid) ?? this.addCreature(state);
-    const life = track && this.findLife(track, state, time);
+    const life = track && this.findLife(track, event, time);
     if (!life) {
       return;
     }
@@ -173,13 +174,14 @@ class TrackFinder {
     return track;
   }
 
-  /** Gives the life that a unit has now. A dead player who has some health again is back. */
-  private findLife({ role, lives }: Track, { health }: UnitState, time: number): Life | undefined {
+  /** Gives the life that a unit has now. Of the dead, only a player can come back. */
+  private findLife({ role, lives }: Track, event: StateEvent, time: number): Life | undefined {
     const last = lives.at(-1);
     if (last && !last.hasDied) {
       return last;
     }
-    if (health === 0 || (last && role !== 'player')) {
+    const startsLife = last ? role === 'player' && hadHealth(event) : event.state.health > 0;
+    if (!startsLife) {
       return undefined;
     }
     const wasThere = !last && role !== 'add' && time <= MAX_LATE;
@@ -240,6 +242,14 @@ function findResource(
     return last?.resource;
   }
   return maxPower > 0 ? { kind, part: Math.min(1, power / maxPower) } : undefined;
+}
+
+/**
+ * Whether a unit still has some health after an event, or had some until then. The first thing that the log tells
+ * about a player who came back to life can be the hit that kills them again.
+ */
+function hadHealth(event: StateEvent): boolean {
+  return event.state.health > 0 || (isDamageTaken(event) && readDamage(event).overkill > 0);
 }
 
 /**
