@@ -47,6 +47,8 @@ export interface Result {
   spells?: readonly Pick<Spell, 'id' | 'name'>[];
   /** The slots of the items without an enchantment: see `CombatantInfoEvent`. */
   slots?: readonly number[];
+  /** As `slots`, but of the items that do not count, because an enchantment hardly helps there. */
+  optionalSlots?: readonly number[];
   /** The damage that it did to the player. */
   damage?: number;
   /** What the average player of the raid has, in the unit of `done`. */
