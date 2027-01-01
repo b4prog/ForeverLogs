@@ -146,9 +146,9 @@ import { ConsentSetting } from '../analytics/consent-setting';
         <p>
           For a wipe, the journal first sums up what cost lives, and how many. When a try is lost,
           the raid often falls apart: at least half of it dies, each player within 15 seconds of the
-          one before. These deaths tell less about the wipe. So the journal only tells when that was
-          and what it started with, and then counts what cost lives before. Click on a name to go to
-          the first time that it cost a life.
+          one before. Only the last few can hold out for longer. These deaths tell less about the
+          wipe. So the journal only tells when that was and what it started with, and then counts
+          what cost lives before. Click on a name to go to the first time that it cost a life.
         </p>
       </section>
     </div>

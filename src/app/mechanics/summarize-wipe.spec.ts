@@ -124,6 +124,22 @@ describe('summarizeWipe', () => {
     },
   );
 
+  it.each([
+    [6, ['Hail at 11: 8']],
+    [7, ['11-60, 8 players, Hail at 11']],
+  ])(
+    'goes back over any pause with less than a quarter of 8 players left: %s died',
+    (dead, text) => {
+      const times = Array.from({ length: 8 }, (_, index) => (index < dead ? 111 : 153) + index);
+      expect(write(hail(1, ...times), { raidSize: 8 })).toEqual(text);
+    },
+  );
+
+  it('knows that a player was back before a pause who dies again after it', () => {
+    const lines = [...hail(1, 111, 112, 113, 114, 115, 116, 117, 118), ...hail(8, 163, 164)];
+    expect(write(lines)).toEqual(['Hail at 11: 10']);
+  });
+
   it('only falls apart if at least half of the raid dies then', () => {
     const lines = [...kill(110, 1, OTHER_HIT), ...hail(2, 160, 162, 164, 166, 168)];
     const blow = 'Attack from Frost Warden at 10: 1';
