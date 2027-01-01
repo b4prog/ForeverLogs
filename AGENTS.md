@@ -129,6 +129,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - Take colors from the variables in `src/styles.css`, which have a light and a dark value. Check the contrast of a new color in both themes, also with each light behind the page at its full strength, because it shines through the glass.
 - A card has the class `glass`. What lies on top of something else, such as a dialog or the header, has the class `floating`. Only `floating` blurs what is behind it, because a replay would have to blur a card again for each picture.
 - Nothing shines through `--surface`. Use it only for what has to hide something, such as the names of a table that scrolls, and for the outlines of signs.
+- Do not multiply a `min()`, `max()` or `clamp()` that has a percentage, as in `calc(2 * min(50%, 20rem))`. If a visitor zooms the page, Safari multiplies the result by that zoom once more. Multiply what is inside of it instead. No test notices this, because the browser tests only run in Chrome.
 - All sites on `b4prog.github.io` share the same browser storage. Start every storage key and database name with `foreverlogs`.
 
 ## Accessibility

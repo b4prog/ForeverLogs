@@ -86,8 +86,9 @@ interface Point {
       overflow: auto;
       cursor: grabbing;
     }
+    /* Not calc(var(--zoom) * min(…)): Safari would then multiply the width by the zoom of the page once more. */
     .sheet {
-      width: calc(var(--zoom) * min(100%, var(--ratio) * var(--plan-height)));
+      width: min(var(--zoom) * 100%, var(--zoom) * var(--ratio) * var(--plan-height));
       margin-inline: auto;
     }
     .buttons {
