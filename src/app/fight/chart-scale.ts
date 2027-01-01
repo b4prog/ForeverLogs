@@ -87,10 +87,13 @@ export function findTicks(values: readonly number[]): number[] {
   return countUp(factor * magnitude, Math.ceil(highest / (factor * magnitude)));
 }
 
-/** Round times from 0 to the last second or just before it, such as 0, 30, 60 and 90. */
-export function findTimes(lastSecond: number): number[] {
-  const step = TIME_STEPS.find((candidate) => lastSecond / candidate <= 6) ?? 600;
-  return countUp(step, Math.floor(lastSecond / step));
+/**
+ * Round times from 0 to the last second or just before it, such as 0, 30, 60 and 90. They only start later if the chart
+ * does, such as 75, 80 and 85 for one that starts at second 72.
+ */
+export function findTimes(last: number, first = 0): number[] {
+  const step = TIME_STEPS.find((candidate) => (last - first) / candidate <= 6) ?? 600;
+  return countUp(step, Math.floor(last / step)).filter((time) => time >= first);
 }
 
 function countUp(step: number, steps: number): number[] {

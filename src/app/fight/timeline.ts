@@ -282,7 +282,7 @@ function joinPeriods(periods: readonly Period[]): Period[] {
 }
 
 /** Such as `0:00 to 0:32, 1:10 to 1:25 and 2 more times`. */
-function listTimes(times: readonly string[]): string {
+export function listTimes(times: readonly string[]): string {
   const names = times.slice(0, MAX_TIMES).join(', ');
   const rest = times.length - MAX_TIMES;
   const others = rest === 1 ? '1 more time' : `${formatWhole(rest)} more times`;

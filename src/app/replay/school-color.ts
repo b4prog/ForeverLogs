@@ -1,14 +1,14 @@
-const PHYSICAL = 1;
+import { ARCANE, FIRE, FROST, HOLY, NATURE, PHYSICAL, SHADOW } from '../combat-log/school';
 
 /** The variable of `styles.css` for each school, by its bit in `Spell`. */
 const COLORS: ReadonlyMap<number, string> = new Map([
   [PHYSICAL, '--physical'],
-  [2, '--holy'],
-  [4, '--fire'],
-  [8, '--nature'],
-  [16, '--frost'],
-  [32, '--shadow'],
-  [64, '--arcane'],
+  [HOLY, '--holy'],
+  [FIRE, '--fire'],
+  [NATURE, '--nature'],
+  [FROST, '--frost'],
+  [SHADOW, '--shadow'],
+  [ARCANE, '--arcane'],
 ]);
 
 /**

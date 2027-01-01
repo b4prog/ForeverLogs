@@ -86,6 +86,28 @@ import { ConsentSetting } from '../analytics/consent-setting';
         </p>
       </section>
       <section class="glass">
+        <h3>Survivability</h3>
+        <p>
+          <b>Survivability</b> shows how close a player came to death, and what helped. It opens
+          with a tank, and has everybody else under <b>Player</b>. The timeline has the health, the
+          damage and the healing. Below that, it shows when each protection was active: what the
+          player used, what came from others, items, potions, and what made the enemies weaker.
+        </p>
+        <p>
+          Click on a hit, or go from one to the next with the arrows, to read how hard it was, how
+          much health was left, what absorbed a part of it and what was active. Do the same for each
+          death. Drag over the timeline to see a part of the fight more closely, or click on the
+          name of an ability to let all its hits stand out.
+        </p>
+        <p>
+          A hit without protection is not always a mistake, and an active protection is no proof
+          that it helped: the log only tells what shields absorbed. Stances and long buffs are under
+          <b>Lasting effects</b>, because they are nearly always there.
+          <b>Effects and spells</b> tells what each effect does, and finds everything else that the
+          log has.
+        </p>
+      </section>
+      <section class="glass">
         <h3>Charts</h3>
         <p>
           To compare up to six players, tick them under <b>Compare on the chart</b>. The chart then

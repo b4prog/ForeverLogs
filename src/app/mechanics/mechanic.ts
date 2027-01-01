@@ -102,6 +102,11 @@ export interface Mechanic {
    */
   hits?: readonly number[];
   /**
+   * Those of `hits` that an enemy aims at the tank, and that take at least a fifth of the health of most tanks. Only with
+   * hits that `make check-logs` confirms.
+   */
+  tankBusters?: readonly number[];
+  /**
    * Who takes none of these hits by standing and moving well: everybody, or everybody but the player whom the
    * enemy attacks, as with a breath.
    *

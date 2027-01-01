@@ -31,7 +31,8 @@ describe('describeLine', () => {
   }
 
   function die(...players: string[]): Death[] {
-    return players.map((player) => ({ time: 0, player, killingBlow: change({}), recap: [] }));
+    const instant = { time: 0, index: 0 };
+    return players.map((player) => ({ ...instant, player, killingBlow: change({}), recap: [] }));
   }
 
   it('has only the name of a mechanic that did nothing to anybody', () => {

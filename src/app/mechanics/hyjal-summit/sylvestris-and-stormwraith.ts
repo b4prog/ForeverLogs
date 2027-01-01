@@ -7,7 +7,12 @@ export const SYLVESTRIS_AND_STORMWRAITH: KnownBoss = {
     // It jumps from player to player.
     { name: 'Ricochet', signal: { kind: 'cast', spells: [1272758] }, hits: [1272758] },
     // On the tank.
-    { name: 'Charged Shot', signal: { kind: 'cast', spells: [1272771] }, hits: [1272771] },
+    {
+      name: 'Charged Shot',
+      signal: { kind: 'cast', spells: [1272771] },
+      hits: [1272771],
+      tankBusters: [1272771],
+    },
     // On the tank. The attack also hits up to two others who stand close.
     {
       name: 'Rupture',

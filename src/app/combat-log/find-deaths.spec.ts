@@ -52,6 +52,7 @@ describe('findDeaths', () => {
     const killingBlow = {
       kind: 'damage',
       time: 1000,
+      index: 1,
       player: MAGE,
       source: { guid: BOSS, name: 'Frost Warden', flags: 0xa48, raidFlags: 0x80000000 },
       spell: { id: 116, name: 'Frostbolt', school: 16 },
@@ -64,7 +65,7 @@ describe('findDeaths', () => {
       health: { before: 450, after: 0, max: 1000 },
     };
     expect(find(hit(boss, mage, { health: 0 }, blow), death(mage))).toEqual([
-      { time: 2000, player: MAGE, killingBlow, recap: [killingBlow] },
+      { time: 2000, index: 2, player: MAGE, killingBlow, recap: [killingBlow] },
     ]);
   });
 

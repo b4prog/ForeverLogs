@@ -1,17 +1,12 @@
 // Writes the list of what the site knows about each boss, from the files of the bosses. With `--check`, it only tells
 // whether that list is up to date. Run it with `make boss-list` or `make boss-list-check`.
-import console from 'node:console';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import process from 'node:process';
-import { format, resolveConfig } from 'prettier';
 import './run-typescript.mjs';
+import { writeList } from './write-list.mjs';
 
 const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
 const { describeBosses } = await import('../src/app/mechanics/testing/describe-bosses');
-
-/** From the folder of the project. */
-const LIST = 'docs/boss-mechanics.md';
 
 /** Where the files of the bosses are, from the folder of this file and also from that of the list. */
 const BOSSES = '../src/app/mechanics';
@@ -23,19 +18,10 @@ const RAIDS = new Map([
   ['onyxias-lair', "Onyxia's Lair"],
 ]);
 
-const path = join(import.meta.dirname, '..', LIST);
-// The settings are those of `make format-check`, which also looks at the list.
-const options = await resolveConfig(path, { editorconfig: true });
-const text = await format(describeBosses(await findRaids()), { ...options, filepath: path });
-if (!process.argv.includes('--check')) {
-  await writeFile(path, text);
-  console.log(`${LIST} has ${KNOWN_BOSSES.size} bosses`);
-} else if ((await readFile(path, 'utf8').catch(() => '')) === text) {
-  console.log(`${LIST} is up to date`);
-} else {
-  console.error(`${LIST} is out of date. Write it again with: make boss-list`);
-  process.exitCode = 1;
-}
+await writeList('docs/boss-mechanics.md', describeBosses(await findRaids()), {
+  content: `${KNOWN_BOSSES.size} bosses`,
+  command: 'make boss-list',
+});
 
 /** Finds the bosses of each raid. Fails if there is one that the list would not have. */
 async function findRaids() {

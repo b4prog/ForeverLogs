@@ -23,6 +23,8 @@ import { findTries } from '../library/stored-log';
 import { PlayerReports } from '../player-report/player-reports';
 import { openRoom } from '../room/open-room';
 import { ShareButton } from '../share/share-button';
+import { NO_SURVIVAL } from '../survival-view/survival-choices';
+import { SurvivalView } from '../survival-view/survival-view';
 import { ActionMeter } from './action-meter';
 import { ACTION_VIEWS } from './action-view';
 import { ANALYSES, DAMAGE_DONE } from './analysis';
@@ -35,6 +37,7 @@ import { LinkGroup } from './link-group';
 import type { MeterChoices } from './meter-choices';
 
 const PLAYERS = { id: 'players', name: 'Player analysis' };
+const SURVIVABILITY = { id: 'survivability', name: 'Survivability' };
 
 /** What the page can show of a try, in the order of its links. */
 const VIEWS = [
@@ -42,6 +45,7 @@ const VIEWS = [
   ...AURA_VIEWS,
   ...ACTION_VIEWS,
   { id: 'deaths', name: 'Deaths' },
+  SURVIVABILITY,
   PLAYERS,
   ...ROOM_VIEWS,
 ];
@@ -65,6 +69,7 @@ interface Shown {
     PlayerReports,
     RouterLink,
     ShareButton,
+    SurvivalView,
   ],
   template: `
     @if (log(); as log) {
@@ -112,6 +117,8 @@ interface Shown {
                 <app-action-meter #meter [fight]="fight" [view]="actionView" />
               } @else if (roomView(); as roomView) {
                 <app-fight-room [fight]="fight" [room]="room" [view]="roomView" />
+              } @else if (shown?.view === survivability) {
+                <app-survival-view #meter [fight]="fight" />
               } @else if (shown?.view === players) {
                 <app-player-reports [fight]="fight" />
               } @else {
@@ -184,6 +191,7 @@ interface Shown {
 })
 export class FightPage {
   protected readonly players = PLAYERS;
+  protected readonly survivability = SURVIVABILITY;
   protected readonly library = inject(LogLibrary);
   protected readonly source = inject(LOG_SOURCE);
   protected readonly unreadable = UNREADABLE_LOGS;
@@ -233,8 +241,8 @@ export class FightPage {
       ability: null,
       target: null,
       source: null,
-      death: null,
       at: null,
+      ...NO_SURVIVAL,
     };
     // The next try has the address before the page shows it.
     const range = this.opening.isLoading() ? undefined : this.meter()?.rangeChoices();
@@ -252,14 +260,14 @@ export class FightPage {
   );
   /**
    * The links to all tries at this boss. The view and what the visitor chose there stay, except for what is
-   * about a moment of this try: the part of the fight, the time of the replay and the open deaths.
+   * about a moment of this try: the part of the fight, the time of the replay, the open deaths and the open hit.
    */
   protected readonly tryLinks = computed(() =>
     this.tries().map((fight) => ({
       id: fight.position.toString(),
       name: nameTry(fight),
       path: ['/logs', this.startTime(), fight.position],
-      choices: { from: null, to: null, at: null, death: null },
+      choices: { from: null, to: null, at: null, death: null, hit: null },
     })),
   );
 

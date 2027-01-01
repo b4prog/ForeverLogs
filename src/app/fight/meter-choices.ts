@@ -1,15 +1,13 @@
-import { computed, effect, inject, linkedSignal, type Signal } from '@angular/core';
+import { computed, inject, linkedSignal, type Signal } from '@angular/core';
 import type { Params } from '@angular/router';
 import type { Player } from '../combat-log/fight';
 import type { FilterOption } from '../shared/filter-select';
 import type { Grouping } from './group-hits';
 import { namePlayer, sortNamed } from './name-player';
 import { PageAddress } from './page-address';
+import { SavedRange } from './saved-range';
 import type { ChartLine } from './time-chart';
-import { isSameRange, isWholeFight, readRange, writeRange } from './time-range';
-
-/** In milliseconds. Browsers refuse to change the address of a page too often. */
-const SAVE_DELAY = 300;
+import { isWholeFight } from './time-range';
 
 /** With more lines, nobody could follow a single one of them. `styles.css` has a color for each. */
 export const MAX_COMPARED = 6;
@@ -112,16 +110,10 @@ export class MeterChoices {
 
   /** In milliseconds. */
   readonly duration = computed(() => this.settings.duration());
-  private readonly savedRange = computed(
-    () => {
-      const choices = this.address.choices();
-      return readRange(choices.get('from'), choices.get('to'), this.duration());
-    },
-    { equal: isSameRange },
-  );
-  readonly range = linkedSignal(() => this.savedRange());
-  /** What the address has for this range, or will have once it stays the same for a while. */
-  readonly rangeChoices = computed(() => writeRange(this.range(), this.duration()));
+  private readonly saved = new SavedRange(this.duration);
+  readonly range = this.saved.range;
+  /** As in `SavedRange`. */
+  readonly rangeChoices = this.saved.choices;
   /** What the range is, for a sentence such as `Nobody died in this try.` */
   readonly rangeName = computed(() =>
     isWholeFight(this.range(), this.duration()) ? 'try' : 'part of the fight',
@@ -129,27 +121,11 @@ export class MeterChoices {
 
   constructor(settings: Settings) {
     this.settings = settings;
-    // Each change of the range starts the delay again.
-    effect((onCleanup) => {
-      this.range();
-      const timer = setTimeout(() => {
-        this.saveRange();
-      }, SAVE_DELAY);
-      onCleanup(() => {
-        clearTimeout(timer);
-      });
-    });
   }
 
-  /** The back button opens another address. A range that is not saved yet must not follow there. */
+  /** As in `SavedRange`. */
   forgetRange(): void {
-    this.range.set(this.savedRange());
-  }
-
-  private saveRange(): void {
-    if (!isSameRange(this.range(), this.savedRange())) {
-      this.address.change(this.rangeChoices(), { replaceUrl: true });
-    }
+    this.saved.forget();
   }
 
   /**

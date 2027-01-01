@@ -16,7 +16,12 @@ export const KHALITH: KnownBoss = {
       signal: { kind: 'cast', on: 'player', spells: [1308194], lasts: 10_000 },
     },
     // Of Arrax, on the tank.
-    { name: 'Dreadful Pierce', signal: { kind: 'cast', spells: [1292327] }, hits: [1292327] },
+    {
+      name: 'Dreadful Pierce',
+      signal: { kind: 'cast', spells: [1292327] },
+      hits: [1292327],
+      tankBusters: [1292327],
+    },
     // Of Arrax, on the whole raid. Somebody has to dispel it.
     {
       name: 'Ruinous Blight',

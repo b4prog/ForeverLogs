@@ -206,18 +206,29 @@ describe('DeathList', () => {
     expect(page.note()).toEqual([expect.stringContaining('It can be a deadly fall')]);
   });
 
-  it('has a link to the last 10 seconds of a death in the replay', async () => {
+  it('has links to what protected the player, and to the last 10 seconds in the replay', async () => {
     const page = await render('?by=player&from=5&death=0&death=1');
-    const link = (player: string, time: string) => [
-      'Watch it in the replay',
-      `/?from=5&show=replay&player=${player}&at=${time}`,
-    ];
-    expect(page.links()).toEqual([link(MAGE, '5.02'), link(WARLOCK, '21')]);
+    expect(page.links()).toEqual([
+      // The log has the hit that killed the mage, so this link opens it. The warlock died without one.
+      [
+        'See what protected the player',
+        `/?from=5&death=0&show=survivability&player=${MAGE}&hit=7&to=19`,
+      ],
+      ['Watch it in the replay', `/?from=5&show=replay&player=${MAGE}&at=5.02`],
+      [
+        'See what protected the player',
+        `/?from=21&death=1&show=survivability&player=${WARLOCK}&to=34`,
+      ],
+      ['Watch it in the replay', `/?from=5&show=replay&player=${WARLOCK}&at=21`],
+    ]);
   });
 
-  it('has a link to the pull for a death that comes sooner', async () => {
+  it('has links to the pull for a death that comes sooner', async () => {
     const page = await render('?death=0', [at(101, cast(mage)), at(104, death(mage))]);
-    expect(page.links()).toEqual([['Watch it in the replay', `/?show=replay&player=${MAGE}&at=0`]]);
+    expect(page.links()).toEqual([
+      ['See what protected the player', `/?death=0&show=survivability&player=${MAGE}&to=7`],
+      ['Watch it in the replay', `/?show=replay&player=${MAGE}&at=0`],
+    ]);
   });
 
   it('keeps the open deaths in the address, but not as a step for the back button', async () => {

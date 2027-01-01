@@ -38,6 +38,7 @@ export const KATHRIS: KnownBoss = {
       name: 'Shrouding Bolt',
       signal: { kind: 'aura', on: 'player', spells: [1269404] },
       hits: [1269404],
+      tankBusters: [1269404],
     },
   ],
   phases: [

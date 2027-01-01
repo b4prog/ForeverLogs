@@ -19,7 +19,12 @@ export const WELL_OF_SORROW: KnownBoss = {
       areas: [{ kind: 'circle', radius: 6.5, isHelpful: true }],
     },
     // On the tank.
-    { name: 'Hydraulic Press', signal: { kind: 'cast', spells: [1293599] }, hits: [1293599] },
+    {
+      name: 'Hydraulic Press',
+      signal: { kind: 'cast', spells: [1293599] },
+      hits: [1293599],
+      tankBusters: [1293599],
+    },
     // On the whole raid.
     { name: 'Merciless Flood', signal: { kind: 'cast', spells: [1293569] }, hits: [1293569] },
     // Again and again on the whole raid, as long as nobody is in melee range.

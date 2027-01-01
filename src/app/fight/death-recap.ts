@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { type Params, RouterLink } from '@angular/router';
 import type { Player } from '../combat-log/fight';
 import {
   type Death,
@@ -69,7 +69,10 @@ const TRENDS = new Map([
         fall, the cost of a spell such as Life Tap, or damage that the game does not write down.
       </p>
     }
-    <p>
+    <p class="links">
+      <a [routerLink]="[]" [queryParams]="timeline()" queryParamsHandling="merge"
+        >See what protected the player</a
+      >
       <a [routerLink]="[]" [queryParams]="replayLink()" queryParamsHandling="merge"
         >Watch it in the replay</a
       >
@@ -158,6 +161,11 @@ const TRENDS = new Map([
     p {
       margin: 0.75rem 0 0;
     }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1.5rem;
+    }
     @media (max-width: 40rem) {
       :host {
         padding-inline: 0.75rem;
@@ -182,6 +190,8 @@ export class DeathRecap {
   readonly death = input.required<Death>();
   /** By GUID. */
   readonly players = input.required<ReadonlyMap<string, Player>>();
+  /** Opens the seconds around the death in the survivability view. */
+  readonly timeline = input.required<Params>();
 
   protected readonly label = computed(() => {
     const { name } = nameGroup(this.death().killingBlow, 'player', this.players());

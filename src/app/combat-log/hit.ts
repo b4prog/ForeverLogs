@@ -3,6 +3,14 @@ import type { Environment, LogEvent, Spell, Unit } from './log-event';
 import { historyAtPull, type LogHistory } from './log-history';
 import { isControlledByPlayer, isHostile, isPlayer } from './unit';
 
+/** When something happened in a fight. */
+export interface Instant {
+  /** In milliseconds after the pull. */
+  time: number;
+  /** The place of its event in `Fight.events`. It tells what came first in the same millisecond. */
+  index: number;
+}
+
 /** What a player or an enemy did or took at once, such as a blow, a tick of a poison or a heal. */
 export interface Hit {
   /** In milliseconds after the pull. */

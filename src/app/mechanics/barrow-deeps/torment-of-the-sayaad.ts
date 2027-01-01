@@ -33,6 +33,11 @@ export const TORMENT_OF_THE_SAYAAD: KnownBoss = {
     // If they are too close to each other, or if a player reached them.
     { name: 'Love Crazed', signal: { kind: 'aura', on: 'enemy', spells: [1309016] } },
     // On the tanks.
-    { name: 'Ravish', signal: { kind: 'cast', spells: [1292465] }, hits: [1292465] },
+    {
+      name: 'Ravish',
+      signal: { kind: 'cast', spells: [1292465] },
+      hits: [1292465],
+      tankBusters: [1292465],
+    },
   ],
 };

@@ -9,8 +9,8 @@ export interface FilterOption {
 @Component({
   selector: 'app-filter-select',
   template: `
-    <label>
-      {{ label() }}
+    <label [class.plain]="isPlain()">
+      <span [class.visually-hidden]="isPlain()">{{ label() }}</span>
       <select #select (change)="chosen.emit(select.value || undefined)">
         @if (usual(); as usual) {
           <option value="">{{ usual }}</option>
@@ -66,6 +66,16 @@ export interface FilterOption {
       pointer-events: none;
       rotate: 45deg;
     }
+    .plain select {
+      min-width: 0;
+      max-width: 12rem;
+      height: 2rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+    }
+    .plain::after {
+      bottom: 0.8125rem;
+    }
   `,
 })
 export class FilterSelect {
@@ -73,6 +83,8 @@ export class FilterSelect {
   /** The name of the option that stands for no choice, such as `All players`. Missing if there has to be one. */
   readonly usual = input<string>();
   readonly options = input.required<readonly FilterOption[]>();
+  /** Whether the options explain what they are for. Then only screen readers need the label, and the list is smaller. */
+  readonly isPlain = input(false);
   /** The ID of an option. Missing for the usual one. */
   readonly selected = input<string>();
 

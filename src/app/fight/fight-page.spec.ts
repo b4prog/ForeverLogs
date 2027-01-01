@@ -173,7 +173,9 @@ describe('FightPage', () => {
       },
       /** Follows the link from a death to the replay. The browser can give it the focus before. */
       watchDeath: async ({ hasFocus }: { hasFocus: boolean }) => {
-        const link = page.querySelector<HTMLElement>('app-death-recap a');
+        const link = [...page.querySelectorAll<HTMLElement>('app-death-recap a')].find(
+          ({ textContent }) => textContent.trim() === 'Watch it in the replay',
+        );
         if (hasFocus) {
           link?.focus();
         }
@@ -257,6 +259,11 @@ describe('FightPage', () => {
     ['no part of the fight', 'show=damage-taken', '&from=5&to=40'],
     ['no open death', 'show=deaths', '&death=0&death=2'],
     ['no time of the replay', `show=replay&player=${MAGE}`, '&at=12.5'],
+    [
+      'the player and the pins of the survivability, but no open hit',
+      `show=survivability&player=${MAGE}&pin=10&window=5`,
+      '&from=5&to=40&death=0&hit=7',
+    ],
   ])('switches to another try in the same view, with %s', async (_, kept, forgotten) => {
     const page = await open(`?${kept}${forgotten}`);
     const heading = page.heading();
@@ -341,6 +348,7 @@ describe('FightPage', () => {
       'Interrupts',
       'Dispels',
       'Deaths',
+      'Survivability',
       'Player analysis',
       'Replay',
       'Heatmap',
@@ -367,6 +375,11 @@ describe('FightPage', () => {
     expect(page.current()).toEqual(['Deaths']);
     expect(page.heading()).toBe('Deaths');
     expect(page.title()).toBe('Frost Warden, kill, deaths - ForeverLogs');
+    await page.follow('Survivability');
+    expect(page.query()).toBe('?show=survivability');
+    expect(page.current()).toEqual(['Survivability']);
+    expect(page.heading()).toBe('Survivability');
+    expect(page.title()).toBe('Frost Warden, kill, survivability - ForeverLogs');
     await page.follow('Player analysis');
     expect(page.query()).toBe('?show=players');
     expect(page.current()).toEqual(['Player analysis']);
@@ -399,6 +412,10 @@ describe('FightPage', () => {
     await page.follow('Deaths');
     expect(page.query()).toBe(`?${player}&show=deaths`);
     await page.change(`?${player}&show=deaths&death=0&death=2`);
+    await page.follow('Survivability');
+    expect(page.query()).toBe(`?${player}&show=survivability`);
+    const choices = 'death=0&hit=7&mark=10&pin=17&window=5&health=percent&shields=no';
+    await page.change(`?${player}&show=survivability&${choices}`);
     await page.follow('Player analysis');
     expect(page.query()).toBe(`?${player}&show=players`);
     await page.follow('Replay');
@@ -408,7 +425,7 @@ describe('FightPage', () => {
     expect(page.query()).toBe(`?${player}&show=damage-done`);
   });
 
-  it.each(['damage-done', 'buffs', 'casts'])(
+  it.each(['damage-done', 'buffs', 'casts', 'survivability'])(
     'keeps a part of the fight that the address does not have yet, from %s',
     async (show) => {
       const page = await open(`?show=${show}&from=5&to=40`);

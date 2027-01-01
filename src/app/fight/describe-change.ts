@@ -1,5 +1,6 @@
 import type { Player } from '../combat-log/fight';
 import type { HealthChange } from '../combat-log/find-deaths';
+import type { Hit } from '../combat-log/hit';
 import { NO_SPELL } from '../spell-icon/no-spell';
 import { formatPercentage, formatWhole } from './format-number';
 import { nameGroup } from './group-hits';
@@ -43,8 +44,13 @@ export function describeBlow({ kind, amount, health }: HealthChange): string {
   return `${blow} at ${before === max ? 'full' : formatPercentage(before / max)} health`;
 }
 
+type Details = Pick<
+  Hit,
+  'critical' | 'absorbed' | 'blocked' | 'resisted' | 'overkill' | 'overhealing'
+>;
+
 /** What tells more about a hit or a heal, such as `critical` and `300 absorbed`. */
-export function listDetails(change: HealthChange): string[] {
+export function listDetails(change: Partial<Details>): string[] {
   const { critical, absorbed, blocked, resisted, overkill, overhealing } = change;
   const amounts = { absorbed, blocked, resisted, overkill, overhealing };
   return [
