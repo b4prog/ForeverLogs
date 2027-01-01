@@ -98,12 +98,6 @@ The site shows the icon of each spell next to its name. The pictures belong to B
 
 The site shows the icon of the class next to the name of a player. As with the spells, the browser of the visitor loads the picture from Wowhead. Without Wowhead, each class has a drawing of our own from `src/app/class-icon/`.
 
-### Visitor count
-
-The site asks each visitor whether it may count their visits with Google Analytics. Until they allow it, their browser does not contact Google. After that, Google gets the kind of each page that they open, such as `fight`, and never its address, because that can have the start of a log and the IDs of players. The script of Google runs in a hidden frame with an address of its own, so that it does not report that of the page by itself. Google also gets the site that the visitor came from, and what its script tells about the browser. Visitors can change their answer in the guide.
-
-`src/app/analytics/google-analytics-id.ts` has the measurement ID of the site. If you publish a copy of the site, put your own there, or leave it empty: then the site neither counts nor asks. `make start` never counts.
-
 ### Deployment
 
 Every change merged into `main` is published to GitHub Pages as soon as its checks pass in CI. If it raised the version, CI then also creates the [release](https://github.com/b4prog/ForeverLogs/releases) of that version, with a list of the merged pull requests. The top of the site links to it. There is nothing to run by hand.
