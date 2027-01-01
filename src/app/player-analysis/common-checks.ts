@@ -59,18 +59,20 @@ export const ATTACKING: Check = {
     'Your weapon only hits while you stand next to an enemy and look at it. Get back to it as soon as it is safe.',
 };
 
-export const FULL_RAGE: Check = {
-  kind: 'full',
-  resource: 'rage',
-  advice:
-    'With a full bar, you get no more rage for your hits. Use an attack that replaces your next swing before it is full.',
-};
-
-export const FULL_ENERGY: Check = {
-  kind: 'full',
+export const LOST_ENERGY: Check = {
+  kind: 'loss',
   resource: 'energy',
   advice:
     'Energy comes back all the time, but not while the bar is full. Use the next attack before that.',
+};
+
+/** For those who pay with mana. It is no mistake to have a full bar if the mana lasts anyway. */
+export const LOST_MANA: Check = {
+  kind: 'loss',
+  resource: 'mana',
+  isInfo: true,
+  advice:
+    'No mana comes back while the bar is full. If you run out of it later, use more of it early, and keep potions until there is room for them.',
 };
 
 export const LOST_COMBO_POINTS: Check = {
@@ -99,6 +101,7 @@ export const HEALING: readonly Check[] = [
     advice:
       'Mana that is left after a kill could have been healing. If you often have a lot of it, use higher ranks.',
   },
+  LOST_MANA,
   {
     kind: 'stoppedCasts',
     isInfo: true,

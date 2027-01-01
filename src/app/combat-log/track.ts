@@ -4,6 +4,17 @@ import type { UnitState } from './log-event';
 /** What a unit pays its spells with. */
 export type ResourceKind = 'mana' | 'rage' | 'focus' | 'energy';
 
+/**
+ * The resources that a unit has all the time, by the type in the log. The others are combo points, and the
+ * health that Life Tap costs.
+ */
+export const RESOURCES: ReadonlyMap<number, ResourceKind> = new Map([
+  [0, 'mana'],
+  [1, 'rage'],
+  [2, 'focus'],
+  [3, 'energy'],
+]);
+
 export interface Resource {
   kind: ResourceKind;
   /** How much of it was left, from 0 to 1. */

@@ -6,7 +6,13 @@ import { findDamageDone, findDamageTaken } from '../combat-log/find-damage';
 import { findHealing } from '../combat-log/find-healing';
 import { findTracks } from '../combat-log/find-tracks';
 import { type Hit, timeInFight } from '../combat-log/hit';
-import type { CombatantInfoEvent, LogEvent, Spell, Unit } from '../combat-log/log-event';
+import type {
+  CombatantInfoEvent,
+  LogEvent,
+  Spell,
+  StateEvent,
+  Unit,
+} from '../combat-log/log-event';
 import type { Track } from '../combat-log/track';
 import { isCreature, isFriendly, isPlayer } from '../combat-log/unit';
 import { hasAvoidable } from '../mechanics/find-avoidable';
@@ -60,6 +66,8 @@ export class FightRecord {
   readonly collapse: number;
   /** What the log has about each player at the pull, by GUID. */
   readonly infos: ReadonlyMap<string, CombatantInfoEvent>;
+  /** What tells the state of each player, by GUID and in the order of time. */
+  readonly states: ReadonlyMap<string, readonly StateEvent[]>;
   /** When the raid could hurt an enemy. */
   readonly fighting: readonly Period[];
   /** When the raid could hurt an enemy with a melee weapon. */
@@ -95,6 +103,7 @@ export class FightRecord {
         event.kind === 'combatantInfo' ? [[event.playerGuid, event] as const] : [],
       ),
     );
+    this.states = groupBy(fight.events.filter(isAboutPlayer), ({ state }) => state.guid);
     this.spells = new Map(
       fight.events.flatMap((event) =>
         'spell' in event && event.spell ? [[event.spell.id, event.spell] as const] : [],
@@ -145,15 +154,27 @@ export class FightRecord {
     events: readonly Attack[],
     findUnit: (event: Attack) => Unit | undefined,
   ): Map<string, number[]> {
-    const groups = new Map<string, number[]>();
-    for (const event of events) {
-      const guid = findUnit(event)?.guid ?? '';
-      const times = groups.get(guid) ?? [];
-      times.push(timeInFight(event, this.fight));
-      groups.set(guid, times);
-    }
-    return groups;
+    const groups = groupBy(events, (event) => findUnit(event)?.guid ?? '');
+    return new Map([...groups].map(([guid, group]) => [guid, this.listTimes(group)]));
   }
+}
+
+function groupBy<Item>(
+  items: readonly Item[],
+  findKey: (item: Item) => string,
+): Map<string, Item[]> {
+  const groups = new Map<string, Item[]>();
+  for (const item of items) {
+    const key = findKey(item);
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  return groups;
+}
+
+function isAboutPlayer(event: LogEvent): event is StateEvent {
+  return 'state' in event && isPlayer(event.state.guid);
 }
 
 /** Somebody hit somebody else, or tried to. */

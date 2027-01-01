@@ -16,13 +16,24 @@ export interface Moment {
   spell?: Spell;
 }
 
+/** A part of a resource, such as rage, that a player could have had. */
+export interface Loss extends Period {
+  /** As the game shows it, although this is an estimate. */
+  amount: number;
+  /**
+   * Whether a change of the stance or the form cost it. Then both times are the same. If not, the bar was full from
+   * the first time to the last one, or for a moment if both are the same.
+   */
+  isChange: boolean;
+}
+
 /** What a check tells about a player. */
 export interface Result {
   /** What the goal is about, such as the part of the time, from 0 to 1. */
   value: number;
-  /** How often something was done or happened. Missing if the value is a part of the time. */
+  /** How often something was done or happened, or how much was lost. Missing if the value is a part of the time. */
   done?: number;
-  /** How often it could have been done or happened. */
+  /** How often it could have been done or happened, or how much there could have been. */
   possible?: number;
   /** When something was there. Missing if this is about single moments. */
   periods?: readonly Period[];
@@ -30,6 +41,8 @@ export interface Result {
   time?: readonly Period[];
   /** In the order of time. */
   moments?: readonly Moment[];
+  /** What the player lost of a resource, in the order of time. They do not overlap. */
+  losses?: readonly Loss[];
   /** The spells that count, such as the potions that the player drank, with their names in the log if it has any. */
   spells?: readonly Pick<Spell, 'id' | 'name'>[];
   /** The slots of the items without an enchantment: see `CombatantInfoEvent`. */

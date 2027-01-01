@@ -92,9 +92,14 @@ export function hit(
   return `SPELL_DAMAGE,${source},${target},${spell},${state(target, targetState)},${amounts(damage)},ST`;
 }
 
-/** The source hurts the target without a spell. The log has the state of the source. */
-export function melee(source: string, target: string, damage: Damage = {}): string {
-  return `SWING_DAMAGE,${source},${target},${state(source)},${amounts(damage)}`;
+/** The source hurts the target without a spell. The source has this state afterwards. */
+export function melee(
+  source: string,
+  target: string,
+  damage: Damage = {},
+  sourceState = {},
+): string {
+  return `SWING_DAMAGE,${source},${target},${state(source, sourceState)},${amounts(damage)}`;
 }
 
 /** The other event of the same hit, which has the state of the target afterwards. */
@@ -127,6 +132,15 @@ export function heal(
 ): string {
   const parts = [amount, amount, overhealing, 0, critical ? '1' : 'nil'];
   return `SPELL_HEAL,${source},${target},${spell},${state(target, targetState)},${parts.join()}`;
+}
+
+/**
+ * A spell gives the target some of its power, such as `10.0000,5.0000,1,100`: what it got, what it had no room for, the
+ * type of the power and its maximum.
+ */
+export function energize(target: string, gift: string, targetState = {}): string {
+  const spell = '2687,"Bloodrage",1';
+  return `SPELL_ENERGIZE,${target},${target},${spell},${state(target, targetState)},${gift}`;
 }
 
 /** A spell of the source kills the target, whatever its health is. */

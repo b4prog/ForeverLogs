@@ -1,5 +1,5 @@
 import type { Ability, Check } from '../check';
-import { CASTING, STOPPED_CASTS } from '../common-checks';
+import { CASTING, LOST_MANA, STOPPED_CASTS } from '../common-checks';
 import type { Spec } from '../spec';
 
 const AMPLIFY_CURSE: Ability = { name: 'Amplify Curse', ids: [18288] };
@@ -122,6 +122,7 @@ const AFFLICTION: Spec = {
         'It hurts most at its end. If you cast it again too early, you lose the best part of it.',
     },
     STOPPED_CASTS,
+    LOST_MANA,
   ],
 };
 
@@ -169,6 +170,7 @@ const DEMONOLOGY: Spec = {
     USE_AMPLIFY_CURSE,
     KEEP_CURSE,
     STOPPED_CASTS,
+    LOST_MANA,
   ],
 };
 
@@ -209,6 +211,7 @@ const DESTRUCTION: Spec = {
     USE_AMPLIFY_CURSE,
     KEEP_CURSE,
     STOPPED_CASTS,
+    LOST_MANA,
   ],
 };
 

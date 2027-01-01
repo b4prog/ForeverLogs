@@ -1,5 +1,5 @@
 import type { Check } from '../player-analysis/check';
-import type { Finding, Result } from '../player-analysis/finding';
+import type { Finding, Loss, Result } from '../player-analysis/finding';
 import { describeFinding } from './describe-finding';
 
 const ADVICE = { advice: 'Use it.' };
@@ -7,11 +7,16 @@ const FROSTBOLT = { name: 'Frostbolt', ids: [116] };
 const COOLDOWN = { seconds: 10 };
 const USE: Check = { kind: 'use', ability: FROSTBOLT, cooldown: COOLDOWN, ...ADVICE };
 const UPTIME: Check = { kind: 'uptime', aura: FROSTBOLT, on: 'enemy', ...ADVICE };
+const STANCES = { of: 'stance', auras: { name: 'Battle Stance', ids: [2457] } } as const;
 
 /** Puts a finding into words. It has a rating, unless the check only informs. */
 function describeResult(check: Check, result: Partial<Result>, changes: Partial<Finding> = {}) {
   const rating = check.isInfo ? undefined : 'good';
   return describeFinding({ check, value: 0, rating, ...result, ...changes });
+}
+
+function loss(amount: number, isChange = false): Loss {
+  return { from: 0, to: 0, amount, isChange };
 }
 
 describe('describeFinding', () => {
@@ -62,11 +67,32 @@ describe('describeFinding', () => {
       '2 or fewer',
     ],
     [
-      'a full bar',
-      { kind: 'full', resource: 'rage', ...ADVICE },
-      { value: 0.05 },
-      '5.0% of the time',
-      '10% or less',
+      'lost energy',
+      { kind: 'loss', resource: 'energy', ...ADVICE },
+      { value: 0.052, done: 1234.4, losses: [loss(1000), loss(234.4)] },
+      '5.2% of the energy, about 1,234',
+      '5% or less',
+    ],
+    [
+      'lost rage',
+      { kind: 'loss', resource: 'rage', change: STANCES, ...ADVICE },
+      { value: 0.1, done: 45, losses: [loss(20), loss(15, true), loss(10, true)] },
+      '10.0% of the rage, about 45. Changes of stance cost 25 of it',
+      '5% or less',
+    ],
+    [
+      'rage that only a full bar cost',
+      { kind: 'loss', resource: 'rage', change: STANCES, ...ADVICE },
+      { value: 0.1, done: 20, losses: [loss(20)] },
+      '10.0% of the rage, about 20',
+      '5% or less',
+    ],
+    [
+      'no lost mana',
+      { kind: 'loss', resource: 'mana', isInfo: true, ...ADVICE },
+      { value: 0, done: 0, losses: [] },
+      'None',
+      undefined,
     ],
     [
       'lost combo points',
@@ -198,8 +224,8 @@ describe('describeFinding', () => {
   it.each<[string, Check]>([
     ['Time spent attacking', { kind: 'attacking', ...ADVICE }],
     ['Time spent shooting', { kind: 'attacking', isShooting: true, ...ADVICE }],
-    ['Full rage bar', { kind: 'full', resource: 'rage', ...ADVICE }],
-    ['Full energy bar', { kind: 'full', resource: 'energy', ...ADVICE }],
+    ['Lost rage', { kind: 'loss', resource: 'rage', ...ADVICE }],
+    ['Lost mana', { kind: 'loss', resource: 'mana', ...ADVICE }],
     ['Stopped casts', { kind: 'stoppedCasts', ...ADVICE }],
     ['Flask', { kind: 'flask', ...ADVICE }],
     ['Elixirs', { kind: 'elixirs', ...ADVICE }],

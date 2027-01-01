@@ -1,5 +1,5 @@
 import type { Ability, Check } from '../check';
-import { CASTING, STOPPED_CASTS } from '../common-checks';
+import { CASTING, LOST_MANA, STOPPED_CASTS } from '../common-checks';
 import type { Spec } from '../spec';
 
 /** With the IDs of the missiles, which the log has instead of the channel. */
@@ -121,6 +121,7 @@ const ARCANE: Spec = {
     USE_PRESENCE_OF_MIND,
     STOPPED_CASTS,
     SHOW_EVOCATION,
+    LOST_MANA,
   ],
 };
 
@@ -155,6 +156,7 @@ const FIRE: Spec = {
     USE_PRESENCE_OF_MIND,
     STOPPED_CASTS,
     SHOW_EVOCATION,
+    LOST_MANA,
   ],
 };
 
@@ -206,6 +208,7 @@ const FROST: Spec = {
     USE_PRESENCE_OF_MIND,
     STOPPED_CASTS,
     SHOW_EVOCATION,
+    LOST_MANA,
   ],
 };
 

@@ -69,8 +69,14 @@ import { ConsentSetting } from '../analytics/consent-setting';
           recorded the log, and has all others too. The log has their talents, so ForeverLogs knows
           what matters for each specialization of every class: to keep attacking, casting or
           healing, to use the strong abilities often enough, to keep the right buffs and debuffs
-          active, and to lose no energy or free cast. For everybody, it also looks at deaths,
+          active, and to lose no rage, energy or free cast. For everybody, it also looks at deaths,
           avoidable damage, food, flasks, elixirs, potions and enchantments.
+        </p>
+        <p>
+          A full bar has no room for more rage, energy or mana, and warriors also lose rage when
+          they change the stance. The log does not tell how much, so ForeverLogs estimates it from
+          what the player got in the same try while there was room. Lost mana has no rating, because
+          a full bar is fine as long as the mana lasts.
         </p>
         <p>
           Below most results is what a good one is. Take it as a rule of thumb: a task for the raid

@@ -8,6 +8,7 @@ import {
   checkUses,
 } from './check-casts';
 import type { Ability, Check, CheckKind, Goal } from './check';
+import { checkLoss } from './check-loss';
 import {
   checkElixirs,
   checkEnchants,
@@ -15,7 +16,7 @@ import {
   checkFood,
   checkPotions,
 } from './check-preparation';
-import { checkComboPoints, checkFull, checkMana, checkOverhealing } from './check-resources';
+import { checkComboPoints, checkMana, checkOverhealing } from './check-resources';
 import { checkAvoidable, checkDead } from './check-survival';
 import { COMMON_CHECKS } from './common-checks';
 import type { FightRecord } from './fight-record';
@@ -37,7 +38,7 @@ const METHODS: { readonly [Kind in CheckKind]: Method<Kind> } = {
   proc: { find: checkProc, goal: { good: 0.9, fair: 0.75 } },
   timing: { find: checkTiming, goal: { good: 0.9, fair: 0.75 } },
   renewal: { find: checkRenewals, goal: { good: 0.1, fair: 0.25 } },
-  full: { find: checkFull, goal: { good: 0.1, fair: 0.2 } },
+  loss: { find: checkLoss, goal: { good: 0.05, fair: 0.1 } },
   comboPoints: { find: checkComboPoints, goal: { good: 0.05, fair: 0.1 } },
   casting: { find: checkCasting, goal: { good: 0.8, fair: 0.65 } },
   stoppedCasts: { find: checkStoppedCasts, goal: { good: 0.1, fair: 0.2 } },

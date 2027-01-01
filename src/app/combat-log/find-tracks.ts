@@ -2,8 +2,8 @@ import { assertNever } from '../shared/assert-never';
 import type { Fight } from './fight';
 import { findHealthBefore } from './find-deaths';
 import { timeInFight } from './hit';
-import type { LogEvent, UnitState } from './log-event';
-import type { Life, Resource, ResourceKind, Sample, Track } from './track';
+import type { LogEvent, StateEvent, UnitState } from './log-event';
+import { type Life, type Resource, RESOURCES, type Sample, type Track } from './track';
 import { creatureId, isControlledByPlayer, isCreature, isFriendly, namedUnits } from './unit';
 
 /** Creatures with this level only run around, such as spiders and frogs. */
@@ -23,19 +23,6 @@ const FIRST_PLAYERS = 5;
 
 /** The part of the way to the middle of the raid. The rest of it keeps the players apart from each other. */
 const MAX_WAY_BACK = 0.85;
-
-/**
- * The resources that a unit has all the time, by the type in the log. The others are combo points, and the
- * health that Life Tap costs.
- */
-const RESOURCES: ReadonlyMap<number, ResourceKind> = new Map([
-  [0, 'mana'],
-  [1, 'rage'],
-  [2, 'focus'],
-  [3, 'energy'],
-]);
-
-type StateEvent = Extract<LogEvent, { state: UnitState }>;
 
 /** All the creatures with the same `creatureId`. */
 interface Kind {

@@ -134,6 +134,15 @@ describe('StateTimeline', () => {
     expect(new StateTimeline(STATES.slice(4), 100_000).summary).toBe('');
   });
 
+  it('tells the times of each reason why it was not good', () => {
+    const states = STATES.map((state, index) => {
+      return index === 2 ? { ...state, text: 'hidden', detail: 'by a wall' } : state;
+    });
+    const timeline = new StateTimeline(states, 100_000);
+    expect(timeline.summary).toBe('missing 0:00 to 0:10; hidden 0:40');
+    expect(timeline.read(40)?.text).toBe('hidden, by a wall');
+  });
+
   it.each([
     [0, '0:00 to 0:10 missing'],
     [9.999, '0:00 to 0:10 missing'],

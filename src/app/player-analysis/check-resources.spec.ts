@@ -1,7 +1,6 @@
 import {
   BOSS,
   cast,
-  combatantInfo,
   death,
   heal,
   MAGE,
@@ -10,7 +9,7 @@ import {
   WARLOCK,
 } from '../combat-log/testing/invented-log';
 import type { Check } from './check';
-import { after, inSeconds, inventRaid, runCheck } from './testing/invented-raid';
+import { after, inventRaid, runCheck } from './testing/invented-raid';
 
 const [mage, warlock, boss] = [unit(MAGE), unit(WARLOCK), unit(BOSS)];
 const ADVICE = { advice: 'Use it.' };
@@ -19,60 +18,6 @@ const ADVICE = { advice: 'Use it.' };
 function castWith(second: number, power: string): string {
   return after(second, cast(mage, { power }));
 }
-
-describe('checkFull', () => {
-  function run(resource: 'rage' | 'energy', events: readonly string[]) {
-    return runCheck({ kind: 'full', resource, ...ADVICE }, inventRaid(events));
-  }
-
-  function check(resource: 'rage' | 'energy', ...events: string[]) {
-    const finding = run(resource, events);
-    return finding && [finding.value, ...(inSeconds(finding.periods) ?? [])];
-  }
-
-  it('finds when a player had no room for more rage', () => {
-    const events = [
-      castWith(6, '1,940,1000,0'),
-      castWith(12, '1,950,1000,0'),
-      castWith(18, '1,1000,1000,0'),
-      castWith(24, '1,1000,1000,300'),
-    ];
-    expect(check('rage', ...events)).toEqual([0.2, [12, 24]]);
-  });
-
-  it('knows that energy comes back all the time', () => {
-    const events = [
-      // It takes six seconds until this is full.
-      castWith(0, '3,60,100,20'),
-      castWith(12, '3,100,100,45'),
-      castWith(15, '3,85,100,40'),
-      castWith(18, '3,85,100,0'),
-      castWith(18.5, '3,100,100,100'),
-      castWith(28.5, '3,100,100,100'),
-      after(33, death(mage)),
-    ];
-    expect(check('energy', ...events)).toEqual([6 / 33, [6, 12]]);
-  });
-
-  it('only counts the time in which the player has this resource', () => {
-    const events = [
-      ...[castWith(6, '3,100,100,0'), castWith(20, '1,1000,1000,0')],
-      ...[castWith(30, '1,500,1000,0'), castWith(40, '3,100,100,0')],
-    ];
-    expect(check('rage', ...events)).toEqual([0.5, [20, 30]]);
-    expect(inSeconds(run('rage', events)?.time)).toEqual([[20, 40]]);
-    expect(inSeconds(run('energy', events)?.time)).toEqual([
-      [0, 20],
-      [40, 60],
-    ]);
-  });
-
-  it('tells nothing about a player who never has this resource, or if the log does not tell', () => {
-    expect(check('rage', castWith(6, '3,100,100,0'))).toBeUndefined();
-    expect(check('energy', castWith(6, '0,1000,1000,0'))).toBeUndefined();
-    expect(check('rage', after(0, combatantInfo(MAGE, 1482, [])))).toBeUndefined();
-  });
-});
 
 describe('checkComboPoints', () => {
   const COMBO_POINTS: Check = { kind: 'comboPoints', ...ADVICE };

@@ -1,5 +1,5 @@
 import type { Ability, Check } from '../check';
-import { CASTING, HEALING, STOPPED_CASTS } from '../common-checks';
+import { CASTING, HEALING, LOST_MANA, STOPPED_CASTS } from '../common-checks';
 import type { Spec } from '../spec';
 
 const DEVOURING_PLAGUE: Ability = {
@@ -186,6 +186,7 @@ const SHADOW: Spec = {
       isInfo: true,
       advice: 'It heals your group. Cast it in fights where your group loses health.',
     },
+    LOST_MANA,
   ],
 };
 

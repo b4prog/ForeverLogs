@@ -1,5 +1,5 @@
 import type { Ability, Check, Duration } from '../check';
-import { ATTACKING, HEALING } from '../common-checks';
+import { ATTACKING, HEALING, LOST_MANA } from '../common-checks';
 import type { Spec } from '../spec';
 
 const CONSECRATION: Ability = {
@@ -212,6 +212,7 @@ const PROTECTION: Spec = {
         'It absorbs as much damage as you have health. Plan it for the attack that hurts you most.',
     },
     SHOW_LAY_ON_HANDS,
+    LOST_MANA,
   ],
 };
 
@@ -254,6 +255,7 @@ const RETRIBUTION: Spec = {
       advice:
         'It makes all your holy damage stronger. Judge it first, and your swings then keep it there.',
     },
+    LOST_MANA,
   ],
 };
 

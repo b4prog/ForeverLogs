@@ -2,10 +2,10 @@ import type { Ability, Check } from '../check';
 import {
   ATTACKING,
   CASTING,
-  FULL_ENERGY,
-  FULL_RAGE,
   HEALING,
   LOST_COMBO_POINTS,
+  LOST_ENERGY,
+  LOST_MANA,
   STOPPED_CASTS,
 } from '../common-checks';
 import type { Spec } from '../spec';
@@ -115,6 +115,7 @@ const BALANCE: Spec = {
     },
     KEEP_FAERIE_FIRE,
     SHOW_INNERVATE,
+    LOST_MANA,
   ],
 };
 
@@ -156,7 +157,7 @@ const FERAL_DAMAGE: Spec = {
       advice:
         'It turns mana into energy. Use it whenever it is ready and you have room for the energy.',
     },
-    FULL_ENERGY,
+    LOST_ENERGY,
     LOST_COMBO_POINTS,
     KEEP_FAERIE_FIRE,
     SHOW_INNERVATE,
@@ -208,8 +209,15 @@ const FERAL_TANK: Spec = {
         'You take less damage for 15 seconds. Use it often, best before you expect hard hits.',
     },
     ATTACKING,
-    // Each hit that a tank takes gives rage too.
-    { ...FULL_RAGE, goal: { good: 0.2, fair: 0.4 } },
+    {
+      kind: 'loss',
+      resource: 'rage',
+      change: { of: 'form', auras: BEAR_FORM },
+      // Each hit that a tank takes gives rage too.
+      goal: { good: 0.25, fair: 0.4 },
+      advice:
+        'A full bar has no room for the rage of your hits, and you lose all of it when you leave the form. Spend it first, such as on Maul.',
+    },
     {
       kind: 'use',
       ability: FRENZIED_REGENERATION,
