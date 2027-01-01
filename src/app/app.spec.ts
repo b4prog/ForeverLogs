@@ -40,9 +40,11 @@ describe('App', () => {
 
   it('opens the home page at the address of the site', async () => {
     const app = await open('');
-    expect(app.heading()).toBe('Raid logs');
+    expect(app.heading()).toBe('World of Warcraft Forever raid logs');
     expect(app.currentLinks()).toEqual(['Home']);
-    expect(TestBed.inject(Title).getTitle()).toBe('ForeverLogs');
+    expect(TestBed.inject(Title).getTitle()).toBe(
+      'ForeverLogs - WoW Forever raid log analyzer, no upload',
+    );
   });
 
   it('opens the page named after the #, so that a refresh works on GitHub Pages', async () => {

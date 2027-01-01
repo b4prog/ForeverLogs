@@ -7,13 +7,14 @@ import { GoogleAnalytics } from './google-analytics';
  * Asks whether the site may count the visits, until the visitor answers. Both answers look the same on purpose.
  * The text is short, but it has to say what the cookies are for: without that, a yes is no valid consent.
  * "Learn more" leads to `ConsentSetting`, which has the rest of what the visitor has to know before the answer.
+ * With `data-nosnippet`, search engines do not quote the question as what the site is about.
  */
 @Component({
   selector: 'app-consent-question',
   imports: [RouterLink],
   template: `
     @if (isOpen()) {
-      <section aria-label="Cookies">
+      <section aria-label="Cookies" data-nosnippet>
         <p>
           This site would like to use cookies for analytics reasons (Google Analytics).
           <a routerLink="/guide" fragment="cookies">Learn more</a>

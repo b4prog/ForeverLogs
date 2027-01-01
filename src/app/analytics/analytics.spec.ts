@@ -104,6 +104,11 @@ describe('Analytics', () => {
     expect(site.question()?.querySelector('a')?.hash).toBe('#/guide#cookies');
   });
 
+  it('does not let search engines quote the question', async () => {
+    const site = await open();
+    expect(site.question()?.hasAttribute('data-nosnippet')).toBe(true);
+  });
+
   it('counts the guide once, also if the visitor jumps to a part of it', async () => {
     const site = await open({ answer: 'allowed', url: '/guide' });
     site.loadFrame();
