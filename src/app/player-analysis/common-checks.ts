@@ -35,7 +35,7 @@ export const COMMON_CHECKS: readonly Check[] = [
   {
     kind: 'enchants',
     advice:
-      'Each enchantment is a small gain for every fight, without anything to do in the fight.',
+      'Each enchantment is a small gain for every fight. The Argent Dawn also sells some for the shoulders, but they only give resistance, so they do not count here.',
   },
 ];
 

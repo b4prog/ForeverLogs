@@ -3,7 +3,7 @@ import './run-typescript.mjs';
 
 const { KNOWN_BOSSES } = await import('../src/app/mechanics/known-bosses');
 const { analyzePlayer, findAbility } = await import('../src/app/player-analysis/analyze-player');
-const { ELIXIRS, FLASKS } = await import('../src/app/player-analysis/consumables');
+const { ELIXIRS, FLASKS, FOODS } = await import('../src/app/player-analysis/consumables');
 const { FightRecord } = await import('../src/app/player-analysis/fight-record');
 const { findSpec } = await import('../src/app/player-analysis/find-spec');
 const { KNOWN_SPECS } = await import('../src/app/player-analysis/known-specs');
@@ -27,7 +27,7 @@ export class SpecsCheck {
   add(fight) {
     // The names in this repository are in English, and the log tells its language with the name of the boss.
     if (fight.name === KNOWN_BOSSES.get(fight.encounterId)?.name) {
-      // Players drink flasks and elixirs before the pull, so the events of the fight can miss them.
+      // Players eat and drink before the pull, so the events of the fight can miss the effects of that.
       const spells = [...fight.auras, ...fight.events].flatMap(({ spell }) => spell ?? []);
       spells.forEach(({ id, name }) => addTo(this.#names, id, name));
     }
@@ -95,7 +95,7 @@ function listNames() {
   const spells = abilities
     .filter(({ hasOtherNames }) => !hasOtherNames)
     .flatMap(({ name, ids }) => ids.map((id) => [id, name]));
-  return [...spells, ...FLASKS, ...ELIXIRS];
+  return [...spells, ...FOODS, ...FLASKS, ...ELIXIRS];
 }
 
 /** Adds something to the set that a map has for this key. */

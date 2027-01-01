@@ -1,6 +1,6 @@
 import { aura, cast, combatantInfo, MAGE, unit, WARLOCK } from '../combat-log/testing/invented-log';
 import type { Check, CheckKind } from './check';
-import { ELIXIRS, FLASKS, POTIONS, WELL_FED } from './consumables';
+import { ELIXIRS, FLASKS, FOODS, POTIONS, WELL_FED } from './consumables';
 import { after, inventRaid, runCheck } from './testing/invented-raid';
 
 const [mage, warlock] = [unit(MAGE), unit(WARLOCK)];
@@ -14,18 +14,6 @@ function check(kind: Extract<CheckKind, 'food' | 'flask' | 'elixirs' | 'potions'
     runCheck(preparation, inventRaid([after(1, cast(mage)), ...events]));
 }
 
-describe('checkFood', () => {
-  it('knows who ate before the pull', () => {
-    const info = (...auras: number[]) => after(0, combatantInfo(MAGE, 1482, auras));
-    expect(check('food')(info(10157, WELL_FED))).toMatchObject({ value: 1, rating: 'good' });
-    expect(check('food')(info(10157))).toMatchObject({ value: 0, rating: 'poor' });
-  });
-
-  it('has nothing to tell if the log does not have what the player had at the pull', () => {
-    expect(check('food')(after(0, combatantInfo(WARLOCK, 1490, [WELL_FED])))).toBeUndefined();
-  });
-});
-
 /** The player starts to have the effect of this drink. */
 function drink(spell: number, second = 0): string {
   return after(second, aura('APPLIED', mage, mage, spell));
@@ -35,6 +23,27 @@ function drink(spell: number, second = 0): string {
 function list(...spells: number[]): string {
   return after(0, combatantInfo(MAGE, 1482, spells));
 }
+
+describe('checkFood', () => {
+  it('knows who ate before the pull', () => {
+    expect(check('food')(list(10157, WELL_FED))).toMatchObject({ value: 1, rating: 'good' });
+    expect(check('food')(list(10157))).toMatchObject({ value: 0, rating: 'poor' });
+  });
+
+  it.each([...FOODS])('counts the effect %i (%s), whether or not the log lists it', (spell) => {
+    expect(check('food')(list(spell))).toMatchObject({ value: 1 });
+    const end = after(20, aura('REMOVED', mage, mage, spell));
+    expect(check('food')(list(), end)).toMatchObject({ value: 1 });
+  });
+
+  it('does not tell which food it was', () => {
+    expect(check('food')(list(WELL_FED))?.spells).toBeUndefined();
+  });
+
+  it('has nothing to tell if the log does not have what the player had at the pull', () => {
+    expect(check('food')(after(0, combatantInfo(WARLOCK, 1490, [WELL_FED])))).toBeUndefined();
+  });
+});
 
 describe('checkFlask', () => {
   it('is only content with a flask, however many elixirs there are', () => {
@@ -127,9 +136,32 @@ describe('checkEnchants', () => {
     return check('enchants')(after(0, combatantInfo(MAGE, 1482, [], MAGE, { gear })));
   }
 
-  it('finds the items without an enchantment that nearly everybody can enchant', () => {
+  it('finds the items without an enchantment that should have one', () => {
     const finding = find([901, 60, 7], [902, 60], [903, 60], [904, 1], [905, 60, 0, 8], [906, 60]);
     expect(finding).toMatchObject({ done: 1, possible: 3, slots: [1, 4], rating: 'poor' });
+  });
+
+  it.each([
+    ['everybody', 1482, []],
+    ['a hunter, who also shoots', 1485, [17]],
+  ])('knows all slots that count for %s', (_, specializationId, more) => {
+    const gear = Array.from({ length: 19 }, (_, slot) => [901 + slot, 60]);
+    const info = combatantInfo(MAGE, specializationId, [], MAGE, { gear });
+    const slots = [0, 1, 4, 6, 7, 8, 9, 14, 15, 16, ...more];
+    expect(check('enchants')(after(0, info))).toMatchObject({
+      done: 0,
+      possible: slots.length,
+      slots,
+      optionalSlots: [2],
+    });
+  });
+
+  it('names the shoulders, but does not count them', () => {
+    const wear = (...shoulders: number[]) => find([901, 60, 7], [], shoulders);
+    const all = { value: 1, possible: 1, slots: [], rating: 'good' };
+    expect(wear(903, 60)).toMatchObject({ ...all, optionalSlots: [2] });
+    expect(wear(903, 60, 2488)).toMatchObject({ ...all, optionalSlots: [] });
+    expect(wear()).toMatchObject({ ...all, optionalSlots: [] });
   });
 
   it('does not count an empty slot', () => {

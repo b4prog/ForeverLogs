@@ -476,8 +476,9 @@ export interface CombatantInfoEvent extends TimedEvent {
   gear: (GearItem | undefined)[];
   /**
    * Some of the auras that the player already had. Many are missing, even among the raid buffs. The spell
-   * 1243969 is there for each player who ate, and no other event ever tells about food. Some elixirs are always
-   * there, such as Elixir of the Mongoose, and others never, such as Greater Mageblood Elixir.
+   * 1243969 is there for each player with the buff Well Fed, next to that buff, and no other event ever tells about
+   * these two. Some elixirs are always there, such as Elixir of the Mongoose, and others never, such as Greater
+   * Mageblood Elixir.
    */
   auras: { casterGuid: string; spellId: number }[];
 }

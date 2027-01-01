@@ -33,6 +33,7 @@ const PLACES = { player: '', enemy: ' on an enemy', raid: ' on somebody in the r
 const SLOTS: Readonly<Partial<Record<number, string>>> = {
   0: 'head',
   1: 'neck',
+  2: 'shoulders',
   4: 'chest',
   6: 'legs',
   7: 'feet',
@@ -40,6 +41,8 @@ const SLOTS: Readonly<Partial<Record<number, string>>> = {
   9: 'hands',
   14: 'back',
   15: 'main hand',
+  16: 'off hand',
+  17: 'ranged weapon',
 };
 
 const WORDS: { readonly [Kind in CheckKind]: Words<Kind> } = {
@@ -146,10 +149,12 @@ const WORDS: { readonly [Kind in CheckKind]: Words<Kind> } = {
   },
   enchants: {
     title: () => 'Enchantments',
-    result: ({ done, possible, slots = [] }) => {
-      const missing = LIST.format(slots.flatMap((slot) => SLOTS[slot] ?? []));
-      return `${countOf(done, possible)} items${missing && `. Missing: ${missing}`}`;
-    },
+    result: ({ done, possible, slots, optionalSlots }) =>
+      [
+        `${countOf(done, possible)} items`,
+        ...describeSlots('Missing', slots),
+        ...describeSlots('Also possible', optionalSlots),
+      ].join('. '),
   },
 };
 
@@ -216,6 +221,12 @@ function nameCount(count: number, one: string): string {
 /** The log can miss a flask or an elixir from before the recording. */
 function describeDrinks({ spells = [] }: Finding): string {
   return listNames(spells) || 'The log shows none at the pull';
+}
+
+/** Such as `Missing: head and back`. Gives nothing if there is no such slot. */
+function describeSlots(label: string, slots: readonly number[] = []): string[] {
+  const names = slots.flatMap((slot) => SLOTS[slot] ?? []);
+  return names.length > 0 ? [`${label}: ${LIST.format(names)}`] : [];
 }
 
 /** Several ranks of a spell have the same name. */

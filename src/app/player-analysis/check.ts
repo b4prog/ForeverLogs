@@ -203,7 +203,7 @@ export interface PotionsCheck extends AnyCheck {
   kind: 'potions';
 }
 
-/** How many of the worn items are enchanted, among those that nearly everybody can enchant. */
+/** How many of the worn items are enchanted, among those where an enchantment helps the player. */
 export interface EnchantsCheck extends AnyCheck {
   kind: 'enchants';
 }

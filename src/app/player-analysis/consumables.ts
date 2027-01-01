@@ -3,17 +3,47 @@
  * are complete for version 1.60.1 of the game, without what does not help in a raid, such as a draught to breathe water.
  */
 
-/** The same effect for every food. */
+/**
+ * Effects with their English names, by ID. Visitors see the name that the log has instead. But for one from before the
+ * recording, it only has the ID.
+ */
+export type Consumables = ReadonlyMap<number, string>;
+
+/** So far, this came with each effect that the game calls Well Fed, whatever the food was. */
 export const WELL_FED = 1243969;
 
 /**
- * The flasks and the elixirs with their English names, by the ID of the effect. Visitors see the name that the log has
- * instead. But for one from before the recording, it only has the ID.
+ * The effects that the game calls Well Fed, which nearly every food gives. The local logs only have ten of them, and
+ * none from a feast. The others are here in case they come without the one above.
  */
-export type Drinks = ReadonlyMap<number, string>;
+const WELL_FED_EFFECTS = [
+  19705, 19706, 19708, 19709, 19710, 19711, 24799, 24870, 25694, 25941, 1225778, 1225779, 1225780,
+  1225782, 1248406, 1248420, 1248421, 1248422, 1248688, 1249519, 1249520, 1249521, 1249523, 1249907,
+  1249926, 1249927, 1294007, 1302064, 1319310,
+];
+
+/**
+ * What a player gets from a meal. Rum and the treats of festivals, such as Toasted Smorc, are not here, because they
+ * come on top of a meal. Dragonbreath Chili and the Fizzy Energy Drink are not here either, because the log never tells
+ * about them.
+ */
+export const FOODS: Consumables = new Map([
+  ...[WELL_FED, ...WELL_FED_EFFECTS].map((id): [number, string] => [id, 'Well Fed']),
+  [18125, 'Blessed Sunfruit'],
+  [18141, 'Blessed Sunfruit Juice'],
+  // From Windblossom Berries.
+  [18191, 'Increased Stamina'],
+  [23697, 'Alterac Spring Water'],
+  // From Dirge's Kickin' Chimaerok Chops.
+  [25661, 'Increased Stamina'],
+  // From Darkclaw Bisque.
+  [470361, 'Increased Spell Damage'],
+  // From Smoked Redgill.
+  [470367, 'Increased Healing Power'],
+]);
 
 /** A player can only have one at a time. Petrification is not here, because it turns the player to stone. */
-export const FLASKS: Drinks = new Map([
+export const FLASKS: Consumables = new Map([
   [17626, 'Flask of the Titans'],
   [17627, 'Distilled Wisdom'],
   [17628, 'Supreme Power'],
@@ -28,7 +58,7 @@ export const FLASKS: Drinks = new Map([
  * All elixirs that help in a fight, also those for a lower level. The Zanza potions are here too, because they last as
  * long as a flask. A player can have any number of elixirs at once, also together with a flask.
  */
-export const ELIXIRS: Drinks = new Map([
+export const ELIXIRS: Consumables = new Map([
   [673, 'Elixir of Minor Defense'],
   [2367, 'Lesser Strength'],
   [2374, 'Lesser Agility'],

@@ -44,7 +44,7 @@ export interface AuraSpan {
 
 type Aura = Pick<AuraEvent, 'auraType' | 'spell' | 'source' | 'target'>;
 
-/** The game gives this one with every food, and only lists its ID at the pull. The log never names it. */
+/** The game gives this one with nearly every food, and only lists its ID at the pull. The log never names it. */
 const WELL_FED: Pick<Aura, 'auraType' | 'spell'> = {
   auraType: 'BUFF',
   spell: { id: 1243969, name: 'Well Fed', school: 1 },
