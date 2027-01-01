@@ -5,6 +5,7 @@ import {
   aura,
   BOSS,
   cast,
+  combatantInfo,
   death,
   heal,
   hit,
@@ -346,6 +347,39 @@ describe('findTracks', () => {
     expect(describeLives(tracks, MAGE)).toEqual(['0 to 10 †, 2', '30 to 30.5 †, 1']);
     const [, life] = tracks.find(({ guid }) => guid === MAGE)?.lives ?? [];
     expect(life?.samples).toMatchObject([{ time: 30_000, x: 10, health: 0 }]);
+  });
+
+  it('keeps a priest dead who goes on as a spirit, until they really come back', () => {
+    const PRIEST = 'Player-5001-0B0B0B0B';
+    const priest = unit(PRIEST);
+    const spirit = cast(priest, { x: 30, health: 1000, power: '0,500,500,0' });
+    const lines = [
+      at(100, combatantInfo(PRIEST, 1487)),
+      at(101, cast(priest)),
+      at(110, death(priest)),
+      at(112, spirit),
+      at(124.9, spirit),
+    ];
+    expect(describeLives(find(...lines), PRIEST)).toEqual(['0 to 10 †, 2']);
+    const back = cast(priest, { health: 300, power: '0,200,500,0' });
+    expect(describeLives(find(...lines, at(125, death(priest)), at(130, back)), PRIEST)).toEqual([
+      '0 to 10 †, 2',
+      '30 to 60, 1',
+    ]);
+    expect(describeLives(find(...lines, at(127, spirit)), PRIEST)).toEqual([
+      '0 to 10 †, 2',
+      '27 to 60, 1',
+    ]);
+  });
+
+  it('shows at once that anybody else is back, also with all their health and mana', () => {
+    const lines = [
+      at(100, combatantInfo(MAGE, 1482)),
+      at(101, cast(mage)),
+      at(110, death(mage)),
+      at(112, cast(mage, { health: 1000, power: '0,500,500,0' })),
+    ];
+    expect(describeLives(find(...lines), MAGE)).toEqual(['0 to 10 †, 2', '12 to 60, 1']);
   });
 
   it.each([

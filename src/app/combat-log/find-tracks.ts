@@ -1,7 +1,6 @@
 import { assertNever } from '../shared/assert-never';
 import type { Fight } from './fight';
-import { isDamageTaken, readDamage } from './find-damage';
-import { findHealthBefore } from './find-deaths';
+import { findHealthBefore, hadHealth, isAboutSpirit } from './find-deaths';
 import { timeInFight } from './hit';
 import type { LogEvent, StateEvent, UnitState } from './log-event';
 import { type Life, type Resource, RESOURCES, type Sample, type Track } from './track';
@@ -180,7 +179,9 @@ class TrackFinder {
     if (last && !last.hasDied) {
       return last;
     }
-    const startsLife = last ? role === 'player' && hadHealth(event) : event.state.health > 0;
+    const startsLife = last
+      ? role === 'player' && hadHealth(event) && !isAboutSpirit(event, time - last.end, this.fight)
+      : event.state.health > 0;
     if (!startsLife) {
       return undefined;
     }
@@ -242,14 +243,6 @@ function findResource(
     return last?.resource;
   }
   return maxPower > 0 ? { kind, part: Math.min(1, power / maxPower) } : undefined;
-}
-
-/**
- * Whether a unit still has some health after an event, or had some until then. The first thing that the log tells
- * about a player who came back to life can be the hit that kills them again.
- */
-function hadHealth(event: StateEvent): boolean {
-  return event.state.health > 0 || (isDamageTaken(event) && readDamage(event).overkill > 0);
 }
 
 /**

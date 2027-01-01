@@ -56,6 +56,31 @@ describe('recordPlayer', () => {
     expect(given.map(({ from }) => from)).toEqual([4000, 5000, 7000]);
   });
 
+  it('leaves out what a priest cast as a spirit, but not what the log has around it', () => {
+    const spirit = { health: 1000, power: '0,500,500,0' };
+    const raid = inventRaid([
+      ...[after(0, combatantInfo(MAGE, 1487)), bolt(5, 116), after(9, castStart(mage))],
+      ...[after(10, cast(mage)), after(10, death(mage)), after(12, castStart(mage))],
+      ...[after(14, cast(mage, spirit)), after(15, castStart(mage)), after(25, death(mage))],
+      // The log shows only at the end of this cast that the priest is back.
+      ...[
+        after(38, castStart(mage)),
+        after(40, cast(mage, { health: 300 }, { spell: '116,"Frostbolt",16' })),
+      ],
+    ]);
+    const { casts, lives } = recordPlayer(raid, MAGE);
+    expect(lives.map(({ start, end }) => [start, end])).toEqual([
+      [0, 10_000],
+      [40_000, 60_000],
+    ]);
+    expect(casts.map(({ from, time }) => [from, time])).toEqual([
+      [5000, 5000],
+      [9000, 9000],
+      [10_000, 10_000],
+      [38_000, 40_000],
+    ]);
+  });
+
   it('has the points in each talent', () => {
     const talents = [
       [901, 5],

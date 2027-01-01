@@ -32,7 +32,7 @@ const { findCastTracks } = await import('../src/app/combat-log/find-cast-tracks'
 const { AUTO_SHOT, findCasts } = await import('../src/app/combat-log/find-casts');
 const { findDamageDone, findDamageTaken, isDamageTaken, readDamage } =
   await import('../src/app/combat-log/find-damage');
-const { findDeaths } = await import('../src/app/combat-log/find-deaths');
+const { findDeaths, isSpirit } = await import('../src/app/combat-log/find-deaths');
 const { findHealing } = await import('../src/app/combat-log/find-healing');
 const { findPositions } = await import('../src/app/combat-log/find-positions');
 const { findTracks } = await import('../src/app/combat-log/find-tracks');
@@ -253,12 +253,16 @@ function findLostCasts(fight) {
   );
 }
 
-/** Compares what the replay shows with every place, health and death in the log. */
+/**
+ * Compares what the replay shows with every place, health and death in the log. It shows a priest as dead who goes on
+ * as a spirit.
+ */
 function findReplayProblems(fight) {
   const tracks = new Map(findTracks(fight).map((track) => [track.guid, track]));
   const wrongStates = listStates(fight).filter((state) => {
     const track = tracks.get(state.guid);
-    return track && !matches(state, findMoment(track, state.time));
+    const isHidden = track && isDeadAt(track, state.time) && isSpirit(state, fight);
+    return track && !isHidden && !matches(state, findMoment(track, state.time));
   });
   // The replay leaves out players who are not in the raid.
   const raid = new Set(fight.players.map(({ guid }) => guid));

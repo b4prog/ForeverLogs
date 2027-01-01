@@ -9,6 +9,9 @@ import { isPlayer } from './unit';
 /** In milliseconds. How long before the killing blow the recap of a death starts. */
 export const RECAP_LENGTH = 10_000;
 
+/** In milliseconds. The spirit of a priest lasts for 15 seconds, but the log can have its end a bit later. */
+const MAX_SPIRIT_TIME = 16_000;
+
 const NO_AMOUNT = { amount: 0, absorbed: 0, critical: false };
 
 type KnownHealth = Pick<UnitState, 'health' | 'maxHealth'>;
@@ -45,24 +48,30 @@ export interface Death {
   recap: HealthChange[];
 }
 
-/** Finds the deaths of players, in the order of the fight. Feign Death does not count. */
+/** Finds the deaths of players, in the order of the fight. Neither Feign Death nor the end of a spirit counts. */
 export function findDeaths(fight: Fight): Death[] {
   const lives = new Map<string, Life>();
+  /** When each player died, until the log shows that they are back. */
+  const dead = new Map<string, number>();
   return fight.events.flatMap((event) => {
     const time = timeInFight(event, fight);
     const change = readChange(event, time);
-    const state = 'state' in event ? event.state : undefined;
-    const player = isDeath(event) ? event.target.guid : (change?.player ?? state?.guid ?? '');
-    if (!isPlayer(player)) {
+    const player = findPlayer(event, change);
+    const timeSinceDeath = time - (dead.get(player) ?? -Infinity);
+    if (!isPlayer(player) || isAboutSpirit(event, timeSinceDeath, fight)) {
       return [];
+    }
+    if (hadHealth(event)) {
+      dead.delete(player);
     }
     const life = lives.get(player) ?? new Life(player);
     lives.set(player, life);
     if (!isDeath(event)) {
-      life.add(time, change, state);
+      life.add(time, change, readState(event));
       return [];
     }
     lives.delete(player);
+    dead.set(player, time);
     return life.end(time);
   });
 }
@@ -152,8 +161,51 @@ export function findHealthBefore(event: LogEvent, state: KnownHealth): number {
   return findHealth(state, readChange(event, 0)).before;
 }
 
+/**
+ * Tells whether a unit still has some health after an event, or had some until then. The first thing that the log
+ * tells about a player who came back to life can be the hit that kills them again.
+ */
+export function hadHealth(event: LogEvent): boolean {
+  const health = readState(event)?.health ?? 0;
+  return health > 0 || (isDamageTaken(event) && readDamage(event).overkill > 0);
+}
+
+/**
+ * Tells whether an event is about the spirit of a priest who died this many milliseconds before, and not about a player
+ * who is alive: see `DeathEvent`.
+ */
+export function isAboutSpirit(event: LogEvent, timeSinceDeath: number, fight: Fight): boolean {
+  if (timeSinceDeath > MAX_SPIRIT_TIME) {
+    return false;
+  }
+  const state = readState(event);
+  return state ? isSpirit(state, fight) : isDeath(event) && isPriest(event.target.guid, fight);
+}
+
+/** Tells it from the state of a dead player. A priest who just came back to life never has all the health and mana. */
+export function isSpirit(state: UnitState, fight: Fight): boolean {
+  const { guid, health, maxHealth, power, maxPower } = state;
+  return health >= maxHealth && power >= maxPower && isPriest(guid, fight);
+}
+
+function isPriest(guid: string, { players }: Fight): boolean {
+  return players.some((player) => player.guid === guid && player.playerClass === 'Priest');
+}
+
 function isDeath(event: LogEvent): event is DeathEvent {
   return event.kind === 'death' && !event.feigned;
+}
+
+/** Tells who died, or whose health the event has. Empty if it has neither. */
+function findPlayer(event: LogEvent, change?: HealthChange): string {
+  if (isDeath(event)) {
+    return event.target.guid;
+  }
+  return change?.player ?? readState(event)?.guid ?? '';
+}
+
+function readState(event: LogEvent): UnitState | undefined {
+  return 'state' in event ? event.state : undefined;
 }
 
 /** Reads what the event did to its target. Gives nothing if the target is as healthy as before. */
