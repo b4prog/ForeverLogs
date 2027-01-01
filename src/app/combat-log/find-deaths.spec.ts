@@ -3,6 +3,7 @@ import {
   at,
   BOSS,
   cast,
+  combatantInfo,
   death,
   heal,
   hit,
@@ -274,6 +275,65 @@ describe('findDeaths', () => {
       ['healing', 100, 200, 300],
       ['damage', 300, 300, 0],
     ]);
+  });
+
+  describe('of a priest with Spirit of Redemption', () => {
+    const PRIEST = 'Player-5001-0B0B0B0B';
+    const priest = unit(PRIEST);
+    const deadly = { amount: 900, overkill: 100 };
+    const blow = hit(boss, priest, { health: 0 }, deadly);
+    const allMana = '0,500,500,0';
+    /** The spirit heals for free, and has all its health and mana. */
+    const spirit = cast(priest, { health: 1000, power: allMana });
+
+    /** An event, and how many seconds after the pull it comes. */
+    type Timed = [second: number, fields: string];
+
+    /** Finds the deaths in a fight with these events. The log lists a mage and the priest. */
+    function findIn(...events: Timed[]): Death[] {
+      const infos = [combatantInfo(MAGE, 1482), combatantInfo(PRIEST, 1487)];
+      const list = infos.map((info) => at(100, info));
+      const lines = events.map(([second, fields]) => at(100 + second, fields));
+      return findDeaths(readFight(at(100, START), ...list, ...lines, at(160, KILL)).fight);
+    }
+
+    function findTimes(...events: Timed[]): number[] {
+      return findIn(...events).map(({ time }) => time / 1000);
+    }
+
+    it.each([
+      ['does nothing', []],
+      ['heals', [12, 20, 24.9]],
+    ])('does not count the end of a spirit that %s', (_, heals: number[]) => {
+      const casts = heals.map((second): Timed => [second, spirit]);
+      const events: Timed[] = [[10, blow], [10, death(priest)], ...casts, [25.05, death(priest)]];
+      const [first, ...others] = findIn(...events);
+      expect(first).toMatchObject({ time: 10_000, killingBlow: { kind: 'damage', amount: 900 } });
+      expect(others).toEqual([]);
+      const back = cast(priest, { health: 300, power: '0,200,500,0' });
+      const [, second] = findIn(...events, [27, back], [28, blow], [28, death(priest)]);
+      expect(second).toMatchObject({ time: 28_000, killingBlow: { kind: 'damage', amount: 900 } });
+      // The health of the spirit is no loss of the next life.
+      expect(summarize(second)).not.toContainEqual(['unknown', 700, 1000, 300]);
+    });
+
+    it.each([
+      ['does not have all the health', cast(priest, { health: 990, power: allMana })],
+      ['does not have all the mana', cast(priest, { health: 1000, power: '0,490,500,0' })],
+      ['is killed by the first hit', hit(boss, priest, { health: 0, power: allMana }, deadly)],
+    ])('counts another death soon after the first if the priest %s', (_, event) => {
+      expect(findTimes([10, death(priest)], [15, event], [18, death(priest)])).toEqual([10, 18]);
+    });
+
+    it('counts another death that is too late for the end of a spirit', () => {
+      expect(findTimes([10, death(priest)], [26.1, death(priest)])).toEqual([10, 26.1]);
+    });
+
+    it('counts every death of anybody else, whatever the log has in between', () => {
+      const healthy = cast(mage, { health: 1000, power: allMana });
+      expect(findTimes([10, death(mage)], [25, death(mage)])).toEqual([10, 25]);
+      expect(findTimes([10, death(mage)], [20, healthy], [25, death(mage)])).toEqual([10, 25]);
+    });
   });
 
   it('leaves out Feign Death and the deaths of anyone but players', () => {

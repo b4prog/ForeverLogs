@@ -16,7 +16,10 @@ export interface PlayerRecord {
   guid: string;
   /** How many points the player has in each talent, by its node. */
   talents: ReadonlyMap<number, number>;
-  /** What the player cast, with what was not finished. */
+  /**
+   * What the player cast, with what was not finished. It leaves out what a priest cast as a spirit, because the priest
+   * was dead: see `DeathEvent`.
+   */
   casts: readonly Cast[];
   /** The auras that the player had. */
   auras: readonly AuraSpan[];
@@ -37,17 +40,23 @@ export function recordPlayer(raid: FightRecord, guid: string, spec?: Spec): Play
   const active = inForm.length > 0 ? overlapPeriods(fighting, inForm) : fighting;
   const attacked = joinMoments(raid.attacks.get(guid) ?? [], MAX_ATTACK_PAUSE);
   const talents = raid.infos.get(guid)?.talents ?? [];
+  const lives = raid.tracks.get(guid)?.lives ?? [];
   return {
     raid,
     guid,
     talents: new Map(talents.map(({ nodeId, rank }) => [nodeId, rank])),
-    casts: raid.casts.filter(({ source }) => source?.guid === guid),
+    casts: raid.casts.filter((each) => each.source?.guid === guid && isAlive(lives, each)),
     auras: raid.auras.filter(({ target }) => target.guid === guid),
     given: raid.auras.filter(({ source }) => source?.guid === guid),
-    lives: raid.tracks.get(guid)?.lives ?? [],
+    lives,
     active,
     attacked: overlapPeriods(attacked, active),
   };
+}
+
+/** Whether the player was alive at any time of a cast. The log can show only at its end that they are back. */
+function isAlive(lives: readonly Life[], { from, time }: Cast): boolean {
+  return lives.some(({ start, end }) => from <= end && time >= start);
 }
 
 /** Finds when a player was alive and could hurt an enemy. Only somebody who fights in melee has to be next to it. */

@@ -7,6 +7,9 @@ import type { Mechanic } from './mechanic';
 /** In milliseconds. After a longer pause, the raid had recovered from the deaths before. */
 const MAX_PAUSE = 15_000;
 
+/** The part of the raid that has to be left for that. Fewer players can hold out for a while, but the try is lost. */
+const MIN_LEFT = 1 / 4;
+
 /** What cost lives in a wipe. */
 export interface WipeSummary {
   /** Missing if the raid did not fall apart, such as when it gave up after a few deaths. */
@@ -55,7 +58,7 @@ export function summarizeWipe(
   if (result !== 'wipe' || losses.length === 0) {
     return undefined;
   }
-  const latest = findLatest(losses);
+  const latest = findLatest(losses, players.length);
   const collapse = findCollapse(latest, players.length);
   return { collapse, causes: countLives(collapse ? losses.slice(0, -latest.length) : losses) };
 }
@@ -75,11 +78,21 @@ function listDeaths(line: JournalLine): readonly Death[] {
   }
 }
 
-/** Finds the last deaths of the try, up to the last pause between two of them. */
-function findLatest(losses: readonly Loss[]): readonly Loss[] {
-  const times = losses.map(({ death }) => death.time);
-  const pauses = times.map((time, index) => time - (times[index - 1] ?? -Infinity));
-  return losses.slice(pauses.map((pause) => pause > MAX_PAUSE).lastIndexOf(true));
+/** Finds the last deaths of the try, up to the last pause in which the raid recovered. */
+function findLatest(losses: readonly Loss[], raidSize: number): readonly Loss[] {
+  const recoveries = losses.map(({ death }, index) => {
+    const pause = death.time - (losses[index - 1]?.death.time ?? -Infinity);
+    return pause > MAX_PAUSE && countLeft(losses, index, raidSize) >= MIN_LEFT * raidSize;
+  });
+  return losses.slice(recoveries.lastIndexOf(true));
+}
+
+/** Counts who was left before a death: the raid without those who died until then, and not again later. */
+function countLeft(losses: readonly Loss[], index: number, raidSize: number): number {
+  const players = losses.map(({ death }) => death.player);
+  const later = new Set(players.slice(index));
+  const gone = new Set(players.slice(0, index).filter((player) => !later.has(player)));
+  return raidSize - gone.size;
 }
 
 /** Gives nothing if less than half of the raid died, or only a single player. */

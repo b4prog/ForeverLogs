@@ -420,6 +420,10 @@ interface Death {
   feigned: boolean;
 }
 
+/**
+ * The target died. A priest with Spirit of Redemption can go on healing as a spirit, and gets another one when the
+ * spirit ends, about 15 seconds later. Until then, the spirit has all its health and mana in the log.
+ */
 export interface DeathEvent extends UnitEvent, Death {
   kind: 'death';
   type: 'UNIT_DIED' | 'UNIT_DESTROYED';

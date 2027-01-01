@@ -358,7 +358,8 @@ describe('checkStoppedCasts', () => {
 
   it('does not blame the player for a death or for the end of the try', () => {
     const starts = [5, 10, 59].map((second) => after(second, castStart(mage)));
-    const finding = runCheck(STOPPED, inventRaid([...starts, after(12, death(mage))]));
+    const back = [after(12, death(mage)), after(50, cast(mage, { health: 300 }))];
+    const finding = runCheck(STOPPED, inventRaid([...starts, ...back]));
     expect(finding).toMatchObject({ done: 1, possible: 1 });
     // Nobody casts for so long. So the mage had stopped before.
     const late = inventRaid([after(5, castStart(mage)), after(12, death(mage))]);
