@@ -25,8 +25,9 @@ describe('describeBosses', () => {
   /** What the list has about a mechanic. */
   function describeMechanic(changes: Partial<Mechanic>) {
     const text = describeBoss({ mechanics: [{ name: 'Blizzard', ...changes }] });
-    const [name, signal, hits, avoidableBy, drawing] = readTable(text, 'Mechanic')[0] ?? [];
-    return { name, signal, hits, avoidableBy, drawing };
+    const [row = []] = readTable(text, 'Mechanic');
+    const [name, signal, hits, tankBusters, avoidableBy, drawing] = row;
+    return { name, signal, hits, tankBusters, avoidableBy, drawing };
   }
 
   it('has a chapter for each raid and each boss, in their order', () => {
@@ -118,6 +119,11 @@ describe('describeBosses', () => {
       '901 to 903, 905, 906, 910',
     );
     expect(describeMechanic({}).hits).toBe('');
+  });
+
+  it('tells which hits are tank busters', () => {
+    expect(describeMechanic({ hits: [901, 902], tankBusters: [902] }).tankBusters).toBe('902');
+    expect(describeMechanic({ hits: [901] }).tankBusters).toBe('');
   });
 
   it('tells who can avoid the hits', () => {

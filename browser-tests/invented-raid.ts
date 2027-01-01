@@ -1,4 +1,7 @@
+import { PHYSICAL } from '../src/app/combat-log/school';
 import {
+  absorb,
+  absorbAll,
   at,
   cast,
   castStart,
@@ -60,6 +63,14 @@ export interface Player extends Fighter {
   spells: readonly Spell[];
   /** The node of each talent, and how many points the player has in it. */
   talents: readonly (readonly [nodeId: number, rank: number])[];
+}
+
+interface Shield {
+  /** As in `Spell`. */
+  fields: string;
+  caster: Player;
+  /** How much it can still absorb. */
+  left: number;
 }
 
 /** Adds a player with an invented name. A fight tells where the place of the player is. */
@@ -194,6 +205,7 @@ export abstract class InventedFight {
   private readonly agenda: { time: number; act: () => void }[] = [];
   /** When a player wants to cast something again that lasts, in seconds after the pull. */
   private readonly renewals = new Map<Spell, number>();
+  private readonly shields = new Map<Fighter, Shield>();
   private seed = 193;
 
   /** Heals the raid from an earlier fight. The places are seen from the boss. */
@@ -267,7 +279,23 @@ export abstract class InventedFight {
     const sway = Math.sin(this.now / 5 + x + y);
     const facing = Math.atan2(target.y - y, target.x - x);
     const place = { x: x + sway, y: y - sway, facing: (facing + 2 * Math.PI) % 6.2831 };
-    return { health, maxHealth, ...place, power: this.powerOf(fighter) };
+    const absorb = this.shields.get(fighter)?.left ?? 0;
+    return { health, maxHealth, absorb, ...place, power: this.powerOf(fighter) };
+  }
+
+  /** Gives somebody a buff for some seconds, or the boss a debuff. What it does is up to the fight. */
+  protected affect(target: Fighter, fields: string, caster: Player, lasts: number): void {
+    const type = target === this.boss ? 'DEBUFF' : 'BUFF';
+    this.log(changeAura('APPLIED', caster.unit, target.unit, fields, type));
+    this.later(lasts, () => {
+      this.log(changeAura('REMOVED', caster.unit, target.unit, fields, type));
+    });
+  }
+
+  /** The player has the shield until it is used up. */
+  protected shield(target: Player, fields: string, caster: Player, amount: number): void {
+    this.shields.set(target, { fields, caster, left: amount });
+    this.logShield('APPLIED', target);
   }
 
   protected castAsBoss(fields: string, castTime: number, act: () => void): void {
@@ -288,17 +316,53 @@ export abstract class InventedFight {
     if (target.health === 0) {
       return;
     }
-    const amount = Math.round(average * this.random(0.85, 1.15));
+    const all = Math.round(average * this.random(0.85, 1.15));
+    const absorbed = this.absorb(target, all, source, fields);
+    const amount = all - absorbed;
+    if (amount === 0) {
+      this.log(absorbAll(source, target.unit, all, fields));
+      return;
+    }
     const overkill = amount > target.health ? amount - target.health : -1;
     target.health = Math.max(0, target.health - amount);
     const state = this.stateOf(target);
+    const damage = { amount, absorbed, overkill, school: schoolOf(fields) };
     this.log(
       fields
-        ? hit(source, target.unit, state, { spell: fields, amount, overkill })
-        : meleeLanded(source, target.unit, { amount, overkill }, state),
+        ? hit(source, target.unit, state, { spell: fields, ...damage })
+        : meleeLanded(source, target.unit, damage, state),
     );
     if (target.health === 0) {
       this.log(death(target.unit));
+    }
+  }
+
+  /** Gives how much of a hit the shield of the player absorbs. */
+  private absorb(target: Player, amount: number, source: string, spell?: string): number {
+    const shield = this.shields.get(target);
+    if (!shield) {
+      return 0;
+    }
+    const absorbed = Math.min(shield.left, amount);
+    shield.left -= absorbed;
+    const { fields, caster, left } = shield;
+    this.log(absorb(source, target.unit, caster.unit, absorbed, { spell, shield: fields }));
+    if (left === 0) {
+      // The log has the end of a shield after the hit that used it up.
+      this.later(0, () => {
+        this.logShield('REMOVED', target);
+        this.shields.delete(target);
+      });
+    }
+    return absorbed;
+  }
+
+  private logShield(change: string, target: Player): void {
+    const shield = this.shields.get(target);
+    if (shield) {
+      const { fields, caster, left } = shield;
+      const aura = changeAura(change, caster.unit, target.unit, fields, 'BUFF');
+      this.log(`${aura},${left.toString()}`);
     }
   }
 
@@ -369,7 +433,7 @@ export abstract class InventedFight {
       this.log(heal(caster.unit, target.unit, healing, this.stateOf(target)));
     } else {
       target.health = Math.max(0, target.health - value);
-      const damage = { spell: fields, amount: value, critical };
+      const damage = { spell: fields, amount: value, critical, school: schoolOf(fields) };
       this.log(hit(caster.unit, target.unit, this.stateOf(target), damage));
     }
   }
@@ -390,6 +454,11 @@ export abstract class InventedFight {
       other.health / other.maxHealth < one.health / one.maxHealth ? other : one,
     );
   }
+}
+
+/** A melee hit has no spell, and is physical. */
+function schoolOf(spell = ''): number {
+  return Number(spell.split(',').at(-1)) || PHYSICAL;
 }
 
 export function changeAura(

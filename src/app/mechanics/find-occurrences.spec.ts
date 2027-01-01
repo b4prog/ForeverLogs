@@ -127,7 +127,7 @@ describe('findOccurrences', () => {
         to: 3000,
         unit: guid(MAGE),
         source: guid(BOSS),
-        stacks: [{ time: 1000, count: 1 }],
+        stacks: [expect.objectContaining({ time: 1000, count: 1 })],
         hits: [],
         isStopped: false,
       },
@@ -140,7 +140,7 @@ describe('findOccurrences', () => {
         unit: guid(PUDDLE),
         source: guid(PUDDLE),
         place: { x: 40, y: -5, facing: 0 },
-        stacks: [{ time: 3000, count: 1 }],
+        stacks: [expect.objectContaining({ time: 3000, count: 1 })],
         hits: [],
         isStopped: false,
       },
@@ -180,7 +180,7 @@ describe('findOccurrences', () => {
       at(101, aura('APPLIED', boss, mage, MARK)),
       at(102, `${aura('APPLIED_DOSE', boss, mage, MARK)},2`),
     );
-    expect(mark?.stacks).toEqual([
+    expect(mark?.stacks).toMatchObject([
       { time: 1000, count: 1 },
       { time: 2000, count: 2 },
     ]);

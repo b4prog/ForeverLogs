@@ -46,23 +46,26 @@ export function unit(guid: string, flags = guid.startsWith('Player-') ? '0x512' 
   return `${guid},"${NAMES.get(guid) ?? 'Somebody'}",${flags},0x80000000`;
 }
 
-/** The power has its type, its amount, its maximum and the cost of the cast. */
-export function state(
-  unitFields: string,
-  {
-    owner = NO_GUID,
-    health = 900,
-    maxHealth = 1000,
-    level = 63,
-    x = 1,
-    y = 2,
-    facing = 3,
-    power = '0,0,0,0',
-  } = {},
-): string {
+/** What the log tells about a unit, unless a test changes it. */
+const STATE = {
+  owner: NO_GUID,
+  health: 900,
+  maxHealth: 1000,
+  /** What its shields can still absorb. */
+  absorb: 0,
+  level: 63,
+  x: 1,
+  y: 2,
+  facing: 3,
+  /** The type of the power, its amount, its maximum and the cost of the cast. */
+  power: '0,0,0,0',
+};
+
+export function state(unitFields: string, changes: Partial<typeof STATE> = {}): string {
+  const { owner, health, maxHealth, absorb, level, x, y, facing, power } = { ...STATE, ...changes };
   const [guid] = unitFields.split(',');
   const place = `${x.toFixed(2)},${y.toFixed(2)},0,${facing.toFixed(4)}`;
-  return [guid, owner, health, maxHealth, '0,0,0,0,0,0', power, place, level].join();
+  return [guid, owner, health, maxHealth, '0,0,0,0,0', absorb, power, place, level].join();
 }
 
 export const FROSTBOLT = '116,"Frostbolt",16';
@@ -73,6 +76,8 @@ const SHIELD = '17,"Power Word: Shield",2';
 interface Damage {
   /** The fields of the spell. */
   spell?: string;
+  /** The school of the damage, as the bits of `Spell.school`. */
+  school?: number;
   amount?: number;
   /** The log writes -1 when there is none. */
   overkill?: number;
@@ -113,6 +118,7 @@ export function meleeLanded(
 }
 
 function amounts({
+  school = 16,
   amount = 100,
   overkill = -1,
   resisted = 0,
@@ -120,7 +126,7 @@ function amounts({
   absorbed = 0,
   critical = false,
 }: Damage): string {
-  const parts = [amount, amount, overkill, 16, resisted, blocked, absorbed];
+  const parts = [amount, amount, overkill, school, resisted, blocked, absorbed];
   return [...parts, critical ? '1' : 'nil', 'nil,nil'].join();
 }
 
@@ -175,9 +181,23 @@ export function interrupt(source: string, target: string, spell = FROSTBOLT): st
   return `SPELL_INTERRUPT,${source},${target},1769,"Kick",1,${spell}`;
 }
 
-/** A shield absorbs this much of a melee hit. */
-export function absorb(attacker: string, target: string, caster: string, amount: number): string {
-  return `SPELL_ABSORBED,${attacker},${target},${caster},${SHIELD},${amount.toString()},900,1`;
+/** A shield absorbs this much of a melee hit, or of a spell if there is one. */
+export function absorb(
+  attacker: string,
+  target: string,
+  caster: string,
+  amount: number,
+  { spell = '', shield = SHIELD } = {},
+): string {
+  const attack = spell && `${spell},`;
+  return `SPELL_ABSORBED,${attacker},${target},${attack}${caster},${shield},${amount.toString()},900,1`;
+}
+
+/** What the log has instead of a hit if shields absorbed all of it. */
+export function absorbAll(source: string, target: string, amount: number, spell = ''): string {
+  const [type, attack] = spell ? ['SPELL', `${spell},`] : ['SWING', ''];
+  const amounts = [amount, amount].join();
+  return `${type}_MISSED,${source},${target},${attack}ABSORB,nil,${amounts},nil`;
 }
 
 /** The change to a shield, which can now absorb this much. */

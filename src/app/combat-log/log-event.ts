@@ -318,7 +318,9 @@ export interface CastFailedEvent extends TimedEvent {
  * A buff or a debuff of the target changed. The source is the unit that cast it.
  *
  * A player can have the same aura twice at once, such as from the enchantments of two weapons. When a
- * player dies, this tells which auras end.
+ * player dies, this tells which auras end. These events are up to 20 ms before the hit that killed the player,
+ * and none comes after the death. In contrast, what a hit uses up, such as a shield or a charge, ends after that
+ * hit.
  *
  * The log has no such event about a creature while the game does not see it, such as a boss in the fog.
  * When the creature comes back, all the auras that it has then start again.
@@ -390,6 +392,10 @@ export interface CreateEvent extends SpellEvent {
   type: 'SPELL_CREATE';
 }
 
+/**
+ * The source offered the dead target to come back to life. No event tells whether the target accepted, only its health in
+ * a later one. A Soulstone and the Reincarnation of a shaman have no such event.
+ */
 export interface ResurrectEvent extends SpellEvent {
   kind: 'resurrect';
   type: 'SPELL_RESURRECT';
@@ -414,8 +420,8 @@ export interface EnchantEvent extends UnitEvent {
 
 interface Death {
   /**
-   * Whether the target only looks dead, as a hunter does with Feign Death. Some enemies do so too, long before
-   * they die.
+   * Whether the target only looks dead, as a hunter does with Feign Death. This is all that the log has about that
+   * ability, neither a cast nor an aura. Some enemies do so too, long before they die.
    */
   feigned: boolean;
 }

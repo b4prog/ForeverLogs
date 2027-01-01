@@ -1,6 +1,6 @@
-// Adds the spells in the fights of a folder of combat logs to the list of icons of the site. It asks
-// Wowhead for the name of each icon that the list does not have yet, and sends nothing but the ID of the
-// spell. The list has no picture, and nothing else from a log. Run it with `make spell-icons`.
+// Adds the spells in the fights of a folder of combat logs, and those of the catalog of defenses, to the list of icons of
+// the site. It asks Wowhead for the name of each icon that the list does not have yet, and sends nothing but the ID of
+// the spell. The list has no picture, and nothing else from a log. Run it with `make spell-icons`.
 import console from 'node:console';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import process from 'node:process';
 import { findFights } from './find-fights.mjs';
 import './run-typescript.mjs';
 const { findAuras } = await import('../src/app/combat-log/find-auras');
+const { DEFENSES } = await import('../src/app/defenses/defenses');
 const { askForIcon } = await import('../src/app/spell-icon/wowhead');
 
 const LIST = join(import.meta.dirname, '../src/app/spell-icon/spell-icons.json');
@@ -20,7 +21,9 @@ const icons = new Map(Object.entries(JSON.parse(await readFile(LIST, 'utf8'))));
 const spells = await findSpells();
 const unknown = [...spells].filter((id) => !icons.has(id.toString()));
 const withoutIcon = [];
-console.log(`${spells.size} spells in the fights of ${folder}, ${unknown.length} of them new`);
+console.log(
+  `${spells.size} spells in the fights of ${folder} and in the catalog of defenses, ${unknown.length} of them new`,
+);
 const queue = unknown.values();
 // Waits for all of them even if one fails, or the list would not get what the others still find.
 const results = await Promise.allSettled(Array.from({ length: AT_ONCE }, () => askForAll(queue)));
@@ -53,7 +56,9 @@ async function askForAll(queue) {
 
 /** Finds the IDs of the spells that the site can show. */
 async function findSpells() {
-  const found = new Set();
+  const found = new Set(
+    DEFENSES.flatMap(({ casts = [], auras = [], heals = [] }) => [...casts, ...auras, ...heals]),
+  );
   for await (const fight of findFights(folder)) {
     const spells = [
       ...fight.events.flatMap((event) => Object.values(event).filter(isSpell)),

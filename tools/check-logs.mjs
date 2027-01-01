@@ -2,7 +2,8 @@
 // the damage, the healing and the deaths of the raid. Fails if it cannot read a line, if a fight misses
 // something or changes when the site stores it, if the replay of a fight shows something else than the
 // log, if a raid was not on the floor of its room, if a mechanic of a boss has another name or size, if a spell
-// of a specialization has another name, or if it is too slow. Run it with `make check-logs`.
+// of a specialization or of the catalog of defenses has another name, if the survivability of a player has other
+// numbers than the tables, or if it is too slow. Run it with `make check-logs`.
 import console from 'node:console';
 import { openAsBlob } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ import { findLogs } from './find-fights.mjs';
 import { MechanicsCheck } from './mechanics-check.mjs';
 import './run-typescript.mjs';
 import { SpecsCheck } from './specs-check.mjs';
+import { SurvivalCheck } from './survival-check.mjs';
 
 /** If TypeScript cannot keep below this, the reader needs a faster language. */
 const MAX_SECONDS_PER_100_MB = 3;
@@ -54,7 +56,7 @@ const reader = new LogReader();
 const problems = new Map();
 /** How many positions the players had in each room that the site knows, and how many are on its floor. */
 const rooms = new Map();
-const [mechanics, specs] = [new MechanicsCheck(), new SpecsCheck()];
+const checks = [new MechanicsCheck(), new SpecsCheck(), new SurvivalCheck()];
 let lines = 0;
 let megabytes = 0;
 let storedMegabytes = 0;
@@ -88,7 +90,7 @@ for (const [name, { all, onFloor }] of rooms) {
     problems.set(`Positions that are not on the floor of the room of ${name}`, all - onFloor);
   }
 }
-for (const check of [mechanics, specs]) {
+for (const check of checks) {
   check.describe().forEach((line) => console.log(line));
   for (const [problem, count] of check.findProblems()) {
     problems.set(problem, count);
@@ -126,8 +128,7 @@ async function report(found) {
   console.log(describe(fight));
   findProblems(fight).forEach(count);
   visitRoom(fight);
-  mechanics.add(fight);
-  specs.add(fight);
+  checks.forEach((check) => check.add(fight));
   const stored = await packFight(found);
   storedMegabytes += stored.byteLength / 1_000_000;
   if (toText(await unpackFight(stored)) !== toText(fight)) {

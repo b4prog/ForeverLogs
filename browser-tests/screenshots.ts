@@ -6,30 +6,47 @@ import { guidOf, WARLOCK } from './invented-raid';
 
 const FOLDER = join(__dirname, '../docs');
 
+/** The size of the window for most of the pictures. */
+const SIZE = { width: 1100, height: 880 };
+
 /**
  * What the README shows of each invented log, and what has to be there before the picture. The replay is at
- * a time with all signs of the mechanics, in a window that has room for the journal.
+ * a time with all signs of the mechanics, in a window that has room for the journal. The survivability shows
+ * the largest hit of the tank, in a window that has room for the details of it. The address has this hit by
+ * its place in the log, which changes with the log.
  */
 const LOGS = [
   {
     file: ONYXIA_FILE,
     title: 'Onyxia, kill',
-    height: 880,
     views: [
-      { id: 'damage-done', choices: '', content: 'app-time-chart' },
-      { id: 'deaths', choices: '&death=0', content: 'app-death-recap' },
+      { id: 'damage-done', choices: '', content: 'app-time-chart', size: SIZE },
+      { id: 'deaths', choices: '&death=0', content: 'app-death-recap', size: SIZE },
+      {
+        id: 'survivability',
+        choices: '&from=24&to=74&hit=832',
+        content: 'app-hit-inspector',
+        size: { width: 1240, height: 1056 },
+      },
       {
         id: 'players',
         choices: `&player=${guidOf(WARLOCK.unit)}`,
         content: 'app-player-report',
+        size: SIZE,
       },
     ],
   },
   {
     file: PRIESTESS_FILE,
     title: 'Priestess of the Eclipse, kill',
-    height: 1105,
-    views: [{ id: 'replay', choices: '&at=107.2', content: 'app-replay-stage' }],
+    views: [
+      {
+        id: 'replay',
+        choices: '&at=107.2',
+        content: 'app-replay-stage',
+        size: { ...SIZE, height: 1105 },
+      },
+    ],
   },
 ];
 
@@ -58,16 +75,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
     // Sharp enough for the README on GitHub, which shows them smaller than this.
     test.use({ colorScheme, deviceScaleFactor: 1.5 });
 
-    for (const { file, title, height, views } of LOGS) {
+    for (const { file, title, views } of LOGS) {
       test(`takes the pictures of ${title}`, async ({ page }) => {
-        await page.setViewportSize({ width: 1100, height });
         await page.goto('');
         await page.getByLabel('Import combat logs').setInputFiles(file);
         await page.getByRole('link', { name: `Open ${file.name}` }).click();
         await page.getByRole('link', { name: 'Kill' }).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         const address = page.url();
-        for (const { id, choices, content } of views) {
+        for (const { id, choices, content, size } of views) {
+          await page.setViewportSize(size);
           await page.goto(`${address}?show=${id}${choices}`);
           // The site asks Wowhead for the icons that it does not know, and this waits for all the answers.
           await page.reload({ waitUntil: 'networkidle' });

@@ -24,10 +24,16 @@ export const ANCIENT_OF_DECAY: KnownBoss = {
       name: 'Rotting Breath',
       signal: { kind: 'cast', spells: [1258572] },
       hits: [1258572],
+      tankBusters: [1258572],
       avoidableBy: 'others',
     },
     // On the tank.
-    { name: 'Putrid Strike', signal: { kind: 'cast', spells: [1258277] }, hits: [1258277] },
+    {
+      name: 'Putrid Strike',
+      signal: { kind: 'cast', spells: [1258277] },
+      hits: [1258277],
+      tankBusters: [1258277],
+    },
   ],
   phases: [
     { name: 'Mycosis' },

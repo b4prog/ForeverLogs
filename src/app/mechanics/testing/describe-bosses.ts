@@ -1,4 +1,5 @@
 import { assertNever } from '../../shared/assert-never';
+import { describeIds, drawTable, joinParts, toAnchor } from '../../shared/testing/write-markdown';
 import type {
   CastSignal,
   Circle,
@@ -13,9 +14,6 @@ import type {
 /** Where Wowhead has the page of a spell of World of Warcraft Forever, before its ID. */
 const SPELL_PAGES = 'https://www.wowhead.com/forever/spell=';
 
-/** If at least so many IDs follow each other, the list only has the first and the last one. */
-const MIN_RANGE = 3;
-
 const OR_LIST = new Intl.ListFormat('en-GB', { type: 'disjunction' });
 
 const INTRODUCTION = `# What ForeverLogs knows about each boss
@@ -29,6 +27,7 @@ const EXPLANATION = `A boss counts as confirmed once logs have most of its mecha
 - **Mechanic:** its name leads to the spell on Wowhead.
 - **In the log:** what tells that it happens, with the IDs of the spells. A debuff is always on a player.
 - **Hits:** the IDs of its damage. They often differ from the ID of the cast.
+- **Tank buster:** the hits that an enemy aims at the tank, and that take at least a fifth of the health of most tanks. The survivability view points them out.
 - **Who can avoid it:** who takes none of these hits by standing and moving well. The site counts them as avoidable damage. This is empty if nobody can avoid them, or if that also depends on others, such as somebody who has to dispel or interrupt.
 - **In the replay:** what the drawing of the room shows. The journal tells about every mechanic.`;
 
@@ -73,7 +72,7 @@ function describeBoss({ encounterId, boss, file }: ListedBoss): string {
     `### ${name}`,
     isFromGuides ? `${source} No log has confirmed it yet.` : source,
     drawTable(
-      ['Mechanic', 'In the log', 'Hits', 'Who can avoid it', 'In the replay'],
+      ['Mechanic', 'In the log', 'Hits', 'Tank buster', 'Who can avoid it', 'In the replay'],
       mechanics.map(describeMechanic),
     ),
     avoidableCreatures.length > 0
@@ -89,13 +88,14 @@ function describeBoss({ encounterId, boss, file }: ListedBoss): string {
 }
 
 function describeMechanic(mechanic: Mechanic): string[] {
-  const { name, signal, hits = [], avoidableBy } = mechanic;
+  const { name, signal, hits = [], tankBusters = [], avoidableBy } = mechanic;
   const spell = findNamesake(mechanic);
   const avoidable = { all: 'Everybody', others: "Everybody but the enemy's target" };
   return [
     spell === undefined ? name : `[${name}](${SPELL_PAGES}${spell.toString()})`,
     describeSignal(signal),
     describeIds(hits),
+    describeIds(tankBusters),
     avoidableBy ? avoidable[avoidableBy] : '',
     describeDrawing(mechanic),
   ];
@@ -218,45 +218,6 @@ function anyOf(ids: readonly (number | string)[]): string {
   return OR_LIST.format(ids.map(String));
 }
 
-/** In the order of the numbers. */
-function describeIds(ids: readonly number[]): string {
-  const ranges: { first: number; last: number }[] = [];
-  for (const id of [...ids].sort((one, other) => one - other)) {
-    const range = ranges.at(-1);
-    if (range?.last === id - 1) {
-      range.last = id;
-    } else {
-      ranges.push({ first: id, last: id });
-    }
-  }
-  const parts = ranges.flatMap(({ first, last }) => {
-    const count = last - first + 1;
-    return count < MIN_RANGE
-      ? Array.from({ length: count }, (_, index) => (first + index).toString())
-      : `${first.toString()} to ${last.toString()}`;
-  });
-  return parts.join(', ');
-}
-
 function describeTime(milliseconds: number): string {
   return `${(milliseconds / 1000).toString()} s`;
-}
-
-function drawTable(titles: readonly string[], rows: readonly (readonly string[])[]): string {
-  return [titles, titles.map(() => '---'), ...rows]
-    .map((cells) => `| ${cells.join(' | ')} |`)
-    .join('\n');
-}
-
-/** Leaves out the empty ones. */
-function joinParts(parts: readonly string[]): string {
-  return parts.filter((part) => part !== '').join('\n\n');
-}
-
-/** The end of the address with which GitHub jumps to a heading. */
-function toAnchor(heading: string): string {
-  return heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} -]/gu, '')
-    .replaceAll(' ', '-');
 }

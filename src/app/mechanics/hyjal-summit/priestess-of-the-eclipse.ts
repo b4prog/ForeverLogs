@@ -50,6 +50,7 @@ export const PRIESTESS_OF_THE_ECLIPSE: KnownBoss = {
       name: 'Umbral Fire',
       signal: { kind: 'aura', on: 'player', spells: [1270651] },
       hits: [1270651, 1271047, 1271008],
+      tankBusters: [1270651],
       areas: [
         { kind: 'circle', radius: 19, around: 'caster', hits: [1271047] },
         { kind: 'circle', radius: 10, isOnlyAtEnd: true, hits: [1271008] },

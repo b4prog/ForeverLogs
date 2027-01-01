@@ -4,6 +4,7 @@ import type { Fight } from '../combat-log/fight';
 import { type Death, findDeaths } from '../combat-log/find-deaths';
 import { FilterSelect } from '../shared/filter-select';
 import { SpellIcon } from '../spell-icon/spell-icon';
+import { linkToDeath } from '../survival-view/link-to-death';
 import { DeathRecap } from './death-recap';
 import { describeBlow, nameCause, spellOf } from './describe-change';
 import { nameGroup } from './group-hits';
@@ -66,7 +67,11 @@ import { formatTime, isInRange, isWholeFight, measureFight, readRange } from './
                 </span>
               </div>
               @if (death.isOpen) {
-                <app-death-recap [death]="death.death" [players]="players()" />
+                <app-death-recap
+                  [death]="death.death"
+                  [players]="players()"
+                  [timeline]="death.timeline"
+                />
               }
             </li>
           }
@@ -278,6 +283,7 @@ export class DeathList {
       cause: nameCause(killingBlow, this.players()),
       blow: describeBlow(killingBlow),
       isOpen: this.opened().has(id),
+      timeline: linkToDeath(death, id, this.duration()),
     };
   }
 }

@@ -28,6 +28,7 @@ export const RESTORATION_OF_ALARO: KnownBoss = {
       name: 'Enfeeble',
       signal: { kind: 'aura', on: 'player', spells: [1288558] },
       hits: [1290040],
+      tankBusters: [1290040],
     },
     {
       name: 'Moonfire',

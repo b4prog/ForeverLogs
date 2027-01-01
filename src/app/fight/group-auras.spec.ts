@@ -32,6 +32,8 @@ function buff(from: number, to: number, changes: Partial<AuraSpan> = {}): AuraSp
     player: MAGE,
     from: from * 1000,
     to: to * 1000,
+    start: { index: 0, evidence: 'observed' },
+    end: { index: 1, evidence: 'observed' },
     renewals: [],
     stacks: stack([from, 1]),
     ...changes,
@@ -44,7 +46,7 @@ function named(name: string): Pick<AuraSpan, 'spell'> {
 
 /** The number of stacks from each second on. */
 function stack(...steps: [number, number][]): AuraSpan['stacks'] {
-  return steps.map(([second, count]) => ({ time: second * 1000, count }));
+  return steps.map(([second, count], index) => ({ time: second * 1000, index, count }));
 }
 
 /** Tells the start, the end and the number of each period, in seconds. */

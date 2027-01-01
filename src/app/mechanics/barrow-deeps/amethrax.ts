@@ -11,6 +11,7 @@ export const AMETHRAX: KnownBoss = {
       name: 'Crystal Breaker',
       signal: { kind: 'cast', spells: [1322304] },
       hits: [1322304],
+      tankBusters: [1322304],
       avoidableBy: 'others',
       areas: [{ kind: 'cone', angle: 30, reach: 43 }],
     },

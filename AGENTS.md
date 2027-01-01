@@ -52,6 +52,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - The ID of the damage often differs from the ID of the cast, which guides link to. Check it in a log: `make boss-spells BOSS=3341` lists what the enemies of a boss did in the local logs.
 - Look at a clean kill. An attack that hits everybody there is not avoidable.
 - After a change to a boss, run `make check-logs`. It compares the names of its mechanics with the local logs, and the size of each area with where everybody stood when it hit somebody. It also lists when each phase started, to compare with the guide. Never add an area that it cannot confirm.
+- `tankBusters` names the attacks that hit tanks harder than anything else, for the view "Survivability". An attack belongs there if more than half of its hits are on tanks, and if it takes at least 20% of the health of most of them. `make check-logs` lists those that are missing, and reports those that do not fit.
 - `docs/boss-mechanics.md` lists what the site knows about each boss. Never edit it by hand: run `make boss-list` after a change to a boss, and commit the list too. `make check` fails if it is out of date.
 - A boss that no log has confirmed yet has `isFromGuides`, and neither areas nor phases. As soon as a local log has the boss, `make check-logs` mentions that. Then correct the IDs that this log has. A short try is not enough for more. Only when the logs have most of its mechanics, remove `isFromGuides`, and add the areas and the phases that they confirm.
 - Test the logic with an invented boss, so that a corrected ID never breaks a test.
@@ -69,6 +70,19 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 - A specialization that no log has confirmed yet has `isFromGuides`. As soon as a local log has such a player, `make check-logs` mentions that. Then correct its checks and goals, and remove `isFromGuides` once the results make sense.
 - Test the logic with an invented specialization, so that a corrected ID never breaks a test.
 
+## Survivability
+
+- `src/app/defenses/` has the catalog of what protects players, helps them to survive or puts them at risk. `data/` has a file for each class, and for the races, items, sets, enchantments, consumables and enemies. `defense.ts` explains what an entry has, and `docs/defenses-research.md` tells where the entries come from, what does not belong there and how to add one.
+- Take every ID and every number from the data of the game, never from memory or from a name alone. Leave out what you do not know. Only what a log has shown has `isInLogs`, and what is not clear has a `doubt`. An ID that is only left from Season of Discovery is no content of World of Warcraft Forever.
+- The files in `data/` only have data. If an effect needs something new, add it to `defense.ts` in a way that others can use too, instead of writing code for a single one.
+- `docs/defenses.md` lists the catalog. Never edit it by hand: run `make defense-list` after a change to the catalog, and commit the list too. `make check` fails if it is out of date.
+- After a change to the catalog, run `make check-logs`, which compares its names with the local logs. `make unknown-effects` lists what these logs have and the catalog does not. It never prints the name of a player, and it has to stay that way.
+- `src/app/survival-analysis/` finds how a player survived: the hits, the heals, the health, and what was active when. `survival-record.ts` puts all of it together. Like `src/app/combat-log/`, it has to work in Node, so it must not use Angular or the DOM. `src/app/survival-view/` shows it. `make check-logs` also compares it with the tables of the damage, the healing and the deaths.
+- What was active is no proof that it prevented something. So never tell how much damage an effect prevented, except for a shield, whose part the log has. Stances, long buffs and what the raid keeps on a boss do not count as protection: see `isCounted`.
+- Say what the log does not tell, such as the start of an effect from before the pull or the health between two events, instead of showing a guess as a fact.
+- A new range must show at once, also in a long fight. So find what stays the same for the whole fight only once, and do nothing but pick from it when the range or the pointer moves.
+- Test the logic with the invented catalog in `testing/invented-survival.ts`, so that a corrected ID never breaks a test.
+
 ## Shared logs
 
 - `src/app/share/` makes a file of a log or of a single try, which shows it without the site: the viewer with the fights in it. `src/viewer.ts` starts the viewer, `src/app/viewer/` has its routes, and `tools/build-viewer.mjs` puts all of it into one page.
@@ -81,7 +95,7 @@ ForeverLogs analyzes World of Warcraft Forever raid combat logs entirely in the 
 
 ## Spell icons
 
-- `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs to it.
+- `src/app/spell-icon/spell-icons.json` has the name of the icon of each spell that we know, and no picture. Do not edit it by hand: `make spell-icons` adds the spells of the local logs and of `src/app/defenses/` to it.
 - Show an icon with `<app-spell-icon>`, next to the name of the spell. Only the drawing of a replay has icons without a name. The icon is hidden from screen readers.
 - The site has to work without Wowhead. The unit tests and the browser tests cannot reach it.
 

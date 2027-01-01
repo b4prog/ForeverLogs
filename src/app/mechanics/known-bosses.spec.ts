@@ -19,6 +19,12 @@ describe('KNOWN_BOSSES', () => {
     }
   });
 
+  it.each(BOSSES)('only has hits of %s among its tank busters', (_, { mechanics }) => {
+    for (const { hits = [], tankBusters = [] } of mechanics) {
+      expect(hits).toEqual(expect.arrayContaining([...tankBusters]));
+    }
+  });
+
   it.each(BOSSES)('has areas of %s that help only where nothing hurts', (_, { mechanics }) => {
     const helpful = mechanics.filter(({ areas = [] }) =>
       areas.some((area) => area.kind === 'circle' && area.isHelpful),
@@ -42,11 +48,14 @@ describe('KNOWN_BOSSES', () => {
     expect(atPull).toHaveLength(Math.min(phases.length, 1));
   });
 
-  it('has no areas and no phases of a boss that no log has confirmed', () => {
+  it('has neither areas nor phases nor tank busters of a boss that no log has confirmed', () => {
     const unproven = [...KNOWN_BOSSES.values()].filter(({ isFromGuides }) => isFromGuides);
     expect(unproven.flatMap(({ phases = [] }) => phases)).toEqual([]);
     expect(
       unproven.flatMap(({ mechanics }) => mechanics.flatMap(({ areas = [] }) => areas)),
+    ).toEqual([]);
+    expect(
+      unproven.flatMap(({ mechanics }) => mechanics.flatMap(({ tankBusters = [] }) => tankBusters)),
     ).toEqual([]);
   });
 

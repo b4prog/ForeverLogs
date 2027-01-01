@@ -75,3 +75,10 @@ export function formatTime(seconds: number): string {
   const rest = Math.floor(seconds % 60).toString();
   return `${minutes}:${rest.padStart(2, '0')}`;
 }
+
+/** Such as `1:05.250`, for a time in milliseconds. */
+export function formatExactTime(time: number): string {
+  const minutes = Math.floor(time / 60_000).toString();
+  const rest = ((time % 60_000) / 1000).toFixed(3);
+  return `${minutes}:${rest.padStart(6, '0')}`;
+}

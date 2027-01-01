@@ -11,12 +11,15 @@ LOGS ?= WoWCombatLog
 # The boss for `make boss-spells`, by the number that the logs have for it.
 BOSS ?=
 
+# What `make unknown-effects` looks for: a part of a name or the ID of a spell. Without it, the list has everything.
+FIND ?=
+
 # How much `make version` raises the version: patch, minor or major.
 PART ?=
 
 .PHONY: help
 help: ## List the available tasks
-	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 $(MODULES): package.json package-lock.json
 	npm ci
@@ -80,8 +83,16 @@ boss-list: $(MODULES) ## Write the list of what the site knows about each boss
 boss-list-check: $(MODULES) ## Report if the list of the bosses is out of date
 	node tools/list-bosses.mjs --check
 
+.PHONY: defense-list
+defense-list: $(MODULES) ## Write the list of what protects players
+	node tools/list-defenses.mjs
+
+.PHONY: defense-list-check
+defense-list-check: $(MODULES) ## Report if the list of what protects players is out of date
+	node tools/list-defenses.mjs --check
+
 .PHONY: check
-check: format-check boss-list-check lint test build test-browser ## Run everything that CI runs
+check: format-check boss-list-check defense-list-check lint test build test-browser ## Run everything that CI runs
 
 # Only the version changes, so nothing has to be installed again.
 .PHONY: version
@@ -97,8 +108,12 @@ check-logs: ## List the tries in your own logs and report problems
 boss-spells: ## List the spells of a boss in your own logs
 	node tools/list-boss-spells.mjs "$(LOGS)" "$(BOSS)"
 
+.PHONY: unknown-effects
+unknown-effects: ## List the spells in your own logs that the list of what protects players lacks
+	node tools/list-unknown-effects.mjs "$(LOGS)" "$(FIND)"
+
 .PHONY: spell-icons
-spell-icons: $(MODULES) ## Add the spells of your own logs to the list of icons
+spell-icons: $(MODULES) ## Add the spells of your own logs and of the defenses to the list of icons
 	node tools/find-spell-icons.mjs "$(LOGS)"
 	npx prettier --write src/app/spell-icon/spell-icons.json
 

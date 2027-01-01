@@ -13,6 +13,7 @@ import {
   MAGE,
   NOBODY,
   OTHER_BOSS,
+  shield,
   START,
   unit,
   WARLOCK,
@@ -61,8 +62,10 @@ describe('findAuras', () => {
         player: MAGE,
         from: 10_000,
         to: 30_000,
+        start: { index: 3, evidence: 'observed' },
+        end: { index: 5, evidence: 'observed' },
         renewals: [20_000],
-        stacks: [{ time: 10_000, count: 1 }],
+        stacks: [{ time: 10_000, index: 3, count: 1 }],
       },
     ]);
   });
@@ -214,6 +217,20 @@ describe('findAuras', () => {
       ],
       [[20, 3]],
     ]);
+  });
+
+  it('has the size of a shield, but not what is left of it at its end', () => {
+    const [barrier, blessing] = find(
+      at(110, shield('APPLIED', warlock, mage, 900)),
+      at(120, shield('REFRESH', warlock, mage, 950)),
+      at(130, shield('REMOVED', warlock, mage, 200)),
+      at(140, aura('APPLIED', warlock, mage)),
+    );
+    expect(barrier?.sizes).toEqual([
+      { time: 10_000, index: 3, count: 900 },
+      { time: 20_000, index: 4, count: 950 },
+    ]);
+    expect(blessing?.sizes).toBeUndefined();
   });
 
   it('counts a cast once if the log has it as a stack and as a refresh', () => {

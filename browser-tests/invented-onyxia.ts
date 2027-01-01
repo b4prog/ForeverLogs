@@ -36,6 +36,24 @@ const TAIL_SWEEP = '15847,"Tail Sweep",1';
 const CLEAVE = '19983,"Cleave",1';
 const ERUPTION = '17731,"Eruption",4';
 
+/** When the tank has these, in seconds after the pull. */
+const SHIELD_WALL = { from: 141, to: 153 };
+const LAST_STAND = { from: 46, to: 66 };
+const SHIELD_BLOCKS = [4, 15, 27, 39, 51, 63, 116, 128, 156, 168, 181, 194, 206, 220, 233];
+/** When the priest gives the tank a shield, in seconds after the pull. */
+const SHIELDS = [21, 43, 64.5, 119, 149, 184, 219];
+
+/** What else the log has about that: who has which effect from whom, for how long, and when it starts. */
+const EFFECTS: readonly [Fighter, fields: string, Player, lasts: number, starts: number[]][] = [
+  [TANK, '871,"Shield Wall",1', TANK, 12, [SHIELD_WALL.from]],
+  [TANK, '12976,"Last Stand",1', TANK, 20, [LAST_STAND.from]],
+  [TANK, '2565,"Shield Block",1', TANK, 7, SHIELD_BLOCKS],
+  [TANK, '1302264,"Vigilant",1', TANK, 20, [30]],
+  [TANK, '17540,"Greater Stoneshield",1', TANK, 120, [1, 126]],
+  [TANK, '14893,"Inspiration",2', PRIEST, 15, [24, 57, 133, 171, 203, 228]],
+  [ONYXIA, '11556,"Demoralizing Shout",1', TANK, 45, [6, 53, 115, 162, 209]],
+];
+
 /** The picture of the player analysis shows this one, who renews two of the debuffs too late. */
 const LATE_WARLOCK: Player = {
   ...WARLOCK,
@@ -68,6 +86,7 @@ class OnyxiaFight extends InventedFight {
   }
 
   protected override plan(): void {
+    this.protectTank();
     this.repeat(2, () => {
       this.attack();
     });
@@ -95,6 +114,36 @@ class OnyxiaFight extends InventedFight {
     });
   }
 
+  private protectTank(): void {
+    const more = Math.round(0.3 * TANK.maxHealth);
+    for (const [target, fields, caster, lasts, starts] of EFFECTS) {
+      for (const second of starts) {
+        this.later(second, () => {
+          this.affect(target, fields, caster, lasts);
+        });
+      }
+    }
+    for (const second of SHIELDS) {
+      this.later(second, () => {
+        this.shield(TANK, '10901,"Power Word: Shield",2', PRIEST, 1100);
+      });
+    }
+    this.later(LAST_STAND.from, () => {
+      TANK.maxHealth += more;
+      TANK.health += more;
+    });
+    this.later(LAST_STAND.to, () => {
+      TANK.maxHealth -= more;
+      TANK.health = Math.min(TANK.health, TANK.maxHealth);
+    });
+  }
+
+  /** Shield Wall takes away 60% of what hits the tank. */
+  private strikeTank(average: number, fields?: string): void {
+    const isBehindWall = this.now >= SHIELD_WALL.from && this.now < SHIELD_WALL.to;
+    this.strike(TANK, isBehindWall ? 0.4 * average : average, fields);
+  }
+
   protected override isInReach(): boolean {
     return this.now < FLIGHT.from || this.now >= FLIGHT.to;
   }
@@ -102,7 +151,7 @@ class OnyxiaFight extends InventedFight {
   /** The dragon bites the tank, or hurts somebody else from the air. */
   private attack(): void {
     if (this.isInReach()) {
-      this.strike(TANK, 780);
+      this.strikeTank(780);
       return;
     }
     const others = this.raid.filter(({ health, isClose }) => health > 0 && !isClose);
@@ -116,7 +165,7 @@ class OnyxiaFight extends InventedFight {
   private breathe(): void {
     if (this.isInReach()) {
       this.castAsBoss(FLAME_BREATH, 2, () => {
-        this.strike(TANK, 1700, FLAME_BREATH);
+        this.strikeTank(1700, FLAME_BREATH);
       });
     }
   }

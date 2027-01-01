@@ -9,7 +9,26 @@ import { isControlledByPlayer, isCreature, isFriendly, isPet, isPlayer } from '.
 export interface Step {
   /** In milliseconds after the pull. */
   time: number;
+  /** As in `AuraEdge`. */
+  index: number;
   count: number;
+}
+
+/**
+ * How the site knows the start or the end of an aura: from its event, or because other events show it, such as when an
+ * enemy was out of sight. It is `truncated` if the aura was already there at the pull, or still there at the end of the
+ * fight.
+ */
+export type Evidence = 'observed' | 'inferred' | 'truncated';
+
+/** Where an aura starts or ends in the log. */
+export interface AuraEdge {
+  /**
+   * The place of the event in `Fight.events`. It tells what came first in the same millisecond. This is -1 at the pull,
+   * and the number of events at the end of the fight.
+   */
+  index: number;
+  evidence: Evidence;
 }
 
 /**
@@ -36,10 +55,14 @@ export interface AuraSpan {
   from: number;
   /** As `from`. The end of the fight if the aura was still there. */
   to: number;
+  start: AuraEdge;
+  end: AuraEdge;
   /** When it was cast again before it ended. */
   renewals: number[];
   /** Its number of stacks, first at its start and then at each change. */
   stacks: Step[];
+  /** How much a shield can absorb, first at its start and then each time when it was cast again. Missing if unknown. */
+  sizes?: Step[];
 }
 
 type Aura = Pick<AuraEvent, 'auraType' | 'spell' | 'source' | 'target'>;
@@ -54,9 +77,28 @@ const WELL_FED: Pick<Aura, 'auraType' | 'spell'> = {
 interface Sighting {
   /** The last one, in milliseconds after the pull. */
   time: number;
+  /** As in `AuraEdge`. */
+  index: number;
   /** The last long time without any, until the auras of the unit show what happened then. */
-  absence?: { from: number; to: number };
+  absence?: { from: number; to: number; index: number };
 }
+
+/** What `AuraFinder.start` needs about the start of an aura. */
+interface Start {
+  /** In milliseconds after the pull. */
+  time: number;
+  edge: AuraEdge;
+  /** The key under which the next events find the aura. Missing if it is the one of its caster. */
+  key?: string;
+  /** Missing if the log does not tell. */
+  stacks?: number;
+}
+
+const NEVER: Sighting = { time: 0, index: -1 };
+/** For what the log knows from before the pull. */
+const AT_PULL: Start = { time: 0, edge: { index: -1, evidence: 'truncated' } };
+/** For what only a later event shows. */
+const BEFORE_EVENTS: Start = { time: 0, edge: { index: -1, evidence: 'inferred' } };
 
 /** In milliseconds. For a shorter time, a creature is not out of sight. */
 const MIN_ABSENCE = 3000;
@@ -93,6 +135,8 @@ class AuraFinder {
   private readonly named = new Map<number, Pick<Aura, 'auraType' | 'spell'>>();
   /** With how many stacks a spell starts, by the keys of `stackKeys`. */
   private readonly firstStacks = new Map<string, number>();
+  /** The place of the current event, as in `AuraEdge`. */
+  private index = -1;
 
   constructor(fight: Fight) {
     this.fight = fight;
@@ -109,11 +153,12 @@ class AuraFinder {
       this.history.add(aura);
     });
     fight.auras.forEach((aura) => {
-      this.start(aura, 0, auraKey(aura), aura.stacks);
+      this.start(aura, { ...AT_PULL, key: auraKey(aura), stacks: aura.stacks });
     });
   }
 
   add(event: LogEvent): void {
+    this.index++;
     this.history.add(event);
     if (event.kind === 'combatantInfo') {
       this.addListed(event);
@@ -126,7 +171,7 @@ class AuraFinder {
       this.see(event.target.guid, time);
       this.addAura(event, time);
     } else if (event.kind === 'death' && !isPlayer(event.target.guid)) {
-      this.endLostAuras(event.target.guid, time);
+      this.endLostAuras(event.target.guid, { time, index: this.index });
     } else if ('state' in event) {
       this.see(event.state.guid, time);
     }
@@ -136,7 +181,7 @@ class AuraFinder {
     this.endGoneEnemies();
     for (const span of this.spans) {
       if (span.stacks.length === 0) {
-        span.stacks.push({ time: span.from, count: this.guessFirstStacks(span) });
+        this.addFirstStacks(span, this.guessFirstStacks(span));
       }
     }
     return this.spans;
@@ -150,9 +195,9 @@ class AuraFinder {
     const active = [...this.active.values()].flat();
     const fought = active.filter(({ isOnEnemy, player }) => isOnEnemy && player);
     for (const guid of new Set(fought.map(({ target }) => target.guid))) {
-      const { time }: Sighting = this.sightings.get(guid) ?? { time: 0 };
-      if (this.duration - time >= MIN_GONE) {
-        this.endLostAuras(guid, time);
+      const last = this.sightings.get(guid) ?? NEVER;
+      if (this.duration - last.time >= MIN_GONE) {
+        this.endLostAuras(guid, last);
       }
     }
   }
@@ -161,9 +206,11 @@ class AuraFinder {
     switch (event.type) {
       case 'SPELL_AURA_APPLIED':
         this.apply(event, time);
+        this.addSize(event, time);
         break;
       case 'SPELL_AURA_REFRESH':
         this.renew(event, time);
+        this.addSize(event, time);
         break;
       case 'SPELL_AURA_APPLIED_DOSE':
         this.renew(event, time);
@@ -186,20 +233,22 @@ class AuraFinder {
    */
   private apply(event: AuraEvent, time: number): void {
     const { guid } = event.target;
+    const start = { time, edge: this.findEdge() };
     if (isPlayer(guid)) {
-      this.start(event, time);
+      this.start(event, start);
       return;
     }
     const known = this.findKnown(event);
     const absence = this.sightings.get(guid)?.absence;
     if (known && absence && this.lastTime(known) <= absence.from) {
-      this.endLostAuras(guid, absence.from, this.findListed(guid, absence.to));
-      this.sightings.set(guid, { time });
+      const { from, to, index } = absence;
+      this.endLostAuras(guid, { time: from, index }, this.findListed(guid, to));
+      this.sightings.set(guid, { time, index: this.index });
     }
     if (this.findKnown(event)) {
       this.renew(event, time);
     } else {
-      this.start(event, time);
+      this.start(event, start);
     }
   }
 
@@ -208,9 +257,13 @@ class AuraFinder {
   }
 
   private see(guid: string, time: number): void {
-    const { time: from, absence }: Sighting = this.sightings.get(guid) ?? { time: 0 };
+    const { time: from, index, absence } = this.sightings.get(guid) ?? NEVER;
     const isBack = time - from >= MIN_ABSENCE;
-    this.sightings.set(guid, { time, absence: isBack ? { from, to: time } : absence });
+    this.sightings.set(guid, {
+      time,
+      index: this.index,
+      absence: isBack ? { from, to: time, index } : absence,
+    });
   }
 
   /** Finds the auras that a creature still has when it comes back into sight. The log starts them again. */
@@ -225,11 +278,16 @@ class AuraFinder {
   }
 
   /** Ends what a creature lost at that time: each of its auras without a later event, except for some. */
-  private endLostAuras(guid: string, time: number, others: readonly AuraSpan[] = []): void {
+  private endLostAuras(
+    guid: string,
+    { time, index }: Pick<Sighting, 'time' | 'index'>,
+    others: readonly AuraSpan[] = [],
+  ): void {
     for (const spans of this.active.values()) {
       const span = spans.at(-1);
       if (span?.target.guid === guid && this.lastTime(span) <= time && !others.includes(span)) {
         span.to = time;
+        span.end = { index, evidence: 'inferred' };
         spans.pop();
       }
     }
@@ -245,7 +303,7 @@ class AuraFinder {
       );
       if (aura && !isKnown) {
         const source = isPlayer(casterGuid) ? this.describePlayer(casterGuid) : undefined;
-        this.start({ ...aura, source, target: this.describePlayer(playerGuid) }, 0);
+        this.start({ ...aura, source, target: this.describePlayer(playerGuid) }, AT_PULL);
       }
     }
   }
@@ -257,18 +315,26 @@ class AuraFinder {
   /** Gives the spans of the aura that go on, or nothing if the site leaves the aura out. */
   private start(
     aura: Aura,
-    time: number,
-    key = casterKey(aura),
-    stacks?: number,
+    { time, edge, key = casterKey(aura), stacks }: Start,
   ): AuraSpan[] | undefined {
     const owner = this.findOwner(aura);
     if (!owner) {
       return undefined;
     }
     const { auraType: type, spell, source, target } = aura;
-    const steps = stacks === undefined ? [] : [{ time, count: stacks }];
-    const times = { from: time, to: this.duration, renewals: [], stacks: steps };
-    const span: AuraSpan = { type, spell, source, target, ...owner, ...times };
+    const span: AuraSpan = {
+      type,
+      spell,
+      source,
+      target,
+      ...owner,
+      from: time,
+      to: this.duration,
+      start: edge,
+      end: { index: this.fight.events.length, evidence: 'truncated' },
+      renewals: [],
+      stacks: stacks === undefined ? [] : [{ time, index: edge.index, count: stacks }],
+    };
     this.spans.push(span);
     const active = [...(this.active.get(key) ?? []), span];
     this.active.set(key, active);
@@ -301,7 +367,7 @@ class AuraFinder {
    */
   private findActive(event: AuraEvent): AuraSpan[] | undefined {
     const spans = this.active.get(casterKey(event)) ?? this.active.get(auraKey(event));
-    return !spans && isPlayer(event.target.guid) ? this.start(event, 0) : spans;
+    return !spans && isPlayer(event.target.guid) ? this.start(event, BEFORE_EVENTS) : spans;
   }
 
   /** A cast that adds a stack can have two events, one for the stack and one for the refresh. */
@@ -317,6 +383,18 @@ class AuraFinder {
     this.renewed.set(span, event);
   }
 
+  /** Only a shield has one. */
+  private addSize(event: AuraEvent, time: number): void {
+    if (event.absorb === undefined) {
+      return;
+    }
+    const span = this.findActive(event)?.at(-1);
+    if (span) {
+      span.sizes ??= [];
+      span.sizes.push({ time, index: this.index, count: event.absorb });
+    }
+  }
+
   /** The first change also tells how many stacks there were before. The log does not have that. */
   private changeStacks({ stacks: count = 1, ...event }: AuraEvent, time: number): void {
     const span = this.findActive(event)?.at(-1);
@@ -325,10 +403,14 @@ class AuraFinder {
     }
     if (span.stacks.length === 0) {
       const first = event.type === 'SPELL_AURA_REMOVED_DOSE' ? count + 1 : count - 1;
-      span.stacks.push({ time: span.from, count: first });
+      this.addFirstStacks(span, first);
       this.learnFirstStacks(span, first);
     }
-    span.stacks.push({ time, count });
+    span.stacks.push({ time, index: this.index, count });
+  }
+
+  private addFirstStacks({ from, start, stacks }: AuraSpan, count: number): void {
+    stacks.push({ time: from, index: start.index, count });
   }
 
   /**
@@ -352,7 +434,13 @@ class AuraFinder {
     const span = this.findActive(event)?.pop();
     if (span) {
       span.to = time;
+      span.end = this.findEdge();
     }
+  }
+
+  /** The current event starts or ends an aura. */
+  private findEdge(): AuraEdge {
+    return { index: this.index, evidence: 'observed' };
   }
 
   /** When the log last had an event about the aura. */

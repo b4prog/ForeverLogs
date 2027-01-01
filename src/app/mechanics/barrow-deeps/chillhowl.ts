@@ -4,7 +4,12 @@ export const CHILLHOWL: KnownBoss = {
   name: 'Chillhowl',
   mechanics: [
     // On the tank. Each one adds a stack of Bitter Cold, which makes the next ones hurt more.
-    { name: 'Rime Slam', signal: { kind: 'cast', spells: [1302623] }, hits: [1302623] },
+    {
+      name: 'Rime Slam',
+      signal: { kind: 'cast', spells: [1302623] },
+      hits: [1302623],
+      tankBusters: [1302623],
+    },
     { name: 'Bitter Cold', signal: { kind: 'aura', on: 'player', spells: [1302609] } },
     // On two random players, and on whoever is near them.
     {

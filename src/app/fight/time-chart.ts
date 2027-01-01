@@ -11,6 +11,7 @@ import { UnitSign } from '../replay/unit-sign';
 import { findPiece, findSecond, findTicks, findTimes, toPercent } from './chart-scale';
 import { drawCurve } from './draw-curve';
 import { formatWhole } from './format-number';
+import { RangeSlider } from './range-slider';
 import {
   formatTime,
   isWholeFight,
@@ -59,7 +60,7 @@ const MAIN_BUTTON = 1;
  */
 @Component({
   selector: 'app-time-chart',
-  imports: [UnitSign],
+  imports: [RangeSlider, UnitSign],
   template: `
     <figure #figure class="glass" tabindex="-1">
       <figcaption>
@@ -160,29 +161,12 @@ const MAIN_BUTTON = 1;
           </p>
         }
       </div>
-      <div class="slider" role="group" aria-label="Part of the fight">
-        <div
-          class="part"
-          [style.left.%]="toPercent(range().from)"
-          [style.right.%]="100 - toPercent(range().to)"
-        ></div>
-        @for (end of ends(); track end.key) {
-          <input
-            #input
-            type="range"
-            [attr.aria-label]="end.label"
-            [attr.aria-valuetext]="formatTime(end.value)"
-            [min]="end.min"
-            [max]="end.max"
-            [value]="end.value"
-            [style.--min]="toPercent(end.min) + '%'"
-            [style.--max]="toPercent(end.max) + '%'"
-            (input)="moveEnd(end.key, input.valueAsNumber)"
-            (focus)="focus(end.key)"
-            (blur)="focused.set(undefined)"
-          />
-        }
-      </div>
+      <app-range-slider
+        [duration]="duration()"
+        [range]="range()"
+        (rangeChange)="moveEnd($event)"
+        (focused)="focus($event)"
+      />
       <div class="times" aria-hidden="true">
         @for (time of times(); track time) {
           <span [style.left.%]="toPercent(time)">{{ formatTime(time) }}</span>
@@ -372,54 +356,9 @@ const MAIN_BUTTON = 1;
     p b {
       color: var(--text);
     }
-    /* Lies on the bottom line of the chart. The ends stick out by half of their width. */
-    .slider {
-      position: relative;
-      height: 1.5rem;
+    /* Lies on the bottom line of the chart. */
+    app-range-slider {
       margin: -0.75rem 0 0 3rem;
-    }
-    .part {
-      position: absolute;
-      top: calc(50% - 2px);
-      border-top: 4px solid var(--accent);
-    }
-    input {
-      position: absolute;
-      top: 0;
-      left: calc(var(--min) - 0.75rem);
-      width: calc(var(--max) - var(--min) + 1.5rem);
-      height: 100%;
-      margin: 0;
-      appearance: none;
-      background: none;
-      cursor: pointer;
-    }
-    input:focus-visible {
-      outline: none;
-    }
-    /* The border is only visible in the high contrast mode of Windows. It makes the end easy to grab. */
-    input::-webkit-slider-thumb {
-      box-sizing: border-box;
-      width: 1.5rem;
-      height: 1.5rem;
-      border: 0.25rem solid transparent;
-      border-radius: 50%;
-      appearance: none;
-      background: var(--accent) padding-box;
-    }
-    input::-moz-range-thumb {
-      box-sizing: border-box;
-      width: 1.5rem;
-      height: 1.5rem;
-      border: 0.25rem solid transparent;
-      border-radius: 50%;
-      background: var(--accent) padding-box;
-    }
-    input:focus-visible::-webkit-slider-thumb {
-      outline: 2px solid var(--link);
-    }
-    input:focus-visible::-moz-range-thumb {
-      outline: 2px solid var(--link);
     }
     .times {
       position: relative;
@@ -509,16 +448,6 @@ export class TimeChart {
     };
   });
 
-  /** The slider has two inputs, which meet in the middle of the range. So its ends never cross. */
-  protected readonly ends = computed(() => {
-    const { from, to } = this.range();
-    const middle = (from + to) / 2;
-    return [
-      { key: 'from', label: 'Start', value: from, min: 0, max: Math.floor(middle) },
-      { key: 'to', label: 'End', value: to, min: Math.ceil(middle), max: this.lastSecond() },
-    ] as const;
-  });
-
   /** The pointer that went down on the chart, and where. It does not leave the chart during a drag. */
   private pressed?: { pointerId: number; x: number; time: number; isDrag: boolean };
 
@@ -579,13 +508,15 @@ export class TimeChart {
     }
   }
 
-  protected focus(end: keyof TimeRange): void {
+  protected focus(end?: keyof TimeRange): void {
     this.focused.set(end);
-    this.forgetPointer();
+    if (end) {
+      this.forgetPointer();
+    }
   }
 
-  protected moveEnd(end: keyof TimeRange, second: number): void {
-    this.range.update((range) => ({ ...range, [end]: second }));
+  protected moveEnd(range: TimeRange): void {
+    this.range.set(range);
     this.forgetPointer();
   }
 

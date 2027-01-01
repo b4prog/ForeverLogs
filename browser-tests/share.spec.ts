@@ -1,36 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { importFile } from './invented-file';
-
-/** Saves what the page shows as a file for others. Gives the path of the file. */
-async function share(page: Page, what: 'log' | 'try'): Promise<string> {
-  const name = `Share this ${what}`;
-  const dialog = page.getByRole('dialog', { name });
-  await page.getByRole('button', { name }).click();
-  await expect(dialog).toContainText('with the character names of everyone in the raid');
-  await expect(dialog.getByRole('status')).toHaveText(/^The file is ready: 0\.\d MB\.$/);
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    dialog.getByRole('button', { name: 'Save file' }).click(),
-  ]);
-  await expect(dialog).toBeHidden();
-  const path = test.info().outputPath(download.suggestedFilename());
-  await download.saveAs(path);
-  return path;
-}
-
-/** Opens a file from the disk in a browser that never was on the site, and has no connection. */
-async function openFile(browser: Browser, path: string) {
-  const context = await browser.newContext({ offline: true, storageState: undefined });
-  const page = await context.newPage();
-  const contacted = new Set<string>();
-  const errors: Error[] = [];
-  page.on('request', (request) => contacted.add(new URL(request.url()).host));
-  page.on('pageerror', (error) => errors.push(error));
-  await page.goto(pathToFileURL(path).href);
-  return { page, contacted, errors };
-}
+import { ICON_HOSTS, openFile, share } from './shared-file';
 
 test('shares a log as a file that opens without the site', async ({ page, browser }) => {
   await importFile(page);
@@ -67,9 +38,7 @@ test('shares a log as a file that opens without the site', async ({ page, browse
     await expect(heading).toHaveText('The Deeps');
   });
   expect(shared.errors).toEqual([]);
-  // The file itself, and the icons.
-  const allowed = ['', 'nether.wowhead.com', 'wow.zamimg.com'];
-  expect([...shared.contacted].filter((host) => !allowed.includes(host))).toEqual([]);
+  expect([...shared.contacted].filter((host) => !ICON_HOSTS.includes(host))).toEqual([]);
 });
 
 test('shares a single try', async ({ page, browser }) => {
